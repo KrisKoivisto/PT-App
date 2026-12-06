@@ -1,0 +1,83 @@
+name: iPad check
+# Builds the What to Watch app for the iPad simulator on a rented Mac, checks it is a real iPhone + iPad app
+# (not an iPhone app scaled up), opens it on an iPad and saves a screenshot. No Apple account, nothing is uploaded.
+# Runs by hand, or by itself when a claude/ branch changes the app shell.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['whattowatch-ios/**', '.github/workflows/ipad-check.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ipad-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          shopt -s nullglob
+          XC=""; ANY=""
+          for x in /Applications/Xcode_26*.app /Applications/Xcode_27*.app; do
+            ANY="$x"; case "$x" in *[Bb]eta*) ;; *) XC="$x";; esac
+          done
+          [ -z "$XC" ] && XC="$ANY"
+          if [ -z "$XC" ]; then echo "::error::No Xcode 26 or 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+      - name: Pick an iPad simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          best = None
+          for runtime, devs in json.load(sys.stdin)["devices"].items():
+              if "iOS" not in runtime: continue
+              ver = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[-1].split("-") if x.isdigit())
+              for d in devs:
+                  n = d["name"]
+                  if not n.startswith("iPad"): continue
+                  rank = (ver, "13-inch" in n, "Pro" in n)
+                  if best is None or rank > best[0]: best = (rank, d["udid"], n, runtime)
+          if not best: sys.exit("no iPad simulator on this runner")
+          sys.stderr.write("Using %s on %s\n" % (best[2], best[3]))
+          print(best[1])')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p "$RUNNER_TEMP/shots"
+      - name: Build, check and open the app on the iPad
+        run: |
+          xcodebuild -project whattowatch-ios/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -25
+          BUILT="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$BUILT"
+          FAM=$(plutil -extract UIDeviceFamily json -o - "$BUILT/Info.plist")
+          ORI=$(plutil -extract 'UISupportedInterfaceOrientations~ipad' json -o - "$BUILT/Info.plist")
+          FULL=$(plutil -extract UIRequiresFullScreen json -o - "$BUILT/Info.plist" 2>/dev/null || echo "not set")
+          BID=$(plutil -extract CFBundleIdentifier raw -o - "$BUILT/Info.plist")
+          echo "What to Watch: device family $FAM, iPad orientations $ORI, requires full screen: $FULL"
+          if [ "$FAM" != "[1,2]" ]; then echo "::error::Not an iPhone + iPad app (device family $FAM)"; exit 1; fi
+          if [ "$FULL" = "true" ]; then echo "::error::Still asks for full screen only"; exit 1; fi
+          for O in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
+            echo "$ORI" | grep -q "UIInterfaceOrientation$O\"" || { echo "::error::Missing iPad orientation $O"; exit 1; }
+          done
+          xcrun simctl install "$UDID" "$BUILT"
+          xcrun simctl launch "$UDID" "$BID"
+          sleep 25
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/shots/whattowatch-ipad.png"
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "$BID"; then echo "::error::The app is not running 25 seconds after launch (crashed?)"; exit 1; fi
+          SIZE=$(sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/shots/whattowatch-ipad.png" | awk '/pixel/{printf "%s ", $2}')
+          echo "- **What to Watch**: iPhone + iPad (device family $FAM), all four iPad orientations, screenshot $SIZE px" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14

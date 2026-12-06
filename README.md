@@ -43,3 +43,12 @@ TMDB has no true crime genre, so those categories use TMDB keywords. A subcatego
 `npm start` serves it at http://localhost:3000. `npm test` runs the tests against a fake TMDB. Pushing to the branch runs the tests and publishes `public/` to GitHub Pages.
 
 Streaming availability data comes from JustWatch via TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## The iPhone + iPad app (Dec 6, 2026)
+
+`whattowatch-ios/` is a small app shell (Capacitor, same pattern as Pain Killer) that opens the live site full screen, so What to Watch can sit on the phone and iPad as a real app instead of a home screen bookmark. It is an iPhone + iPad app with all four iPad orientations. Site updates show up in the app by themselves; the shell only needs a new build when the shell itself changes, or every 90 days when TestFlight builds expire.
+
+- **iPad check** (`.github/workflows/ipad-check.yml`): builds the shell on a rented Mac, fails unless it is a real iPhone + iPad app, opens it on an iPad simulator and saves a screenshot. No Apple account needed.
+- **TestFlight** (`.github/workflows/whattowatch-ios.yml`): builds and uploads to Apple. Needs the three Apple keys as repository secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`) and an App Store Connect app record for `com.kriskoivisto.whattowatch`.
+- In a resized iPad window the shell tells the page how far the window buttons reach (`--wc-l`), and the header and the sheet close button move clear of them.
+- TMDB sign-in and IMDb links open in Safari; the app picks the sign-in up when you come back.

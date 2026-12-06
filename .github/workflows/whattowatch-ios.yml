@@ -1,0 +1,105 @@
+name: What to Watch iPhone + iPad app to TestFlight
+# Press "Run workflow" on GitHub (works from the phone). A rented Mac builds whattowatch-ios and uploads it to Apple. The app opens the live site, so this only needs re-running for app shell changes or every 90 days when TestFlight builds expire.
+# Needs three repository secrets, same as the dame repo: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (the .p8 file's text).
+on:
+  workflow_dispatch:
+    inputs:
+      whats_new:
+        description: What changed in this build (shows in TestFlight)
+        required: false
+        default: ''
+      prune_certs:
+        description: Revoke the Apple Development certificates old cloud builds left behind (keeps Kris's Mac one). Kris said every build, Nov 23
+        type: boolean
+        required: false
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: whattowatch-ios
+  cancel-in-progress: false
+env:
+  BUNDLE_ID: com.kriskoivisto.whattowatch
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+        working-directory: whattowatch-ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode (27 when the runner has it; Apple requires the iOS 27 SDK from April 2027)
+        run: |
+          shopt -s nullglob
+          XC=""; ANY=""
+          for x in /Applications/Xcode_26*.app /Applications/Xcode_27*.app; do
+            ANY="$x"; case "$x" in *[Bb]eta*) ;; *) XC="$x";; esac
+          done
+          [ -z "$XC" ] && XC="$ANY"
+          if [ -z "$XC" ]; then echo "::error::No Xcode 26 or 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          case "$XC" in *Xcode_26*) echo "::warning::Still on $XC. Apple wants the iOS 27 SDK (Xcode 27) for uploads from April 2027.";; esac
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+      - name: Check the App Store Connect key is set up
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY" ]; then
+            echo "::error::Add the ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY repository secrets first."; exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          echo "ASC_KEY_ID=$ASC_KEY_ID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID=$ASC_ISSUER_ID" >> "$GITHUB_ENV"
+      - name: Find the team and check the app record
+        run: |
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography 2>/dev/null || python3 -m pip install --quiet pyjwt cryptography
+          TEAM_ID=$(python3 tools/asc.py team "$BUNDLE_ID" "What to Watch")
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+          if ! python3 tools/asc.py app "$BUNDLE_ID"; then
+            echo "::error::No App Store Connect app uses $BUNDLE_ID yet. Create it under Apps, New App (name What to Watch KK, this bundle id, SKU whattowatch), then run this again."; exit 1
+          fi
+      - name: Clear old cloud-build certificates (Apple caps them; each run makes one)
+        if: ${{ inputs.prune_certs }}
+        run: python3 tools/asc.py prune 349E0F07A3F2B42C5877E923F99299E1
+      - name: Archive
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            archive 2>&1 | tail -40
+          test -d "$RUNNER_TEMP/App.xcarchive"
+      - name: Upload to App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/export.log" | tail -40
+          if grep -q -E "EXPORT FAILED|Upload failed|error:" "$RUNNER_TEMP/export.log"; then echo "::error::Apple did not accept the upload. See the lines above."; exit 1; fi
+          echo "Uploaded build ${{ github.run_number }}. Apple processes it in about 10 to 30 minutes, then it shows in TestFlight." >> "$GITHUB_STEP_SUMMARY"
+      - name: TestFlight group (Kris gets every build)
+        continue-on-error: true
+        run: python3 tools/asc.py group "$BUNDLE_ID" com.kriskoivisto.ouch
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

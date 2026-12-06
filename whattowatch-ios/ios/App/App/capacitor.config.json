@@ -1,0 +1,21 @@
+{
+	"appId": "com.kriskoivisto.whattowatch",
+	"appName": "What to Watch",
+	"webDir": "www",
+	"backgroundColor": "#0d0f13",
+	"server": {
+		"url": "https://kriskoivisto.github.io/PT-App/",
+		"allowNavigation": [
+			"kriskoivisto.github.io"
+		],
+		"errorPath": "index.html"
+	},
+	"ios": {
+		"contentInset": "never",
+		"backgroundColor": "#0d0f13",
+		"scrollEnabled": true,
+		"limitsNavigationsToAppBoundDomains": true,
+		"appendUserAgent": "WhatToWatchApp/1"
+	},
+	"appendUserAgent": "WhatToWatchApp/1"
+}
