@@ -51,3 +51,12 @@ TMDB has no true crime genre, so those categories use TMDB keywords. A subcatego
 `npm start` serves it at http://localhost:3000. `npm test` runs the tests against a fake TMDB. Pushing to the live branch runs the tests and publishes `public/` to Netlify (`what-to-watch-kk`, settings in `netlify.toml`). GitHub Pages still publishes the old address until everyone has moved.
 
 Streaming availability data comes from JustWatch via TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+## iPhone + iPad app
+
+`what-to-watch-ios/` is a small app shell (Capacitor) that opens the live Netlify site full screen, so site updates show up in the app on their own. Same shell and same two buttons as Garage and Job Packets:
+
+- **iPhone + iPad check** (`.github/workflows/ipad-check.yml`): a rented Mac builds it, opens it on an iPhone and an iPad simulator and saves screenshots. Runs by itself when a `claude/` branch changes the shell.
+- **What to Watch iPhone + iPad app to TestFlight** (`.github/workflows/what-to-watch-ios.yml`): Run workflow, and the rented Mac builds and uploads it. Needs the App Store Connect app record for `com.kriskoivisto.whattowatch` and the `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY` secrets. The same build installs on Apple silicon Macs through TestFlight.
+
+Only run TestFlight for a new icon, name or permission. Everything else ships through Netlify.
