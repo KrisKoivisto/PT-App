@@ -1263,7 +1263,9 @@ if (new URLSearchParams(location.search).has('tmdb-approved')) {
 }
 loadProviders();
 if (!status.hasKey) openView('settings');
-else openCategory('true-crime');
+// Open on your own picks once you've rated something; until then there's nothing to base them on.
+else openCategory(status.counts.seen ? 'foryou' : 'true-crime');
+setTimeout(() => $('#tvon')?.remove(), 1200);
 
 // A home screen app can sit in memory for days without reloading, which kept
 // old versions running. Coming back after 15+ minutes away reloads it (your

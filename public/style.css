@@ -377,3 +377,25 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 40;
   max-width: calc(100% - 32px); padding: 11px 16px; border-radius: 10px; background: var(--fg); color: #fff; font-size: .9rem; font-weight: 500;
 }
+
+/* Color bars (Round 7): the icon sits beside the name, and the tab you're on is underlined in the bars. */
+:root {
+  --bar-w: #f3f3f3; --bar-y: #f6d808; --bar-c: #17d2d9; --bar-g: #2eca76; --bar-m: #e84bd8; --bar-r: #eb473e; --bar-b: #2e6afe;
+  --bars: linear-gradient(90deg, var(--bar-w) 0 14.3%, var(--bar-y) 0 28.6%, var(--bar-c) 0 42.9%, var(--bar-g) 0 57.1%, var(--bar-m) 0 71.4%, var(--bar-r) 0 85.7%, var(--bar-b) 0);
+  --bars-on-light: linear-gradient(90deg, #111 0 14.3%, var(--bar-y) 0 28.6%, var(--bar-c) 0 42.9%, var(--bar-g) 0 57.1%, var(--bar-m) 0 71.4%, var(--bar-r) 0 85.7%, var(--bar-b) 0);
+}
+.wordmark { display: flex; align-items: center; gap: 9px; }
+.wordmark::before { content: ""; flex: none; width: 26px; height: 26px; border-radius: 7px; background: var(--bars) center / 72% 58% no-repeat, #0d0d0d; }
+.switch button.on, .tabs button.on { border-bottom-color: transparent; background: var(--bars-on-light) left bottom / 100% 3px no-repeat; }
+@media (max-width: 359px) { .wordmark { gap: 7px; } .wordmark::before { width: 22px; height: 22px; border-radius: 6px; } }
+
+/* Opening: the bars fill the screen for a moment, like a TV coming on, then the app. Taps go straight through. */
+#tvon { position: fixed; inset: 0; z-index: 100; pointer-events: none; background: var(--bars) center / 70% 56% no-repeat, #0d0d0d;
+  animation: tvon .75s ease-in forwards; }
+@keyframes tvon {
+  0% { clip-path: inset(49.5% 0 49.5% 0); }
+  16% { clip-path: inset(0 0 0 0); }
+  66% { opacity: 1; }
+  100% { clip-path: inset(0 0 0 0); opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { #tvon { display: none; } }
