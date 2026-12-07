@@ -5,26 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>What to Watch</title>
 <meta name="description" content="Find where a movie or show is streaming, and keep your own list of what you've seen.">
-<meta name="theme-color" content="#0d0f13">
+<meta name="theme-color" content="#f7f6f2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="What to Watch">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="tvon" aria-hidden="true"></div>
 <header>
   <div class="topbar">
     <h1 class="wordmark">What to Watch</h1>
     <div class="switch" role="tablist">
       <button data-view="find" class="on" role="tab">Find</button>
-      <button data-view="list" role="tab">My list <span id="list-count" class="count"></span></button>
+      <button data-view="list" role="tab">My list<span id="list-count" class="count"></span></button>
     </div>
     <button id="open-settings" class="icon-btn" aria-label="Settings">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -48,9 +49,11 @@
       </button>
     </form>
 
-    <div id="logos" class="logos scroll" aria-label="Only show what's streaming on" hidden></div>
-    <div id="cats" class="chips scroll"></div>
-    <div id="subcats" class="chips scroll sub" hidden></div>
+    <div id="logos" class="logos" aria-label="Only show what's streaming on" hidden></div>
+    <div id="cat-head" class="cat-head">
+      <button id="cat-btn" class="cat-btn" aria-haspopup="dialog"><span id="cat-name">Categories</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button id="sub-btn" class="sub-btn" aria-haspopup="dialog" hidden><span id="sub-name"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div>
 
     <div id="search-results" hidden>
       <div id="suggest" class="suggest"></div>
@@ -83,8 +86,16 @@
     <p id="sync-nudge" class="banner" hidden>
       This list is only on this device. <button class="link-btn" id="sync-nudge-btn">Sync it with your TMDB account</button> to see it on your phone and computer.
     </p>
-    <div id="list-tabs" class="chips scroll"></div>
-    <div id="list-grid" class="wall"></div>
+    <div id="list-tabs" class="tabs"></div>
+    <label id="list-sort-wrap" class="list-sort" hidden>
+      <select id="list-sort" aria-label="Sort your seen list">
+        <option value="high">Your rating, high to low</option>
+        <option value="low">Your rating, low to high</option>
+        <option value="recent">Most recently marked</option>
+      </select>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </label>
+    <div id="list-grid" class="rows"></div>
     <p id="list-msg" class="msg"></p>
   </section>
 
@@ -164,6 +175,18 @@
     </div>
     <div id="panel-body"></div>
     <button id="panel-done" class="primary panel-done">Show results</button>
+  </div>
+</div>
+
+<div id="catsheet" class="panel" hidden>
+  <div class="panel-card cat-card" role="dialog" aria-modal="true" aria-labelledby="catsheet-title">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="panel-head">
+      <button id="catsheet-back" class="link-btn back-btn" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Categories</button>
+      <h2 id="catsheet-title">Categories</h2>
+      <button id="catsheet-done" class="link-btn">Done</button>
+    </div>
+    <ul id="cat-list" class="cat-list"></ul>
   </div>
 </div>
 

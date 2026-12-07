@@ -5,11 +5,6 @@
 const svg = (body, w, h) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${body}</svg>`)}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-const logo = (bg, label) => svg(
-  `<rect width="64" height="64" rx="12" fill="${bg}"/><text x="32" y="41" font-family="Arial,sans-serif" font-weight="700" font-size="${label.length > 2 ? 17 : 24}" fill="#fff" text-anchor="middle">${label}</text>`,
-  64, 64,
-);
-
 function poster(title, hue) {
   const words = title.split(' ');
   const lines = [];
@@ -56,13 +51,17 @@ const PEOPLE = [
 PEOPLE.forEach((p, i) => { p.profile = headshot(p.name, (i * 71) % 360); });
 const person = new Map(PEOPLE.map((p) => [p.id, p]));
 
+// The services use their real names and TMDB's own logos (so sample mode
+// looks like the real app); the titles and people are still made up.
 const P = {
-  netflix: { provider_id: 8, provider_name: 'Netflix', logo_path: logo('#d81f26', 'N') },
-  hulu: { provider_id: 15, provider_name: 'Hulu', logo_path: logo('#168f4a', 'hulu') },
-  max: { provider_id: 1899, provider_name: 'Max', logo_path: logo('#1b3fd1', 'max') },
-  peacock: { provider_id: 386, provider_name: 'Peacock', logo_path: logo('#222222', 'P') },
-  prime: { provider_id: 9, provider_name: 'Prime Video', logo_path: logo('#1a86c8', 'pv') },
-  apple: { provider_id: 350, provider_name: 'Apple TV+', logo_path: logo('#444444', 'tv+') },
+  netflix: { provider_id: 8, provider_name: 'Netflix', logo_path: '/rK1KljqmbvO9HQa1PBFLILWah72.png' },
+  max: { provider_id: 1899, provider_name: 'HBO Max', logo_path: '/skypuy7SXuugIQeYg0IglmzoKaS.png' },
+  hulu: { provider_id: 15, provider_name: 'Hulu', logo_path: '/44uAnmSqvA4yBOdbPWN8YgQHjWm.png' },
+  prime: { provider_id: 9, provider_name: 'Amazon Prime Video', logo_path: '/gMZdpavHmxFNnLpMHwVxfqeux2g.png' },
+  peacock: { provider_id: 386, provider_name: 'Peacock Premium', logo_path: '/a1UIdq5BrkcAxnxcUhFsNbXnxeu.png' },
+  apple: { provider_id: 350, provider_name: 'Apple TV', logo_path: '/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png' },
+  disney: { provider_id: 337, provider_name: 'Disney Plus', logo_path: '/5eZ872CghnHFLB1j8grszbrx0dx.png' },
+  paramount: { provider_id: 2303, provider_name: 'Paramount Plus Premium', logo_path: '/4N4BMd0Mm0kHAmF7RZgL5lW3cwc.png' },
 };
 
 const G = { crime: 80, doc: 99, comedy: 35, drama: 18, mystery: 9648, thriller: 53 };

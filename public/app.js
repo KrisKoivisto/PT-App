@@ -101,6 +101,14 @@ function services(it) {
     .sort((a, b) => Number(b.picked) - Number(a.picked) || Number(b.yours) - Number(a.yours));
 }
 
+// "HBO Max Amazon Channel" -> "HBO Max", "Disney Plus" -> "Disney+".
+const shortName = (p) => p.name
+  .replace(/\s+(amazon channel|apple tv channel|roku premium channel)$/i, '')
+  .replace(/\s+(standard )?with ads$/i, '')
+  .replace(/\s+(premium plus|premium|essential|basic)$/i, '')
+  .replace(/^amazon prime video$/i, 'Prime Video')
+  .replace(/ plus$/i, '+');
+
 const logoImg = (p, size = 'w92') => (p.logo
   ? `<img src="${img(size, p.logo)}" alt="${esc(p.name)}">`
   : `<span class="logo-text">${esc(p.name.slice(0, 2))}</span>`);
@@ -139,13 +147,40 @@ function tile(it) {
     <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
       ${it.poster ? `<img loading="lazy" src="${img('w342', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
       <span class="stamps">${where.length
-        ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(p.name)}">${logoImg(p)}</span>`).join('')
+        ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
         : `<span class="stamp none">${it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
     </button>
     <div class="quick">${news ? newsButtons(m) : quickButtons(m, 'data-quick')}</div>
     <span class="t">${esc(it.title)}</span>
     <span class="y">${esc(sub)}</span>
+  </div>`;
+}
+
+// My list shows rows: a small poster, the title, where it streams, and (on
+// Seen) your rating on the right.
+function row(it) {
+  const m = it.mine ?? {};
+  const where = services(it);
+  const kind = it.type === 'movie' ? 'Film' : it.tvType === 'Miniseries' ? 'Limited series' : 'Series';
+  const season = it.type !== 'movie' && m.reaction && m.through ? `Season ${m.through}${it.seasons ? ` of ${it.seasons}` : ''}` : '';
+  const sub = [it.year, kind, season].filter(Boolean).join(' · ');
+  const seen = !!m.reaction;
+  const score = !seen ? '' : m.score == null ? '<span class="row-score none">Not rated</span>'
+    : `<span class="row-score${m.score < 0 ? ' neg' : ''}">${fmtScore(m.score)}</span>`;
+  return `<div class="tile lrow${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}">
+    <button class="row-main" data-open aria-label="${esc(it.title)}: details and where to watch">
+      <span class="thumb">${it.poster ? `<img loading="lazy" src="${img('w185', it.poster)}" alt="">` : ''}</span>
+      <span class="row-text">
+        <span class="t">${esc(it.title)}</span>
+        <span class="y">${esc(sub)}</span>
+        <span class="row-svc">${where.length
+          ? where.slice(0, 3).map((p) => `<span class="rs${p.yours ? ' yours' : ''}">${logoImg(p)}<span>${esc(shortName(p))}</span></span>`).join('')
+          : `<span class="rs none">${it.rentBuy?.length ? 'Rent or buy' : 'Not streaming'}</span>`}</span>
+      </span>
+      ${score}
+    </button>
+    ${seen ? '' : `<div class="quick">${quickButtons(m, 'data-quick')}</div>`}
   </div>`;
 }
 
@@ -168,7 +203,7 @@ function remember(it) {
 
 function updateTiles(it) {
   document.querySelectorAll(`.tile[data-key="${keyOf(it)}"]`).forEach((el) => {
-    el.outerHTML = tile({ ...it, role: el.dataset.role, news: !!el.dataset.news });
+    el.outerHTML = el.classList.contains('lrow') ? row(it) : tile({ ...it, role: el.dataset.role, news: !!el.dataset.news });
   });
 }
 
@@ -269,7 +304,7 @@ function titleView(view) {
       ${where.length ? `<div class="services">${where.map((p) => `
         <div class="service${p.yours ? ' yours' : ''}">
           <span class="service-logo">${logoImg(p, 'w154')}</span>
-          <span class="service-name">${esc(p.name)}</span>
+          <span class="service-name">${esc(shortName(p))}</span>
           ${p.yours ? '<span class="service-tag">You have it</span>' : ''}
         </div>`).join('')}</div>`
       : `<p class="msg">Not streaming in ${esc(status.region)} right now.</p>`}
@@ -465,7 +500,7 @@ async function quick(key, what) {
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
     (el.closest('[data-clear]') && marked) || (el.closest('#list-grid') && !belongs));
   if (!leaving.length) return;
-  const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news }));
+  const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news, row: el.classList.contains('lrow') }));
   leaving.forEach(removeTile);
   topUp();
   toast(marked ? DONE_MSG[what] : 'Removed.', async () => {
@@ -475,9 +510,9 @@ async function quick(key, what) {
 }
 
 function putBack(key, spots) {
-  for (const { wall, before, role, news } of spots) {
+  for (const { wall, before, role, news, row: isRow } of spots) {
     if (!wall.isConnected) continue;
-    const html = tile({ ...items.get(key), role, news });
+    const html = isRow ? row(items.get(key)) : tile({ ...items.get(key), role, news });
     if (before?.isConnected) before.insertAdjacentHTML('beforebegin', html);
     else wall.insertAdjacentHTML('beforeend', html);
   }
@@ -575,27 +610,9 @@ $('#sheet-close').addEventListener('click', () => closeSheet());
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(true); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stack.length) closeSheet(); });
 
-// --- find: the Movies / Shows / Limited series toggle -------------------------------
+// --- find: Movies / Shows / Limited series (the "Type" row in Sort & filter) ---------
 const KIND_LABEL = { all: 'All', movie: 'Movies', show: 'Shows', limited: 'Limited series' };
 let lastQuery = null;
-
-// A small dropdown at the start of the category row.
-const kindPicker = () => `<label class="kind-chip${status.kind !== 'all' ? ' on' : ''}">
-    <select id="kind" aria-label="Movies, shows or limited series">
-      ${Object.entries(KIND_LABEL).map(([k, l]) => `<option value="${k}" ${k === status.kind ? 'selected' : ''}>${k === 'all' ? 'All types' : l}</option>`).join('')}
-    </select>
-  </label>`;
-function renderKinds() {
-  const el = $('#cats .kind-chip');
-  if (el) el.outerHTML = kindPicker();
-}
-$('#cats').addEventListener('change', (e) => {
-  if (e.target.id !== 'kind') return;
-  api.settings({ kind: e.target.value });
-  refresh();
-  renderKinds();
-  rerunFind();
-});
 
 // --- find: tap a service logo to see only what's on it -------------------------
 // Same filter as "Streaming on" in Sort & filter: tap Netflix for Netflix only,
@@ -612,30 +629,37 @@ function selectedServices() {
   return new Set();
 }
 
+// Eight logos in one row: yours first, then the big ones. Gray means off.
+// With every logo on, tapping one shows only that service; tap more to add
+// them, tap a lit one to turn it off, and turning off the last one lights
+// them all again.
+const BIG = ['netflix', 'max', 'hulu', 'amazon prime video', 'peacock', 'apple tv', 'disney plus', 'paramount plus'];
+let logoRow = [];
 function renderLogos() {
   if (!providerChoices.length) { $('#logos').hidden = true; return; }
   const on = selectedServices();
   const mine = new Set(status.services);
-  const big = ['netflix', 'amazon prime video', 'max', 'hulu', 'disney plus', 'apple tv', 'peacock', 'paramount plus'];
-  const rank = (p) => (mine.has(p.id) ? -1 : big.includes(brand(p.name)) ? big.indexOf(brand(p.name)) : big.length);
-  const list = providerChoices.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
-    .map(({ p }) => p).filter((p, i) => i < 12 || on.has(p.id));
+  const rank = (p) => (mine.has(p.id) ? -1 : BIG.includes(brand(p.name)) ? BIG.indexOf(brand(p.name)) : BIG.length);
+  logoRow = providerChoices.map((p, i) => ({ p, i })).sort((a, b) => rank(a.p) - rank(b.p) || a.i - b.i)
+    .map(({ p }) => p).filter((p, i) => i < 8 || on.has(p.id));
+  const all = !on.size || logoRow.every((p) => on.has(p.id));
   $('#logos').hidden = false;
-  $('#logos').classList.toggle('filtering', on.size > 0);
-  $('#logos').innerHTML = `<button data-svc-all class="logo-all${on.size ? '' : ' on'}" aria-pressed="${!on.size}">All</button>`
-    + list.map((p) => `<button data-svc="${p.id}" data-name="${esc(p.name)}" class="logo-btn${on.has(p.id) ? ' on' : ''}" aria-pressed="${on.has(p.id)}" aria-label="${esc(p.name)}" title="${esc(p.name)}">
-      ${p.logo ? `<img src="${img('w92', p.logo)}" alt="">` : `<span>${esc(p.name.slice(0, 2))}</span>`}</button>`).join('');
+  $('#logos').classList.toggle('many', logoRow.length > 8);
+  $('#logos').innerHTML = logoRow.map((p) => {
+    const lit = all || on.has(p.id);
+    return `<button data-svc="${p.id}" class="logo-btn${lit ? '' : ' off'}" aria-pressed="${lit}" aria-label="${esc(shortName(p))}" title="${esc(shortName(p))}">
+      ${p.logo ? `<img src="${img('w92', p.logo)}" alt="">` : `<span>${esc(shortName(p))}</span>`}</button>`;
+  }).join('');
 }
 
 $('#logos').addEventListener('click', (e) => {
-  const b = e.target.closest('button');
+  const b = e.target.closest('button[data-svc]');
   if (!b) return;
-  const on = selectedServices();
-  if (b.dataset.svcAll !== undefined) on.clear();
-  else {
-    const id = Number(b.dataset.svc);
-    on.has(id) ? on.delete(id) : on.add(id);
-  }
+  let on = selectedServices();
+  const id = Number(b.dataset.svc);
+  const all = !on.size || logoRow.every((p) => on.has(p.id));
+  if (all) on = new Set([id]);
+  else on.has(id) ? on.delete(id) : on.add(id);
   const named = (id) => providerChoices.find((p) => p.id === id) ?? status.view.picks.find((p) => p.id === id) ?? { id, name: '' };
   const picks = [...on].map((id) => ({ id, name: named(id).name }));
   api.settings({ view: { ...status.view, where: picks.length ? 'pick' : 'any', picks } });
@@ -651,14 +675,16 @@ async function loadLogos() {
 
 // --- find: sort & filter -----------------------------------------------------------
 let draft = null; // the panel's choices until "Show results"
+let draftKind = 'all';
 let providerChoices = [];
 
 function renderFilterBar() {
-  const n = activeFilters(status.view);
+  const n = activeFilters(status.view) + (status.kind !== 'all');
   $('#filter-count').hidden = !n;
   $('#filter-count').textContent = n;
   $('#open-filters').classList.toggle('on', n > 0);
-  $('#open-filters').setAttribute('aria-label', n ? `Sort and filter: ${describeView(status.view)}` : 'Sort and filter');
+  const kind = status.kind !== 'all' ? `${KIND_LABEL[status.kind]} · ` : '';
+  $('#open-filters').setAttribute('aria-label', n ? `Sort and filter: ${kind}${describeView(status.view)}` : 'Sort and filter');
   renderLogos();
 }
 
@@ -684,6 +710,8 @@ function renderPanel() {
   const list = [...providerChoices.filter((p) => mine.has(p.id)), ...others.slice(0, 12)];
   for (const p of v.picks) if (!list.some((x) => x.id === p.id)) list.push(p);
   $('#panel-body').innerHTML = `
+    <h3>Type</h3>
+    <div class="chips wrap">${Object.entries(KIND_LABEL).map(([k, l]) => chip('data-kind', k, l, draftKind === k)).join('')}</div>
     <h3>Sort by</h3>
     <div class="chips wrap">${Object.entries(SORTS).map(([k, l]) => chip('data-sort', k, l, v.sort === k)).join('')}</div>
     <h3>Streaming on</h3>
@@ -691,7 +719,7 @@ function renderPanel() {
       ${chip('data-where', 'any', 'Anywhere', v.where === 'any')}
       ${status.services.length ? chip('data-where', 'mine', 'My services', v.where === 'mine') : ''}
       ${list.map((p) => `<button data-pick="${p.id}" data-name="${esc(p.name)}" class="svc${v.where === 'pick' && picked.has(p.id) ? ' on' : ''}" aria-pressed="${v.where === 'pick' && picked.has(p.id)}">
-        ${p.logo ? `<img src="${img('w92', p.logo)}" alt="">` : ''}${esc(p.name)}</button>`).join('')}
+        ${p.logo ? `<img src="${img('w92', p.logo)}" alt="">` : ''}${esc(shortName(p))}</button>`).join('')}
     </div>
     <h3>Rating</h3>
     <div class="chips wrap">${RATINGS.map((r) => chip('data-rating', r, r ? `${r}+` : 'Any', v.rating === r)).join('')}</div>
@@ -701,6 +729,7 @@ function renderPanel() {
 
 async function openPanel() {
   draft = structuredClone(status.view);
+  draftKind = status.kind;
   $('#panel').hidden = false;
   document.body.classList.add('locked');
   renderPanel();
@@ -719,7 +748,8 @@ $('#panel').addEventListener('click', (e) => {
   if (e.target.id === 'panel') return closePanel();
   const b = e.target.closest('button');
   if (!b || !draft) return;
-  if (b.dataset.sort) draft.sort = b.dataset.sort;
+  if (b.dataset.kind) draftKind = b.dataset.kind;
+  else if (b.dataset.sort) draft.sort = b.dataset.sort;
   else if (b.dataset.where) { draft.where = b.dataset.where; draft.picks = []; }
   else if (b.dataset.pick) {
     const id = Number(b.dataset.pick);
@@ -728,9 +758,9 @@ $('#panel').addEventListener('click', (e) => {
     draft.where = draft.picks.length ? 'pick' : 'any';
   } else if (b.dataset.rating) draft.rating = Number(b.dataset.rating);
   else if (b.dataset.released) draft.released = b.dataset.released;
-  else if (b.id === 'panel-reset') draft = defaultView();
+  else if (b.id === 'panel-reset') { draft = defaultView(); draftKind = 'all'; }
   else if (b.id === 'panel-done') {
-    api.settings({ view: draft });
+    api.settings({ view: draft, kind: draftKind });
     refresh();
     closePanel();
     return rerunFind();
@@ -746,22 +776,72 @@ let subsByCat = {};
 
 function loadCategories() {
   ({ categories, subs: subsByCat } = api.categories());
-  $('#cats').innerHTML = kindPicker() + '<button data-cat="foryou" class="foryou-chip">Have you seen?</button>'
-    + categories.map((c) => `<button data-cat="${c.key}">${esc(c.name)}</button>`).join('');
 }
 
+const catName = (key) => (key === 'foryou' ? 'Have you seen?' : categories.find((c) => c.key === key)?.name ?? 'Categories');
+
+// The category is the heading; tap it for every category in one list. When
+// the category has kinds (True crime has 17), a second dropdown sits beside it.
 function renderChips() {
-  document.querySelectorAll('#cats button').forEach((x) => x.classList.toggle('on', x.dataset.cat === browseState.category));
-  const subs = subsByCat[browseState.category] ?? [];
-  $('#subcats').hidden = !subs.length;
-  if (subs.length) {
-    const cat = categories.find((c) => c.key === browseState.category);
-    $('#subcats').innerHTML = [{ key: '', name: `All ${cat.name.toLowerCase()}` }, ...subs]
-      .map((s) => `<button data-sub="${s.key}" class="${(browseState.sub ?? '') === s.key ? 'on' : ''}">${esc(s.name)}</button>`).join('');
-    // Keep the chosen one in view when the row scrolls sideways.
-    $('#subcats .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
+  const cat = browseState.category;
+  $('#cat-name').textContent = cat ? catName(cat) : 'Categories';
+  const subs = subsByCat[cat] ?? [];
+  $('#sub-btn').hidden = !subs.length;
+  if (subs.length) $('#sub-name').textContent = subs.find((s) => s.key === browseState.sub)?.name ?? 'All kinds';
 }
+
+// The sheet lists categories, or one category's kinds. True crime opens its
+// kinds first (it has the most); the rest open straight away, and their kinds
+// are in the dropdown beside the heading.
+let sheetCat = null;
+function renderCatSheet() {
+  const check = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+  const chev = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  $('#catsheet-back').hidden = !sheetCat;
+  $('#catsheet-title').textContent = sheetCat ? catName(sheetCat) : 'Categories';
+  if (sheetCat) {
+    const here = browseState.category === sheetCat;
+    $('#cat-list').innerHTML = [{ key: '', name: `All ${catName(sheetCat).toLowerCase()}` }, ...subsByCat[sheetCat]]
+      .map((x) => {
+        const on = here && (browseState.sub ?? '') === x.key;
+        return `<li><button data-pick-sub="${x.key}" class="${on ? 'on' : ''}" aria-current="${on}"><span>${esc(x.name)}</span>${on ? check : ''}</button></li>`;
+      }).join('');
+    return;
+  }
+  $('#cat-list').innerHTML = [{ key: 'foryou', name: 'Have you seen?' }, ...categories].map((c) => {
+    const on = browseState.category === c.key;
+    const drill = c.key === 'true-crime' && subsByCat[c.key]?.length;
+    return `<li><button ${drill ? 'data-drill' : 'data-pick-cat'}="${c.key}" class="${on ? 'on' : ''}" aria-current="${on}"><span>${esc(c.name)}</span>${
+      drill ? `<small>${subsByCat[c.key].length} kinds${chev}</small>` : on ? check : ''}</button></li>`;
+  }).join('');
+}
+
+function openCatSheet(cat = null) {
+  sheetCat = cat;
+  renderCatSheet();
+  $('#catsheet').hidden = false;
+  document.body.classList.add('locked');
+}
+function closeCatSheet() {
+  $('#catsheet').hidden = true;
+  if (!stack.length) document.body.classList.remove('locked');
+}
+$('#cat-btn').addEventListener('click', () => openCatSheet());
+$('#sub-btn').addEventListener('click', () => openCatSheet(browseState.category));
+$('#catsheet').addEventListener('click', (e) => {
+  if (e.target.id === 'catsheet' || e.target.closest('#catsheet-done')) return closeCatSheet();
+  if (e.target.closest('#catsheet-back')) { sheetCat = null; return renderCatSheet(); }
+  const d = e.target.closest('[data-drill]');
+  if (d) { sheetCat = d.dataset.drill; return renderCatSheet(); }
+  const c = e.target.closest('[data-pick-cat]');
+  const s = e.target.closest('[data-pick-sub]');
+  if (!c && !s) return;
+  closeCatSheet();
+  window.scrollTo(0, 0);
+  if (c) openCategory(c.dataset.pickCat);
+  else openCategory(sheetCat, s.dataset.pickSub || null);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#catsheet').hidden) closeCatSheet(); });
 
 function openCategory(category, sub = null) {
   lastQuery = null;
@@ -815,8 +895,8 @@ async function loadBrowse(append = false) {
     browseState.totalPages = r.totalPages;
     renderWall('#browse-grid', r.items, append);
     const empty = activeFilters(status.view)
-      ? 'Nothing here matches your sort & filter. Loosen them, or tap Clear.'
-      : status.kind !== 'all' ? `Nothing here for ${KIND_LABEL[status.kind].toLowerCase()}. Try All.`
+      ? 'Nothing here matches your sort & filter. Loosen them, or tap Reset in there.'
+      : status.kind !== 'all' ? `Nothing here for ${KIND_LABEL[status.kind].toLowerCase()}. Set Type to All in Sort & filter.`
       : browseState.category === 'foryou' ? 'No strong matches yet. Rate a few more things you liked and this fills in.' : 'Nothing here yet. Try another category.';
     show('#browse-msg', $('#browse-grid').children.length ? legend() : empty);
     $('#more').hidden = browseState.page >= browseState.totalPages;
@@ -839,7 +919,7 @@ function topUp() {
 }
 
 const legend = () => (status.services.length
-  ? 'Green ring = a service you have. Tap ✓, bookmark or ✕ and the poster moves off this screen.'
+  ? 'Faded logo = a service you don\'t have. Tap ✓, bookmark or ✕ and the poster moves off this screen.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
@@ -873,20 +953,12 @@ async function runSearch(q) {
       renderWall('#topic-grid', r.topic.items);
     }
     const n = r.items.length + (r.topic?.items.length ?? 0) + r.people.length;
-    const why = activeFilters(status.view) ? (status.kind !== 'all' ? 'without the toggle and filters' : 'without your filters') : 'if you switch to All';
+    const why = activeFilters(status.view) ? (status.kind !== 'all' ? 'with Type on All and no filters' : 'without your filters') : 'with Type on All';
     const hidden = r.hiddenByKind ? ` ${r.hiddenByKind} more match${r.hiddenByKind === 1 ? 'es' : ''} ${why}.` : '';
     show('#search-msg', (n ? legend() : r.suggestions.length ? 'No titles matched, but try the category above.' : 'Nothing matched. Try fewer words, or someone in the cast.') + hidden);
   } catch (e) { if (req === searchReq) show('#search-msg', e.message, true); }
 }
 
-$('#cats').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-cat]');
-  if (b) openCategory(b.dataset.cat);
-});
-$('#subcats').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-sub]');
-  if (b) openCategory(browseState.category, b.dataset.sub || null);
-});
 $('#suggest').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go-cat]');
   if (b) openCategory(b.dataset.goCat, b.dataset.goSub || null);
@@ -912,7 +984,8 @@ let listShow = 'want';
 
 function renderListTabs() {
   $('#list-tabs').innerHTML = Object.entries(LIST_TABS)
-    .map(([k, l]) => `<button data-show="${k}" class="${k === listShow ? 'on' : ''}">${l} <span class="count">${status.counts[k]}</span></button>`).join('');
+    .map(([k, l]) => `<button data-show="${k}" class="${k === listShow ? 'on' : ''}" aria-pressed="${k === listShow}">${l}<span class="count">${status.counts[k]}</span></button>`).join('');
+  $('#list-sort-wrap').hidden = listShow !== 'seen';
 }
 
 async function loadList() {
@@ -922,8 +995,15 @@ async function loadList() {
   try {
     let { items: list } = await api.list(listShow);
     if (req !== listReq) return;
-    if (listShow === 'seen') list = list.map((i) => ({ ...i, role: i.mine?.score == null ? 'Not rated yet' : `You: ${fmtScore(i.mine.score)} · ${scoreWord(i.mine.score)}` }));
-    renderWall('#list-grid', list);
+    if (listShow === 'seen' && $('#list-sort').value !== 'recent') {
+      // Unrated ones go last either way.
+      const dir = $('#list-sort').value === 'low' ? 1 : -1;
+      const sc = (i) => i.mine?.score;
+      list = list.map((i, n) => ({ i, n })).sort((a, b) => (sc(a.i) == null) - (sc(b.i) == null)
+        || (sc(a.i) - sc(b.i)) * dir || a.n - b.n).map(({ i }) => i);
+    }
+    for (const it of list) remember(it);
+    $('#list-grid').innerHTML = list.map((it) => row(items.get(keyOf(it)))).join('');
     if (!list.length) return show('#list-msg', LIST_EMPTY[listShow]);
     const streaming = list.filter((i) => i.services.length).length;
     show('#list-msg', (listShow === 'want' || listShow === 'maybe') && status.services.length
@@ -931,6 +1011,7 @@ async function loadList() {
       : '');
   } catch (e) { show('#list-msg', e.message, true); }
 }
+$('#list-sort').addEventListener('change', () => loadList());
 $('#list-tabs').addEventListener('click', (e) => {
   const b = e.target.closest('[data-show]');
   if (b && b.dataset.show !== listShow) {
@@ -959,6 +1040,7 @@ function renderStatus() {
   renderFilterBar();
   const total = status.counts.want + status.counts.maybe + status.counts.seen;
   $('#list-count').textContent = total || '';
+  document.body.classList.toggle('has-services', status.services.length > 0);
 }
 
 function refresh() {
@@ -1162,6 +1244,9 @@ if (DEMO) {
   for (const id of ['#key-card', '#backup-card']) $(id).hidden = true;
 }
 
+// The search hint fits in one line on every phone (nothing cut off).
+if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, actor or topic';
+
 refresh();
 loadCategories();
 loadLogos();
@@ -1178,7 +1263,9 @@ if (new URLSearchParams(location.search).has('tmdb-approved')) {
 }
 loadProviders();
 if (!status.hasKey) openView('settings');
-else openCategory('true-crime');
+// Open on your own picks once you've rated something; until then there's nothing to base them on.
+else openCategory(status.counts.seen ? 'foryou' : 'true-crime');
+setTimeout(() => $('#tvon')?.remove(), 1200);
 
 // A home screen app can sit in memory for days without reloading, which kept
 // old versions running. Coming back after 15+ minutes away reloads it (your
