@@ -162,6 +162,31 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .tile.passed .poster { opacity: .35; }
 .tile.leaving { opacity: 0; transform: scale(.92); transition: opacity .18s ease, transform .18s ease; }
 
+/* After ✓ or ✕: a second to slide a rating, right over the poster (or row) */
+.tile { position: relative; }
+.qrate {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 3; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 14px 6px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+  touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize;
+}
+.tile:not(.lrow) .qrate { bottom: auto; }
+.tile.rating .quick { visibility: hidden; }
+.qr-clock { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--fg); transform-origin: left; animation: qr-drain linear forwards; }
+.qrate.held .qr-clock { visibility: hidden; }
+@keyframes qr-drain { to { transform: scaleX(0); } }
+.qr-val { font: 700 1.9rem/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
+.qr-val.none { font-size: 1.05rem; }
+.qr-val.neg { color: var(--dislike); } .qr-val.zero { color: var(--muted); }
+.qr-word { font-size: .74rem; font-weight: 500; color: var(--soft); text-align: center; line-height: 1.2; min-height: 1.2em; }
+.qr-track { position: relative; width: 100%; height: 8px; margin: 12px 0 6px; border-radius: 999px; background: linear-gradient(to right, var(--dislike), var(--line) 50%, var(--yours)); }
+.qr-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--faint); border-radius: 1px; }
+.qr-knob { position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; background: #fff; border: 2px solid var(--faint); box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
+.qrate.held .qr-knob { border-color: var(--fg); }
+.qr-ends { display: flex; justify-content: space-between; width: calc(100% + 16px); font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lrow .qrate { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 10px; padding: 6px 16px; }
+.lrow .qr-track { flex: 1 0 100%; margin: 8px 0 4px; }
+
 /* One-tap marks under every poster: plain icons, no boxes */
 .quick { display: flex; justify-content: space-between; margin: 4px -4px 0; }
 .q { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--fg); }
