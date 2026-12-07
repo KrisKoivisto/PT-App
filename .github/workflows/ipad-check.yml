@@ -1,0 +1,111 @@
+name: iPhone + iPad check
+# Builds What to Watch for the simulators on a rented Mac, checks it is a real iPhone + iPad app (not an iPhone app
+# scaled up), opens it on an iPhone and an iPad and saves screenshots. No Apple account, nothing is uploaded.
+# Runs by hand, or by itself when a claude/ branch changes the app shell.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['what-to-watch-ios/**', '.github/workflows/ipad-check.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ipad-check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash -eo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode
+        run: |
+          shopt -s nullglob
+          XC=""; ANY=""
+          for x in /Applications/Xcode_26*.app /Applications/Xcode_27*.app; do
+            ANY="$x"; case "$x" in *[Bb]eta*) ;; *) XC="$x";; esac
+          done
+          [ -z "$XC" ] && XC="$ANY"
+          if [ -z "$XC" ]; then echo "::error::No Xcode 26 or 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+      - name: Pick an iPhone and an iPad simulator
+        run: |
+          pick() {
+            xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          kind, best = sys.argv[1], None
+          for runtime, devs in json.load(sys.stdin)["devices"].items():
+              if "iOS" not in runtime: continue
+              ver = tuple(int(x) for x in runtime.rsplit("iOS-", 1)[-1].split("-") if x.isdigit())
+              for d in devs:
+                  n = d["name"]
+                  if not n.startswith(kind): continue
+                  rank = (ver, "Pro" in n, "13-inch" in n, "Max" not in n)
+                  if best is None or rank > best[0]: best = (rank, d["udid"], n, runtime)
+          if not best: sys.exit("no %s simulator on this runner" % kind)
+          sys.stderr.write("%s: %s on %s\n" % (kind, best[2], best[3]))
+          print(best[1])' "$1"
+          }
+          PHONE=$(pick iPhone); PAD=$(pick iPad)
+          echo "PHONE=$PHONE" >> "$GITHUB_ENV"; echo "PAD=$PAD" >> "$GITHUB_ENV"
+          for U in "$PHONE" "$PAD"; do xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b; done
+          for U in "$PHONE" "$PAD"; do xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true; done
+          mkdir -p "$RUNNER_TEMP/shots"
+      - name: Build and check the app
+        run: |
+          # Load the app's packages first, then build for any simulator. Asking for one exact simulator while Xcode is
+          # still loading packages can time out ("Unable to find a device"); the build doesn't need a device anyway.
+          xcodebuild -project what-to-watch-ios/ios/App/App.xcodeproj -scheme App -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resolvePackageDependencies 2>&1 | tail -5
+          xcodebuild -project what-to-watch-ios/ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -25
+          BUILT="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$BUILT"
+          echo "BUILT=$BUILT" >> "$GITHUB_ENV"
+          FAM=$(plutil -extract UIDeviceFamily json -o - "$BUILT/Info.plist")
+          ORI=$(plutil -extract 'UISupportedInterfaceOrientations~ipad' json -o - "$BUILT/Info.plist")
+          FULL=$(plutil -extract UIRequiresFullScreen json -o - "$BUILT/Info.plist" 2>/dev/null || echo "not set")
+          BID=$(plutil -extract CFBundleIdentifier raw -o - "$BUILT/Info.plist")
+          NAME=$(plutil -extract CFBundleDisplayName raw -o - "$BUILT/Info.plist")
+          echo "BID=$BID" >> "$GITHUB_ENV"
+          echo "$NAME ($BID): device family $FAM, iPad orientations $ORI, requires full screen: $FULL"
+          if [ "$BID" != "com.kriskoivisto.whattowatch" ]; then echo "::error::Bundle id is $BID, should be com.kriskoivisto.whattowatch"; exit 1; fi
+          if [ "$NAME" != "What to Watch" ]; then echo "::error::Home screen name is $NAME, should be What to Watch"; exit 1; fi
+          if [ "$FAM" != "[1,2]" ]; then echo "::error::Not an iPhone + iPad app (device family $FAM)"; exit 1; fi
+          if [ "$FULL" = "true" ]; then echo "::error::Still asks for full screen only"; exit 1; fi
+          for O in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
+            echo "$ORI" | grep -q "UIInterfaceOrientation$O\"" || { echo "::error::Missing iPad orientation $O"; exit 1; }
+          done
+          echo "- **What to Watch** ($BID): iPhone + iPad, all four iPad orientations" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open it on the iPhone and the iPad
+        run: |
+          for D in iphone:$PHONE ipad:$PAD; do
+            K=${D%%:*}; U=${D#*:}
+            xcrun simctl install "$U" "$BUILT"
+            xcrun simctl launch "$U" "$BID"
+          done
+          sleep 30
+          for D in iphone:$PHONE ipad:$PAD; do
+            K=${D%%:*}; U=${D#*:}
+            xcrun simctl io "$U" screenshot "$RUNNER_TEMP/shots/what-to-watch-$K.png"
+            if ! xcrun simctl spawn "$U" launchctl list | grep -q "$BID"; then echo "::error::What to Watch is not running on the $K 30 seconds after launch (crashed?)"; exit 1; fi
+            echo "- $K: running after 30 s, screenshot saved" >> "$GITHUB_STEP_SUMMARY"
+          done
+          # Dark mode on the iPhone: the page and the color behind it should still match.
+          xcrun simctl ui "$PHONE" appearance dark
+          xcrun simctl terminate "$PHONE" "$BID" || true
+          xcrun simctl launch "$PHONE" "$BID"
+          sleep 20
+          xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/shots/what-to-watch-iphone-dark.png"
+          echo "- iphone, dark mode: screenshot saved" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
