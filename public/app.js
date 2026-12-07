@@ -206,7 +206,8 @@ function remember(it) {
 }
 
 function updateTiles(it) {
-  document.querySelectorAll(`.tile[data-key="${keyOf(it)}"]`).forEach((el) => {
+  // Tiles being rated or on their way out stay as they are; redrawing one would bring it back.
+  document.querySelectorAll(`.tile[data-key="${keyOf(it)}"]:not(.leaving):not(.rating)`).forEach((el) => {
     el.outerHTML = el.classList.contains('lrow') ? row(it) : tile({ ...it, role: el.dataset.role, news: !!el.dataset.news });
   });
 }
@@ -494,8 +495,11 @@ const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Gotta watch.', maybe: '
 // Seen, bookmark or pass from a poster: the title leaves the Find screen (and
 // a More like this list), everything below moves up, and Undo puts it back.
 // On My list it leaves the tab it no longer belongs to.
-async function quick(key, what) {
+// ✓ and ✕ tapped on a poster or row first give you a second to slide a
+// rating (rateFirst). Rating something you passed on means you've seen it.
+async function quick(key, what, from) {
   if (what === 'caught' || what === 'skip') return seasonQuick(key, what);
+  const wall = from?.parentElement;
   const done = await act(key, what);
   if (!done) return;
   const { prev, next } = done;
@@ -504,12 +508,85 @@ async function quick(key, what) {
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
     (el.closest('[data-clear]') && marked) || (el.closest('#list-grid') && !belongs));
   if (!leaving.length) return;
+  const host = wall && ((what === 'seen' && next.reaction) || (what === 'pass' && next.passed))
+    ? leaving.find((el) => el.parentElement === wall) : null;
+  const score = host ? await rateFirst(host, what === 'pass' ? 'Seen it?' : 'Rate it?') : null;
   const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news, row: el.classList.contains('lrow') }));
   leaving.forEach(removeTile);
   topUp();
-  toast(marked ? DONE_MSG[what] : 'Removed.', async () => {
+  let msg = marked ? DONE_MSG[what] : 'Removed.';
+  if (score != null) {
+    try {
+      if (next.passed) await act(key, 'pass');
+      await act(key, 'score', { score });
+      msg = `Seen it, rated ${fmtScore(score)}.`;
+    } catch (err) { msg = err.message; }
+  }
+  toast(msg, async () => {
     await restore(key, prev);
     putBack(key, spots);
+  });
+}
+
+// A second to rate, right on the poster you just marked. Touch it and it
+// waits while you slide; let go and it resolves to the rating. Untouched, or
+// touched without sliding, it resolves to null.
+// The slide counts from where your thumb lands (0 there, 7px a point), so a
+// narrow poster still gets every number from -10 to +10.
+const RATE_WINDOW = 1000;
+const RATE_STEP = 7;
+function rateFirst(host, ask) {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.className = 'qrate';
+    el.setAttribute('role', 'slider');
+    el.setAttribute('aria-label', 'Rate it from -10 to +10');
+    el.setAttribute('aria-valuemin', '-10');
+    el.setAttribute('aria-valuemax', '10');
+    el.innerHTML = `<i class="qr-clock" style="animation-duration:${RATE_WINDOW}ms"></i>
+      <output class="qr-val none">${ask}</output><span class="qr-word">Slide to rate</span>
+      <span class="qr-track"><i class="qr-mid"></i><b class="qr-knob"></b></span>
+      <span class="qr-ends"><span>−10</span><span>+10</span></span>`;
+    // On a poster it covers the picture and the buttons under it.
+    const q = host.querySelector('.quick');
+    if (!host.classList.contains('lrow') && q) el.style.height = `${q.offsetTop + q.offsetHeight}px`;
+    host.classList.add('rating');
+    host.append(el);
+    let v = null;
+    let x0 = 0;
+    let timer = setTimeout(() => finish(null), RATE_WINDOW);
+    function finish(s) {
+      clearTimeout(timer);
+      timer = null;
+      resolve(s);
+    }
+    const set = (x) => {
+      const dx = x - x0;
+      if (v == null && Math.abs(dx) < 4) return; // a touch, not a slide yet
+      v = Math.max(-10, Math.min(10, Math.round(dx / RATE_STEP)));
+      el.querySelector('.qr-knob').style.left = `${((v + 10) / 20) * 100}%`;
+      const out = el.querySelector('.qr-val');
+      out.textContent = fmtScore(v);
+      out.className = `qr-val ${v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero'}`;
+      el.querySelector('.qr-word').textContent = scoreWord(v);
+      el.setAttribute('aria-valuenow', v);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = 0;
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      el.classList.add('held');
+      x0 = e.clientX - (v ?? 0) * RATE_STEP; // touching again carries on from the number shown
+    });
+    el.addEventListener('pointermove', (e) => { if (timer === 0) set(e.clientX); });
+    const letGo = () => {
+      if (timer !== 0) return;
+      timer = setTimeout(() => finish(v), 300); // a beat to see the number
+    };
+    el.addEventListener('pointerup', letGo);
+    el.addEventListener('pointercancel', letGo);
   });
 }
 
@@ -577,7 +654,7 @@ document.addEventListener('click', async (e) => {
   const a = e.target.closest('#sheet-body [data-act]');
   const r = e.target.closest('#sheet-body [data-reason]');
   try {
-    if (q) return await quick(q.closest('.tile').dataset.key, q.dataset.quick);
+    if (q) return await quick(q.closest('.tile').dataset.key, q.dataset.quick, q.closest('.tile'));
     if (a) return await (['seen', 'want', 'maybe', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
     if (r) return await act(stack.at(-1).key, 'reason', { reason: r.dataset.reason, note: $('#note')?.value });
     const sb = e.target.closest('#sheet-body [data-season]');
@@ -872,6 +949,7 @@ async function loadBrowse(append = false) {
   if (!append) {
     browseState.page = 1;
     $('#browse-grid').innerHTML = '';
+    $('#news-grid').innerHTML = ''; // or marking a poster in another category brings these back (removeTile)
     $('#news').hidden = true;
     $('#picks-label').hidden = true;
   }
@@ -923,7 +1001,7 @@ function topUp() {
 }
 
 const legend = () => (status.services.length
-  ? 'Faded logo = a service you don\'t have. Tap ✓, bookmark or ✕ and the poster moves off this screen.'
+  ? 'Faded logo = a service you don\'t have. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
