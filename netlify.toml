@@ -1,0 +1,13 @@
+# What to Watch on Netlify (what-to-watch-kk). A push to the live branch runs
+# the tests, then publishes public/. A failing test stops the publish.
+[build]
+  command = "npm test"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"

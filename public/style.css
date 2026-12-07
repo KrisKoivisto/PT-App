@@ -62,6 +62,12 @@ header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
 .link-btn { border: 0; background: none; color: var(--fg); font-weight: 500; font-size: .95rem; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
 .banner { margin: 10px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--raised); color: var(--soft); font-size: .82rem; }
 .banner a { font-weight: 600; white-space: nowrap; }
+.banner.move { background: var(--surface); border: 1px solid var(--line); color: var(--fg); font-size: .9rem; padding: 12px; }
+.banner.move p { margin: 0 0 10px; }
+.banner.move .row button, .move-link { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; color: var(--fg); font-weight: 600; }
+.banner.move .link-btn { border: 0; background: none; font-weight: 500; color: var(--soft); }
+.banner.move textarea { width: 100%; box-sizing: border-box; margin-top: 10px; font: inherit; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg); }
+.banner.move .msg { margin: 8px 0 0; }
 
 /* --- controls --- */
 button, select, input { font: inherit; color: var(--fg); }

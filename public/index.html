@@ -35,6 +35,22 @@
     Sample mode: the titles and people are made up. The real app looks everything up live.
     <a id="demo-exit" href="./">Use the real app</a>
   </p>
+  <div id="move-banner" class="banner move" hidden>
+    <p><b>What to Watch moved.</b> Copy your list, then open the new one and paste it in.</p>
+    <div class="row">
+      <button id="move-copy" class="primary">Copy my list</button>
+      <a id="move-open" class="move-link" href="https://what-to-watch-kk.netlify.app/" target="_blank" rel="noopener">Open the new one</a>
+    </div>
+  </div>
+  <div id="paste-banner" class="banner move" hidden>
+    <p><b>Moving in?</b> In the old What to Watch, tap Copy my list. Then come back and tap Paste.</p>
+    <div class="row">
+      <button id="move-paste" class="primary">Paste my list</button>
+      <button id="paste-skip" class="link-btn">Not now</button>
+    </div>
+    <textarea id="paste-box" rows="2" placeholder="Press here, then tap Paste" aria-label="Paste your list here" hidden></textarea>
+    <p id="paste-msg" class="msg" hidden></p>
+  </div>
 </header>
 
 <main>
