@@ -5,6 +5,12 @@ import Capacitor
 /// The one screen of the app: a web view that opens What to Watch.
 class ShellViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
+        // Behind the page: "Paper" from the asset catalog, the same color as the launch screen (light and dark).
+        let paper = UIColor(named: "Paper") ?? .systemBackground
+        view.backgroundColor = paper
+        webView?.isOpaque = false
+        webView?.backgroundColor = paper
+        webView?.scrollView.backgroundColor = paper
         watchWindowControls()
     }
 

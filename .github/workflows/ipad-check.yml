@@ -91,6 +91,13 @@ jobs:
             if ! xcrun simctl spawn "$U" launchctl list | grep -q "$BID"; then echo "::error::What to Watch is not running on the $K 30 seconds after launch (crashed?)"; exit 1; fi
             echo "- $K: running after 30 s, screenshot saved" >> "$GITHUB_STEP_SUMMARY"
           done
+          # Dark mode on the iPhone: the page and the color behind it should still match.
+          xcrun simctl ui "$PHONE" appearance dark
+          xcrun simctl terminate "$PHONE" "$BID" || true
+          xcrun simctl launch "$PHONE" "$BID"
+          sleep 20
+          xcrun simctl io "$PHONE" screenshot "$RUNNER_TEMP/shots/what-to-watch-iphone-dark.png"
+          echo "- iphone, dark mode: screenshot saved" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
