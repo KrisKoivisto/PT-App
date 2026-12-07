@@ -10,6 +10,7 @@ import { createServer } from '../server.js';
 import { encodeSeen, decodeSeen } from '../public/lib/sync.js';
 import { scoreOf } from '../public/lib/mine.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
+import { isOldHome, isEmpty, NEW_HOME } from '../public/lib/move.js';
 
 // --- fake TMDB ------------------------------------------------------------------
 const NETFLIX = { provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg' };
@@ -316,6 +317,27 @@ test('key check, backup and restore', async () => {
     assert.deepEqual(api.importData(backup), { ratings: 1, watchlist: 0, maybe: 0, passed: 0 });
     assert.equal(store.saved.profile.ratings[0].reasons[0], 'Bingeable');
     assert.throws(() => api.importData('{"hello":1}'), /backup/);
+  } finally { close(); }
+});
+
+test('moving: the old address copies, a fresh new one pastes the same list', async () => {
+  assert.equal(isOldHome('kriskoivisto.github.io'), true);
+  assert.equal(isOldHome(new URL(NEW_HOME).hostname), false);
+  const { api: old, close } = await setup();
+  try {
+    await old.mark({ list: 'ratings', type: 'movie', tmdbId: 1, reaction: 'like', reasons: ['Bingeable'], note: 'again' });
+    await old.mark({ list: 'watchlist', type: 'tv', tmdbId: 3 });
+    old.settings({ region: 'GB', services: [8] });
+    const copied = old.exportData();
+    // The new address starts with its own, empty storage.
+    const fresh = createApi({ store: memStore(null), builtInKey: 'k' });
+    assert.equal(isEmpty(fresh.status().counts), true);
+    assert.deepEqual(fresh.importData(copied), { ratings: 1, watchlist: 1, maybe: 0, passed: 0 });
+    assert.equal(isEmpty(fresh.status().counts), false);
+    assert.equal(fresh.status().region, 'GB');
+    assert.deepEqual(fresh.status().services, [8]);
+    assert.deepEqual(JSON.parse(fresh.exportData()).profile.ratings, JSON.parse(copied).profile.ratings);
+    assert.throws(() => fresh.importData('hello'), /backup/);
   } finally { close(); }
 });
 

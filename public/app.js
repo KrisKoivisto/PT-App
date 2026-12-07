@@ -4,6 +4,7 @@ import { reasonsFor } from './lib/reasons.js';
 import { brand } from './lib/titles.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
+import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { SORTS, RATINGS, RELEASED, defaultView, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
@@ -53,6 +54,9 @@ const api = createApi({
   builtInKey: DEMO ? null : BUILT_IN_KEY,
   readToken: DEMO ? null : BUILT_IN_READ_TOKEN, // sync between devices (not in sample mode)
 });
+// The old GitHub Pages address: it offers to copy the list over (see lib/move.js).
+const OLD_HOME = !DEMO && isOldHome(location.hostname);
+const moveFlags = safeStorage();
 const img = (size, path) => (path.startsWith('data:') ? path : `${IMG}/${size}${path}`);
 
 let status;
@@ -1047,7 +1051,56 @@ function refresh() {
   status = api.status();
   renderStatus();
   renderSync();
+  renderMove();
 }
+
+// --- moving to the new address ----------------------------------------------------
+// The old address says "moved" and copies the list; the new one, while its list is
+// empty, offers to paste it. "Not now" or a paste puts the offer away for good.
+function renderMove() {
+  $('#move-banner').hidden = !OLD_HOME;
+  $('#paste-banner').hidden = DEMO || OLD_HOME || !isEmpty(status.counts) || moveFlags.getItem('wtw.moved') === '1';
+}
+
+$('#move-copy').addEventListener('click', async () => {
+  const btn = $('#move-copy');
+  try {
+    await navigator.clipboard.writeText(api.exportData());
+    btn.textContent = 'Copied ✓';
+    btn.classList.remove('primary');
+    $('#move-open').classList.add('primary');
+  } catch {
+    btn.textContent = "Couldn't copy. Use Save backup in Settings.";
+  }
+});
+
+async function pasteList(text) {
+  try {
+    const r = api.importData(text);
+    moveFlags.setItem('wtw.moved', '1');
+    refresh();
+    const parts = [[r.ratings, 'seen'], [r.watchlist, 'gotta watch'], [r.maybe, 'maybe'], [r.passed, 'passed']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+    toast(parts.length ? `Moved your list: ${parts.join(', ')}.` : 'Moved your settings. The list was empty.');
+    providerChoices = [];
+    await loadProviders();
+    loadLogos();
+    if (view === 'find') openCategory(r.ratings ? 'foryou' : 'true-crime');
+  } catch {
+    $('#paste-msg').hidden = false;
+    show('#paste-msg', "That's not a list yet. In the old What to Watch, tap Copy my list first.", true);
+  }
+}
+
+$('#move-paste').addEventListener('click', async () => {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch {}
+  if (text.trim()) return pasteList(text);
+  // No clipboard access here: paste into the box instead.
+  $('#paste-box').hidden = false;
+  $('#paste-box').focus();
+});
+$('#paste-box').addEventListener('input', (e) => { if (e.target.value.trim()) pasteList(e.target.value); });
+$('#paste-skip').addEventListener('click', () => { moveFlags.setItem('wtw.moved', '1'); renderMove(); });
 
 // --- sync between devices (through the user's TMDB account) -------------------------
 let syncError = '';
