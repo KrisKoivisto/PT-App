@@ -411,6 +411,8 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 40;
   max-width: calc(100% - 32px); padding: 11px 16px; border-radius: 10px; background: var(--fg); color: #fff; font-size: .9rem; font-weight: 500;
 }
+/* With a title open, the message sits up top, under the close button, so it never covers the rating slider. */
+.sheet:not([hidden]) ~ .toast { top: calc(66px + env(safe-area-inset-top, 0px)); bottom: auto; }
 
 /* Color bars (Round 7): the icon sits beside the name, and the tab you're on is underlined in the bars. */
 :root {

@@ -949,6 +949,7 @@ async function loadBrowse(append = false) {
   if (!append) {
     browseState.page = 1;
     $('#browse-grid').innerHTML = '';
+    $('#news-grid').innerHTML = ''; // or marking a poster in another category brings these back (removeTile)
     $('#news').hidden = true;
     $('#picks-label').hidden = true;
   }
