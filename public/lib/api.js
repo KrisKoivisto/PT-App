@@ -429,5 +429,9 @@ export function browserStore(ls = safeStorage(), prefix = 'wtw.') {
     loadSync: () => read('sync'),
     saveSync: (v) => write('sync', v),
     saveKey: (key) => { try { ls.setItem(k('key'), key); } catch {} },
+    // Small things that stay on this device only (not synced, not in a backup).
+    loadLocal: (name) => read(`local.${name}`),
+    saveLocal: (name, v) => write(`local.${name}`, v),
+    removeLocal: (name) => remove(`local.${name}`),
   };
 }

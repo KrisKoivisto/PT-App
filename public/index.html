@@ -151,6 +151,22 @@
       <p id="settings-msg" class="msg"></p>
     </div>
 
+    <div class="card" id="leave-card">
+      <h3>Leaving soon</h3>
+      <p>Paste a free Movie of the Night key and posters get a LEAVING tag when a title is about to drop off one of your services.</p>
+      <p><a href="https://developers.movieofthenight.com/" target="_blank" rel="noopener">Get a free key</a></p>
+      <form id="leave-form" class="row">
+        <input id="leave-key" type="password" autocomplete="off" placeholder="Paste key here" aria-label="Movie of the Night key">
+        <button class="primary" id="leave-save">Save</button>
+      </form>
+      <div id="leave-saved" class="row" hidden>
+        <span class="leave-state">Key saved</span>
+        <button type="button" id="leave-remove">Remove</button>
+      </div>
+      <p id="leave-msg" class="msg" role="status"></p>
+      <p class="msg">Streaming availability information is provided by Streaming Availability API by <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Movie of the Night</a>.</p>
+    </div>
+
     <div class="card">
       <h3>Put it on your home screen</h3>
       <p><b>iPhone:</b> in Safari, tap Share, then <b>Add to Home Screen</b>.<br>
