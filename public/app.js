@@ -2,6 +2,7 @@ import { createApi, browserStore, safeStorage } from './lib/api.js';
 import { demoFetch } from './lib/demo.js';
 import { reasonsFor } from './lib/reasons.js';
 import { brand, newTag } from './lib/titles.js';
+import { createLeaving } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
@@ -61,6 +62,12 @@ const OLD_HOME = !DEMO && isOldHome(location.hostname);
 const moveFlags = safeStorage();
 const img = (size, path) => (path.startsWith('data:') ? path : `${IMG}/${size}${path}`);
 
+// LEAVING tags: needs the user's own Movie of the Night key (see lib/leaving.js).
+const leaving = createLeaving({
+  store,
+  prefs: () => ({ region: status?.region, brands: status?.serviceBrands ?? [], services: status?.services ?? [] }),
+});
+
 let status;
 const items = new Map(); // "type:id" -> latest item, shared by every view
 
@@ -119,11 +126,49 @@ const logoImg = (p, size = 'w92') => (p.logo
   ? `<img src="${img(size, p.logo)}" alt="${esc(p.name)}">`
   : `<span class="logo-text">${esc(p.name.slice(0, 2))}</span>`);
 
-// Tags stacked at a poster's top-left corner. NEW for now; the next one joins this list.
-const tagsOf = (it) => [newTag(it)].filter(Boolean);
+// "Dec 21", with the year if it isn't this one.
+const fmtShortDay = (d) => day(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(day(d).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+// "Leaves Netflix Dec 21", on the title sheet.
+function leavesLine(it) {
+  const l = leavingOf(it);
+  return l ? `<p class="leaves">Leaves ${esc(shortName({ name: l.service }))} ${esc(fmtShortDay(l.on))}</p>` : '';
+}
+// Leaving a service within 30 days: { service, on } or null. Never throws.
+function leavingOf(it) {
+  try { return leaving.has(it) ? leaving.leavingFor(it, services(it)) : null; } catch { return null; }
+}
+
+// Tags stacked at a poster's top-left corner, most urgent first.
+const tagsOf = (it) => [leavingOf(it) && 'LEAVING', newTag(it)].filter(Boolean);
 function tagStack(it) {
   const tags = tagsOf(it);
-  return tags.length ? `<span class="tags">${tags.map((t) => `<b class="tag">${t}</b>`).join('')}</span>` : '';
+  return tags.length ? `<span class="tags">${tags.map((t) => `<b class="tag${t === 'LEAVING' ? ' leave' : ''}">${t}</b>`).join('')}</span>` : '';
+}
+// Put fresh tags on what's already on screen (after the LEAVING data lands).
+function repaintTags() {
+  for (const el of document.querySelectorAll('.tile[data-key]')) {
+    const it = items.get(el.dataset.key);
+    const box = el.querySelector('.poster, .thumb');
+    if (!it || !box) continue;
+    const html = tagStack(it);
+    const old = box.querySelector('.tags');
+    if (old) { if (old.outerHTML !== html) old.outerHTML = html; }
+    else if (html) box.insertAdjacentHTML('beforeend', html);
+  }
+  // The open title sheet: touch only the tag and the line, so a note being typed stays put.
+  const top = stack.at(-1);
+  const it = top?.kind === 'title' ? items.get(top.key) : null;
+  if (!it) return;
+  const art = document.querySelector('#sheet-body .head-art');
+  if (art) {
+    const html = tagStack(it);
+    const old = art.querySelector('.tags');
+    if (old) { if (old.outerHTML !== html) old.outerHTML = html; } else if (html) art.insertAdjacentHTML('beforeend', html);
+  }
+  const block = document.querySelector('#sheet-body .block');
+  if (!block) return;
+  block.querySelector('.leaves')?.remove();
+  block.querySelector('.rent, .all-ways, .source')?.insertAdjacentHTML('beforebegin', leavesLine(it));
 }
 
 // --- poster tiles --------------------------------------------------------------
@@ -329,6 +374,7 @@ function titleView(view) {
           ${p.yours ? '<span class="service-tag">You have it</span>' : ''}
         </div>`).join('')}</div>`
       : `<p class="msg">Not streaming in ${esc(status.region)} right now.</p>`}
+      ${leavesLine(it)}
       ${rent.length ? `<p class="rent">Rent or buy: ${esc([...new Set(rent.map((p) => p.name))].join(', '))}</p>` : ''}
       ${it.link ? `<a class="all-ways" href="${esc(it.link)}" target="_blank" rel="noopener">Every way to watch ›</a>` : ''}
       <p class="source">Availability from JustWatch</p>
@@ -1454,6 +1500,7 @@ function renderStatus() {
 function refresh() {
   status = api.status();
   renderStatus();
+  renderLeaving();
   renderSync();
   renderMove();
 }
@@ -1603,6 +1650,7 @@ function afterSync() {
   providerChoices = [];
   loadProviders();
   loadLogos();
+  leaveSoon();
   if (view === 'list') loadList();
   else if (view === 'find') rerunFind(); // titles marked on the other device drop off
 }
@@ -1633,14 +1681,76 @@ $('#key-form').addEventListener('submit', async (e) => {
   }
 });
 
+// --- leaving soon (Settings) ----------------------------------------------------------
+const LEAVE_TEXT = {
+  bad: 'That key didn’t work. Copy it again from your Movie of the Night dashboard.',
+  offline: 'Couldn’t reach Movie of the Night. Try again.',
+  quota: 'Out of lookups for this month. Tags come back when it resets.',
+  country: 'Movie of the Night doesn’t cover your country yet.',
+};
+const leaveOk = (n) => `Key works. ${n} title${n === 1 ? '' : 's'} leaving your services in the next 30 days.`;
+let leaveBusy = false;
+function renderLeaving() {
+  $('#leave-card').hidden = DEMO;
+  const st = leaving.status();
+  $('#leave-form').hidden = st.saved;
+  $('#leave-saved').hidden = !st.saved;
+  if (leaveBusy) return;
+  show('#leave-msg', st.saved ? (st.state === 'ok' ? leaveOk(st.count) : LEAVE_TEXT[st.state] ?? '') : '', st.saved && !!LEAVE_TEXT[st.state]);
+}
+// After a refresh: update the line and the tags on screen.
+function leaveDone(r) {
+  renderLeaving();
+  if (r?.changed) repaintTags();
+}
+// Services or country changed: look again once they stop tapping.
+let leaveTimer;
+function leaveSoon() {
+  clearTimeout(leaveTimer);
+  leaveTimer = setTimeout(() => leaving.refresh().then(leaveDone, () => {}), 1500);
+}
+$('#leave-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const box = $('#leave-key');
+  if (!box.value.trim() || leaveBusy) return;
+  leaveBusy = true;
+  show('#leave-msg', 'Checking…');
+  try {
+    const r = await leaving.setKey(box.value);
+    if (r.state !== 'ok') return show('#leave-msg', LEAVE_TEXT[r.state] ?? LEAVE_TEXT.offline, true);
+    box.value = '';
+    $('#leave-form').hidden = true;
+    $('#leave-saved').hidden = false;
+    const full = await leaving.refresh({ force: true });
+    leaveBusy = false;
+    leaveDone(full);
+    // The first page worked, so the key is good even if the rest couldn't load.
+    if (full.state === 'ok') show('#leave-msg', leaveOk(full.count));
+    else if (full.state !== 'fresh') show('#leave-msg', LEAVE_TEXT[full.state] ?? '', true);
+  } catch {
+    show('#leave-msg', LEAVE_TEXT.offline, true);
+  } finally {
+    leaveBusy = false;
+  }
+});
+$('#leave-remove').addEventListener('click', () => {
+  leaving.removeKey();
+  show('#leave-msg', '');
+  renderLeaving();
+  repaintTags();
+});
+
 $('#providers').addEventListener('change', () => {
   const checked = [...document.querySelectorAll('#providers input:checked')];
   api.settings({ services: checked.map((i) => Number(i.value)), serviceNames: checked.map((i) => i.dataset.name) });
   refresh();
+  repaintTags(); // LEAVING only counts services you have
+  leaveSoon();
 });
 $('#region').addEventListener('change', async () => {
   api.settings({ region: $('#region').value, services: [] });
   refresh();
+  leaveSoon();
   await loadProviders();
   loadLogos();
 });
@@ -1744,6 +1854,7 @@ if (new URLSearchParams(location.search).has('tmdb-approved')) {
   syncNow();
 }
 loadProviders();
+if (!DEMO) leaving.refresh().then(leaveDone, () => {}); // in the background; tags appear when it lands
 if (!status.hasKey) openView('settings');
 // Open on your own picks once you've rated something; until then there's nothing to base them on.
 else openCategory(status.counts.seen ? 'foryou' : 'true-crime');

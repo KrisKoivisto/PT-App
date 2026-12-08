@@ -13,6 +13,7 @@ import { scoreOf, whenOf, WHEN } from '../public/lib/mine.js';
 import { newTag } from '../public/lib/titles.js';
 import { forYou } from '../public/lib/foryou.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
+import { createLeaving, MAX_PAGES, MAX_PER_MONTH, dateOf } from '../public/lib/leaving.js';
 import { isOldHome, isEmpty, NEW_HOME } from '../public/lib/move.js';
 
 // --- fake TMDB ------------------------------------------------------------------
@@ -1083,4 +1084,292 @@ test('the default: top rated, past year, on the big streaming services', async (
   assert.ok((await api.search('Vault')).items.some((i) => i.title === 'The Vault Under Fifth Street'));
   // "These services" with none picked means anywhere.
   assert.equal(cleanView({ where: 'pick', picks: [] }).where, 'any');
+});
+
+// --- LEAVING tag (Movie of the Night) ----------------------------------------------------
+// Shaped like the documented /changes response: { changes, shows, hasMore, nextCursor }.
+const SERVICE_INFO = (id, name, home, color) => ({
+  id, name, homePage: home, themeColorCode: color,
+  imageSet: { lightThemeImage: `https://media.movieofthenight.com/services/${id}/logo-light-theme.svg`, darkThemeImage: `https://media.movieofthenight.com/services/${id}/logo-dark-theme.svg`, whiteImage: `https://media.movieofthenight.com/services/${id}/logo-white.svg` },
+});
+const MOTN = {
+  netflix: SERVICE_INFO('netflix', 'Netflix', 'https://www.netflix.com/', '#E50914'),
+  hulu: SERVICE_INFO('hulu', 'Hulu', 'https://www.hulu.com/', '#1ce783'),
+  prime: SERVICE_INFO('prime', 'Prime Video', 'https://www.primevideo.com/', '#00A8E1'),
+};
+const NOW = new Date(2026, 11, 8, 12, 0, 0).getTime(); // Dec 8, noon, this device's time
+const DAYMS = 24 * 60 * 60 * 1000;
+// Last day to watch, 23:59 on the day `n` days from NOW, as a unix time in seconds.
+const lastDay = (n) => { const d = new Date(NOW + n * DAYMS); d.setHours(23, 59, 0, 0); return Math.floor(d.getTime() / 1000); };
+const change = (showId, svc, type, days, showType = 'movie') => ({
+  changeType: 'expiring', itemType: 'show', showId: String(showId), showType, service: MOTN[svc],
+  streamingOptionType: type, timestamp: lastDay(days), link: `https://example.test/${showId}`,
+});
+const show = (id, tmdbId, title, showType = 'movie') => ({
+  itemType: 'show', showType, id: String(id), imdbId: `tt${id}`, tmdbId, title, overview: 'o', releaseYear: 2001, originalTitle: title,
+  genres: [], directors: [], cast: [], rating: 70, imageSet: {}, streamingOptions: {},
+});
+const SHOWS = { 11: show(11, 'movie/597', 'Titanic'), 12: show(12, 'tv/1396', 'Breaking Bad', 'series'), 13: show(13, 'movie/603', 'The Matrix'), 14: show(14, 'movie/27205', 'Inception') };
+const page = (changes, nextCursor) => ({ changes, shows: SHOWS, hasMore: !!nextCursor, ...(nextCursor ? { nextCursor } : {}) });
+const jsonRes = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
+
+// A fake API: `pages[cursor || '']`; a key other than GOOD gets the documented 401.
+function fakeMotn(pages, { good = 'good-key', status = 200 } = {}) {
+  const calls = [];
+  const fetchImpl = async (url, opts = {}) => {
+    const u = new URL(url);
+    calls.push({ url: u, key: opts.headers?.['X-API-Key'], cursor: u.searchParams.get('cursor') });
+    if (fetchImpl.down) throw new TypeError('Failed to fetch');
+    if (opts.headers?.['X-API-Key'] !== good) return jsonRes(401, { message: 'We could not recognize the API Key you provided' });
+    if (status !== 200) return jsonRes(status, { message: 'Too many requests' });
+    return jsonRes(200, pages[u.searchParams.get('cursor') ?? ''] ?? page([]));
+  };
+  fetchImpl.calls = calls;
+  return fetchImpl;
+}
+const memLs = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+function leavingKit({ pages, prefs = { region: 'US', brands: [], services: [] }, ls = memLs(), at = NOW, opts } = {}) {
+  const store = browserStore(ls);
+  const fetchImpl = fakeMotn(pages ?? {}, opts);
+  const clock = { t: at };
+  const leaving = createLeaving({ store, fetchImpl, now: () => clock.t, prefs: () => prefs });
+  return { leaving, store, fetchImpl, clock, ls, prefs, again: () => createLeaving({ store: browserStore(ls), fetchImpl, now: () => clock.t, prefs: () => prefs }) };
+}
+const listed = (...names) => names.map((n) => ({ name: n, yours: false }));
+
+test('LEAVING: a good key is checked with one real request and kept on the device', async () => {
+  const k = leavingKit({ pages: { '': page([change(11, 'netflix', 'subscription', 5), change(12, 'hulu', 'free', 9, 'series')], 'c2') } });
+  const r = await k.leaving.setKey('  good-key  ');
+  assert.deepEqual([r.state, r.count], ['ok', 2]);
+  assert.equal(k.fetchImpl.calls.length, 1);
+  const { url, key } = k.fetchImpl.calls[0];
+  assert.equal(key, 'good-key'); // trimmed
+  assert.equal(`${url.origin}${url.pathname}`, 'https://api.movieofthenight.com/v4/changes');
+  assert.deepEqual([url.searchParams.get('country'), url.searchParams.get('change_type'), url.searchParams.get('item_type')], ['us', 'expiring', 'show']);
+  assert.ok(url.searchParams.get('catalogs').includes('netflix.subscription'));
+  assert.ok(Number(url.searchParams.get('to')) <= Math.floor(NOW / 1000) + 31 * 86400); // inside the API's 31 days
+  // Kept on this device, but not in the list, the TMDB key slot, or the response cache.
+  assert.equal(k.again().hasKey(), true);
+  assert.equal(k.store.loadKey(), null);
+  assert.equal(k.store.loadProfile(), null);
+  assert.ok(![...k.ls.getItem('wtw.cache') ?? ''].join('').includes('good-key'));
+  assert.deepEqual(k.leaving.status(), { saved: true, state: 'wait' });
+});
+
+test('LEAVING: a bad key, no connection or no lookups left: not saved, plain answer', async () => {
+  const k = leavingKit({ pages: { '': page([]) } });
+  assert.deepEqual(await k.leaving.setKey('nope'), { state: 'bad' });
+  assert.equal(k.leaving.hasKey(), false);
+  assert.equal(k.again().hasKey(), false);
+  assert.deepEqual(await k.leaving.setKey('   '), { state: 'bad' });
+  assert.equal(k.fetchImpl.calls.length, 1); // an empty box costs nothing
+  k.fetchImpl.down = true;
+  assert.deepEqual(await k.leaving.setKey('good-key'), { state: 'offline' });
+  assert.equal(k.leaving.hasKey(), false);
+  const q = leavingKit({ pages: {}, opts: { status: 429 } });
+  assert.deepEqual(await q.leaving.setKey('good-key'), { state: 'quota' });
+  assert.equal(q.leaving.hasKey(), false);
+  // A country the API doesn't cover: no request at all.
+  const c = leavingKit({ pages: {}, prefs: { region: 'XX', brands: [], services: [] } });
+  assert.deepEqual(await c.leaving.setKey('good-key'), { state: 'country' });
+  assert.equal(c.fetchImpl.calls.length, 0);
+});
+
+test('LEAVING: refresh follows the cursor and builds the map', async () => {
+  const k = leavingKit({ pages: {
+    '': page([change(11, 'netflix', 'subscription', 5)], 'c2'),
+    c2: page([change(12, 'hulu', 'free', 9, 'series'), change(11, 'hulu', 'subscription', 3)], 'c3'),
+    c3: page([change(13, 'prime', 'subscription', 20)]),
+  } });
+  await k.leaving.setKey('good-key');
+  k.fetchImpl.calls.length = 0;
+  const r = await k.leaving.refresh();
+  assert.deepEqual([r.state, r.count, r.changed], ['ok', 3, true]);
+  assert.deepEqual(k.fetchImpl.calls.map((c) => c.cursor), [null, 'c2', 'c3']);
+  const data = k.store.loadLocal('leaving.data');
+  assert.deepEqual(data.map['movie:597'], [{ service: 'netflix', on: dateOf(lastDay(5) * 1000) }, { service: 'hulu', on: dateOf(lastDay(3) * 1000) }]);
+  assert.deepEqual(Object.keys(data.map).sort(), ['movie:597', 'movie:603', 'tv:1396']);
+  assert.equal(data.at, NOW);
+  assert.equal(k.leaving.status().count, 3);
+});
+
+test('LEAVING: only subscription and free count, not rent, buy or add-on', async () => {
+  const k = leavingKit({ pages: { '': page([
+    change(11, 'netflix', 'rent', 4), change(12, 'prime', 'buy', 4, 'series'), change(13, 'hulu', 'addon', 4), change(14, 'hulu', 'subscription', 4),
+  ]) } });
+  await k.leaving.setKey('good-key');
+  await k.leaving.refresh();
+  assert.deepEqual(Object.keys(k.store.loadLocal('leaving.data').map), ['movie:27205']);
+});
+
+test('LEAVING: days already gone are dropped', async () => {
+  const k = leavingKit({ pages: { '': page([change(11, 'netflix', 'subscription', -2), change(12, 'netflix', 'subscription', 0, 'series'), change(13, 'netflix', 'subscription', 4)]) } });
+  await k.leaving.setKey('good-key');
+  await k.leaving.refresh();
+  assert.deepEqual(Object.keys(k.store.loadLocal('leaving.data').map).sort(), ['movie:603', 'tv:1396']); // today still counts: last day to watch
+  // Days pass: what was saved is no longer leaving soon.
+  k.clock.t = NOW + 6 * DAYMS;
+  assert.equal(k.leaving.leavingFor({ type: 'movie', tmdbId: 603 }, listed('Netflix')), null);
+  assert.equal(k.leaving.status().count, 0);
+});
+
+test('LEAVING: leavingFor picks your service, the soonest day, and nothing past 30 days', async () => {
+  const k = leavingKit({ pages: { '': page([
+    change(11, 'netflix', 'subscription', 12), change(11, 'hulu', 'subscription', 3), change(11, 'netflix', 'subscription', 8), change(11, 'netflix', 'free', 20),
+    change(12, 'netflix', 'subscription', 45, 'series'),
+    change(13, 'netflix', 'subscription', 29),
+  ]) } });
+  await k.leaving.setKey('good-key');
+  await k.leaving.refresh();
+  const titanic = { type: 'movie', tmdbId: 597 };
+  const svc = (name, yours) => ({ name, yours });
+  // Nothing picked: the soonest one the app lists for the title.
+  assert.deepEqual(k.leaving.leavingFor(titanic, [svc('Netflix', false), svc('Hulu', false)]), { service: 'Hulu', on: dateOf(lastDay(3) * 1000) });
+  // Services picked: only yours count, even when another leaves sooner.
+  k.prefs.brands = ['netflix'];
+  assert.deepEqual(k.leaving.leavingFor(titanic, [svc('Netflix', true), svc('Hulu', false)]), { service: 'Netflix', on: dateOf(lastDay(8) * 1000) }); // the earlier of two Netflix dates
+  assert.equal(k.leaving.leavingFor(titanic, [svc('Hulu', false)]), null);
+  // The app's own names for a service count ("... Standard with Ads"); a service it doesn't list for the title doesn't.
+  assert.equal(k.leaving.leavingFor({ type: 'movie', tmdbId: 603 }, [svc('Netflix Standard with Ads', true)])?.service, 'Netflix Standard with Ads');
+  assert.equal(k.leaving.leavingFor(titanic, [svc('Max', true)]), null);
+  // Past 30 days, an unknown title, or a movie id that's a show id.
+  assert.equal(k.leaving.leavingFor({ type: 'tv', tmdbId: 1396 }, [svc('Netflix', true)]), null);
+  assert.equal(k.leaving.leavingFor({ type: 'movie', tmdbId: 1 }, [svc('Netflix', true)]), null);
+  assert.equal(k.leaving.leavingFor({ type: 'movie', tmdbId: 1396 }, [svc('Netflix', true)]), null);
+  assert.equal(k.leaving.has({ type: 'movie', tmdbId: 597 }), true);
+  assert.equal(k.leaving.has({ type: 'movie', tmdbId: 1 }), false);
+});
+
+test('LEAVING: asks for your services, or the big eight', async () => {
+  const k = leavingKit({ pages: { '': page([]) }, prefs: { region: 'US', brands: ['netflix', 'tubi'], services: [8] } });
+  await k.leaving.setKey('good-key');
+  assert.equal(k.fetchImpl.calls[0].url.searchParams.get('catalogs'), 'netflix.subscription,netflix.free');
+  const all = leavingKit({ pages: { '': page([]) } });
+  await all.leaving.setKey('good-key');
+  const cats = all.fetchImpl.calls[0].url.searchParams.get('catalogs').split(',').map((c) => c.split('.')[0]);
+  assert.deepEqual([...new Set(cats)], ['netflix', 'prime', 'disney', 'hbo', 'hulu', 'apple', 'peacock', 'paramount']);
+  // A service it doesn't know and nothing else picked: nothing to ask for.
+  const none = leavingKit({ pages: {}, prefs: { region: 'US', brands: ['tubi'], services: [73] } });
+  assert.deepEqual(await none.leaving.setKey('good-key'), { state: 'country' });
+  assert.equal(none.fetchImpl.calls.length, 0);
+});
+
+test('LEAVING: fresh data (under 3 days) makes no request; older data refreshes', async () => {
+  const k = leavingKit({ pages: { '': page([change(11, 'netflix', 'subscription', 10)]) } });
+  await k.leaving.setKey('good-key');
+  assert.equal((await k.leaving.refresh()).state, 'ok');
+  assert.equal(k.fetchImpl.calls.length, 2);
+  k.clock.t = NOW + 3 * DAYMS - 1000;
+  const again = k.again(); // a new visit
+  assert.equal((await again.refresh()).state, 'fresh');
+  assert.equal(k.fetchImpl.calls.length, 2);
+  k.clock.t = NOW + 3 * DAYMS + 1000;
+  assert.equal((await again.refresh()).state, 'ok');
+  assert.equal(k.fetchImpl.calls.length, 3);
+  // Different services or country: not covered by what's saved, so it looks again.
+  k.prefs.brands = ['hulu'];
+  assert.equal((await again.refresh()).state, 'fresh'); // hulu is in the big eight it already has
+  k.prefs.region = 'GB';
+  assert.equal(again.has({ type: 'movie', tmdbId: 597 }), false); // another country's data isn't shown
+  assert.equal(again.leavingFor({ type: 'movie', tmdbId: 597 }, [{ name: 'Netflix', yours: true }]), null);
+  assert.equal((await again.refresh()).state, 'ok');
+  assert.equal(k.fetchImpl.calls.length, 4);
+  // Saved for Netflix only; ticking Hulu means looking again.
+  const few = leavingKit({ pages: { '': page([]) }, prefs: { region: 'US', brands: ['netflix'], services: [8] } });
+  await few.leaving.setKey('good-key');
+  await few.leaving.refresh();
+  assert.equal((await few.leaving.refresh()).state, 'fresh');
+  few.prefs.brands = ['netflix', 'hulu'];
+  assert.equal((await few.leaving.refresh()).state, 'ok');
+  assert.match(few.fetchImpl.calls.at(-1).url.searchParams.get('catalogs'), /hulu\.subscription/);
+  // No key, no request.
+  const off = leavingKit({ pages: {} });
+  assert.equal((await off.leaving.refresh()).state, 'off');
+  assert.equal(off.fetchImpl.calls.length, 0);
+});
+
+test('LEAVING: at most 15 pages a refresh', async () => {
+  const pages = {};
+  for (let i = 0; i < 40; i++) pages[i ? `c${i}` : ''] = page([change(11, 'netflix', 'subscription', 5)], `c${i + 1}`);
+  const k = leavingKit({ pages });
+  await k.leaving.setKey('good-key');
+  k.fetchImpl.calls.length = 0;
+  assert.equal((await k.leaving.refresh()).state, 'ok');
+  assert.equal(k.fetchImpl.calls.length, MAX_PAGES);
+  assert.equal(MAX_PAGES, 15);
+});
+
+test('LEAVING: 900 lookups a month, then nothing until next month', async () => {
+  const month = dateOf(NOW).slice(0, 7);
+  const ls = memLs();
+  ls.setItem('wtw.local.leaving.budget', JSON.stringify({ month, used: MAX_PER_MONTH - 2, out: false }));
+  const pages = { '': page([change(11, 'netflix', 'subscription', 5)], 'c2'), c2: page([change(12, 'netflix', 'subscription', 5, 'series')], 'c3'), c3: page([change(13, 'netflix', 'subscription', 5)]) };
+  const k = leavingKit({ pages, ls });
+  assert.equal((await k.leaving.setKey('good-key')).state, 'ok'); // lookup 899
+  const part = await k.leaving.refresh(); // lookup 900, then stops with what it had
+  assert.deepEqual([part.state, part.changed], ['quota', true]);
+  assert.equal(k.fetchImpl.calls.length, 2);
+  assert.equal(k.leaving.lookupsLeft(), 0);
+  // The page it never got isn't in the map, but the one it did is kept.
+  assert.deepEqual(Object.keys(k.store.loadLocal('leaving.data').map).length, 1);
+  k.clock.t = NOW + 4 * DAYMS;
+  assert.equal((await k.leaving.refresh()).state, 'quota');
+  assert.equal(k.fetchImpl.calls.length, 2);
+  assert.equal(k.leaving.status().state, 'quota');
+  assert.deepEqual(await k.leaving.setKey('good-key'), { state: 'quota' });
+  // Next calendar month: lookups are back.
+  k.clock.t = new Date(2027, 0, 3, 12).getTime();
+  assert.equal(k.leaving.lookupsLeft(), MAX_PER_MONTH);
+  assert.equal((await k.leaving.refresh()).state, 'ok');
+  assert.equal(k.fetchImpl.calls.length, 5);
+});
+
+test('LEAVING: a 429 stops lookups until next month, and removing the key keeps the count', async () => {
+  const k = leavingKit({ pages: { '': page([change(11, 'netflix', 'subscription', 5)]) } });
+  await k.leaving.setKey('good-key');
+  k.fetchImpl.calls.length = 0;
+  k.fetchImpl.limited = true;
+  const orig = k.fetchImpl;
+  const limited = createLeaving({ store: k.store, now: () => k.clock.t, prefs: () => k.prefs, fetchImpl: async (u, o) => { orig.calls.push({}); return jsonRes(429, { message: 'Too many requests' }); } });
+  assert.equal((await limited.refresh()).state, 'quota');
+  assert.equal(orig.calls.length, 1);
+  assert.equal((await limited.refresh({ force: true })).state, 'quota');
+  assert.equal(orig.calls.length, 1); // nothing more this month
+  k.clock.t = new Date(2027, 0, 2, 12).getTime();
+  assert.equal(limited.lookupsLeft(), MAX_PER_MONTH);
+  // Remove: key and data go; the month's count stays.
+  const before = k.leaving.lookupsLeft();
+  k.leaving.removeKey();
+  assert.equal(k.again().hasKey(), false);
+  assert.equal(k.store.loadLocal('leaving.data'), null);
+  assert.equal(k.leaving.lookupsLeft(), before);
+});
+
+test('LEAVING: a key that stops working, or a lost connection, never throws and keeps old tags', async () => {
+  const k = leavingKit({ pages: { '': page([change(11, 'netflix', 'subscription', 10)]) } });
+  await k.leaving.setKey('good-key');
+  await k.leaving.refresh();
+  k.clock.t = NOW + 4 * DAYMS;
+  k.fetchImpl.down = true;
+  assert.equal((await k.leaving.refresh()).state, 'offline');
+  assert.equal(k.leaving.has({ type: 'movie', tmdbId: 597 }), true);
+  const calls = k.fetchImpl.calls.length;
+  assert.equal((await k.leaving.refresh()).state, 'offline'); // waits an hour before trying again
+  assert.equal(k.fetchImpl.calls.length, calls);
+  k.clock.t += 2 * 60 * 60 * 1000;
+  k.fetchImpl.down = false;
+  const stale = createLeaving({ store: k.store, now: () => k.clock.t, prefs: () => k.prefs, fetchImpl: async () => jsonRes(401, { message: 'x' }) });
+  assert.equal((await stale.refresh()).state, 'bad');
+  assert.equal(stale.status().state, 'bad');
+});
+
+test('LEAVING: the device store keeps its own things apart from the list', () => {
+  const ls = memLs();
+  const store = browserStore(ls);
+  store.saveLocal('a', { n: 1 });
+  assert.deepEqual(browserStore(ls).loadLocal('a'), { n: 1 });
+  assert.equal(store.loadProfile(), null);
+  store.removeLocal('a');
+  assert.equal(store.loadLocal('a'), null);
+  assert.equal(browserStore(memLs(), 'wtw.demo.').loadLocal('a'), null);
 });
