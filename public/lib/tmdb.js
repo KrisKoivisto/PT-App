@@ -2,6 +2,12 @@ import { brand } from './titles.js';
 
 const TTL = 3 * 24 * 60 * 60 * 1000;
 
+// US services, most used first: JustWatch US streaming market shares, Q3 2026 (19, 17, 14, 13, 13, 11, 4, 3, 2, 1 percent).
+// Each is spelled the way brand() files it, so "Disney+", "Peacock Premium" and "HBO Max Amazon Channel" all land.
+const POPULAR = {
+  US: [['netflix'], ['amazon prime video', 'prime video'], ['disney plus'], ['apple tv', 'apple tv plus'], ['hulu'], ['max'], ['peacock'], ['paramount plus'], ['pbs'], ['starz']],
+};
+
 // TMDB client. Accepts either the v3 api key or the v4 read-access token (a JWT,
 // much longer than a 32-char key). Responses are cached on disk via `cache`.
 export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, fetchImpl = fetch }) {
@@ -147,7 +153,10 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
         if (!had) byBrand.set(k, { ...p });
         else had.priority = Math.min(had.priority, p.priority);
       }
-      return [...byBrand.values()].sort((a, b) => a.priority - b.priority);
+      // The most used services lead (US only for now); the rest keep TMDB's order.
+      const top = POPULAR[region] ?? [];
+      const rank = (p) => { const i = top.findIndex((names) => names.includes(brand(p.name))); return i < 0 ? top.length : i; };
+      return [...byBrand.values()].sort((a, b) => rank(a) - rank(b) || a.priority - b.priority);
     },
   };
 }

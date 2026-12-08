@@ -9,7 +9,9 @@ import { discoverParams, applyView, cleanView, describeView, activeFilters, open
 import { createServer } from '../server.js';
 import { encodeSeen, decodeSeen, encodeInterest, decodeInterest } from '../public/lib/sync.js';
 import { createTmdb } from '../public/lib/tmdb.js';
-import { scoreOf } from '../public/lib/mine.js';
+import { scoreOf, whenOf, WHEN } from '../public/lib/mine.js';
+import { newTag } from '../public/lib/titles.js';
+import { forYou } from '../public/lib/foryou.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
 import { isOldHome, isEmpty, NEW_HOME } from '../public/lib/move.js';
 
@@ -740,6 +742,30 @@ test('interest rides in a list comment and bad comments are ignored', () => {
   assert.deepEqual(decodeInterest(undefined), {});
 });
 
+test('Gotta watch: ASAP or Sometime, read from the interest number', async () => {
+  assert.deepEqual(WHEN, { asap: 10, sometime: 3 });
+  assert.equal(whenOf(WHEN.asap), 'asap');
+  assert.equal(whenOf(WHEN.sometime), 'sometime');
+  // Older bookmarks hold any number from -10 to 10: 6 and up is ASAP, the rest Sometime.
+  assert.deepEqual([10, 7, 6].map(whenOf), ['asap', 'asap', 'asap']);
+  assert.deepEqual([5, 3, 1, 0, -1, -10].map(whenOf), Array(6).fill('sometime'));
+  // No number, or something that isn't a whole number, is no pick.
+  assert.deepEqual([null, undefined, '10', 6.5, NaN].map(whenOf), Array(5).fill(null));
+
+  // Both picks save through the same field a number did, and clear the same way.
+  const api = createApi({ store: memStore('sample'), fetchImpl: demoFetch });
+  await api.mark({ list: 'watchlist', type: 'movie', tmdbId: 101 });
+  await api.mark({ list: 'watchlist', type: 'tv', tmdbId: 102 });
+  await api.mark({ list: 'watchlist', type: 'movie', tmdbId: 103 });
+  api.interest({ list: 'watchlist', type: 'movie', tmdbId: 101, interest: WHEN.sometime });
+  api.interest({ list: 'watchlist', type: 'tv', tmdbId: 102, interest: WHEN.asap });
+  const picks = () => api.list('want').then((r) => Object.fromEntries(r.items.map((i) => [i.tmdbId, whenOf(i.mine.interest)])));
+  assert.deepEqual(await picks(), { 101: 'sometime', 102: 'asap', 103: null });
+  api.interest({ list: 'watchlist', type: 'tv', tmdbId: 102, interest: null });
+  assert.equal((await picks())[102], null);
+  assert.equal(decodeInterest(encodeInterest({ interest: WHEN.asap })).interest, 10, 'rides in the same TMDB comment');
+});
+
 test('services: a brand ranks where its best entry does, so HBO Max makes the list', async () => {
   // TMDB (US) ranks "HBO Max Amazon Channel" 16th but plain "HBO Max" 156th.
   const row = ([id, name, pr]) => ({ provider_id: id, provider_name: name, logo_path: `/${id}.jpg`, display_priorities: { US: pr } });
@@ -750,6 +776,29 @@ test('services: a brand ranks where its best entry does, so HBO Max makes the li
   const hbo = list.filter((p) => /hbo/i.test(p.name));
   assert.deepEqual(hbo.map((p) => [p.id, p.name]), [[1899, 'HBO Max']], 'one HBO Max, under its plain name');
   assert.ok(list.indexOf(hbo[0]) < 60, `HBO Max is in the first 60 (at ${list.indexOf(hbo[0])})`);
+});
+
+test('services: in the US the most used come first, however TMDB spells them', async () => {
+  const lists = (names) => {
+    const results = names.map(([name, pr], i) => ({ provider_id: 100 + i, provider_name: name, logo_path: `/${i}.jpg`, display_priorities: { US: pr, CA: pr } }));
+    const fetchImpl = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/movie') ? { results } : { results: [] }) });
+    const t = createTmdb({ key: 'k', base: 'https://tmdb.invalid', cache: { data: {}, save() {} }, fetchImpl });
+    return async (region) => (await t.providerList(region)).map((p) => p.name);
+  };
+  // TMDB's own US order today (the number is its display priority).
+  const tmdbOrder = [['Netflix', 3], ['Amazon Prime Video', 7], ['Apple TV', 8], ['Disney Plus', 9], ['Hulu', 10], ['fuboTV', 14], ['HBO Max Amazon Channel', 16],
+    ['Crunchyroll', 18], ['Paramount Plus Premium', 20], ['Peacock Premium', 22], ['PBS', 47], ['Netflix Kids', 65], ['PBS Kids', 73], ['Starz', 94], ['HBO Max', 156]];
+  let list = lists(tmdbOrder);
+  assert.deepEqual(await list('US'), ['Netflix', 'Amazon Prime Video', 'Disney Plus', 'Apple TV', 'Hulu', 'HBO Max', 'Peacock Premium', 'Paramount Plus Premium', 'PBS', 'Starz',
+    'fuboTV', 'Crunchyroll', 'Netflix Kids', 'PBS Kids'], 'the ten most used, then the rest as TMDB orders them');
+  assert.deepEqual(await list('CA'), ['Netflix', 'Amazon Prime Video', 'Apple TV', 'Disney Plus', 'Hulu', 'fuboTV', 'HBO Max', 'Crunchyroll', 'Paramount Plus Premium',
+    'Peacock Premium', 'PBS', 'Netflix Kids', 'PBS Kids', 'Starz'], 'other countries keep TMDB\'s order');
+
+  // Other spellings of the same ten land in the same places.
+  list = lists([['Starz Apple TV Channel', 1], ['PBS', 2], ['Paramount+ with Showtime', 3], ['Paramount+', 4], ['Peacock', 5], ['Max', 6], ['Hulu', 7], ['Apple TV+', 8],
+    ['Disney+', 9], ['Amazon Prime Video with Ads', 10], ['Netflix Standard with Ads', 11], ['Apple TV Store', 12]]);
+  assert.deepEqual(await list('US'), ['Netflix Standard with Ads', 'Amazon Prime Video with Ads', 'Disney+', 'Apple TV+', 'Hulu', 'Max', 'Peacock', 'Paramount+', 'PBS',
+    'Starz Apple TV Channel', 'Paramount+ with Showtime']);
 });
 
 test('static server serves the app and nothing outside it', async () => {
@@ -824,6 +873,131 @@ test('for you: built from your ratings, high pulls in, low pushes away', async (
   assert.ok(!(await api.forYou()).items.some((i) => i.title === 'Heist Week'));
   api.settings({ kind: 'movie' });
   assert.ok((await api.forYou()).items.every((i) => i.type === 'movie'));
+});
+
+// A hand-made TMDB for For You: details by id, and discover by keyword ("a,b" = both).
+const fakeTmdb = (titles) => {
+  const fetched = [];
+  const GENRES = { Crime: 80, Comedy: 35 };
+  const tagIds = new Map();
+  const tagId = (name) => tagIds.get(name) ?? tagIds.set(name, 7000 + tagIds.size).get(name);
+  const all = titles.map((t) => ({ id: t.id, title: t.title, release_date: '2020-05-01', vote_average: 7, vote_count: 500,
+    genres: t.genres.map((name) => ({ id: GENRES[name], name })), keywords: t.tags.map((name) => ({ id: tagId(name), name })) }));
+  return {
+    fetched,
+    details: async (type, id) => { fetched.push(id); return (type === 'movie' && all.find((d) => d.id === id)) || null; },
+    discover: async (type, params) => {
+      const want = String(params.with_keywords).split(',').map(Number);
+      const hits = type === 'movie' ? all.filter((d) => want.every((k) => d.keywords.some((x) => x.id === k))) : [];
+      return { total_results: hits.length, results: hits.map((d) => ({ id: d.id, genre_ids: d.genres.map((g) => g.id) })) };
+    },
+  };
+};
+
+test('for you: a low pass score pushes lookalikes down, and a pass never suggests anything', async () => {
+  const titles = [
+    { id: 1, title: 'Vault Night', genres: ['Crime'], tags: ['heist', 'bank vault', 'getaway driver', 'safecracker'] },          // you rate this +9
+    { id: 2, title: 'Casino Crew', genres: ['Crime', 'Comedy'], tags: ['heist', 'casino', 'double cross', 'poker'] },            // you pass on this
+    { id: 3, title: 'High Rollers', genres: ['Crime'], tags: ['heist', 'bank vault', 'casino', 'double cross', 'poker'] },       // like both
+    { id: 4, title: 'Tunnel Job', genres: ['Crime'], tags: ['bank vault', 'getaway driver', 'safecracker'] },                    // like Vault Night only
+    { id: 5, title: 'Laugh Heist', genres: ['Crime', 'Comedy'], tags: ['bank vault', 'getaway driver', 'safecracker'] },         // same, and a comedy
+    ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, title: `Clown Show ${i}`, genres: ['Comedy'], tags: ['clown', 'circus'] })),
+  ];
+  const run = async (ratings, passed) => {
+    const tmdb = fakeTmdb(titles);
+    const stamp = (l) => l.map((x) => ({ type: 'movie', ...x }));
+    const profile = { region: 'US', kind: 'all', view: openView(), services: [], serviceBrands: [], ratings: stamp(ratings), watchlist: [], maybe: [], passed: stamp(passed) };
+    const r = await forYou(tmdb, profile);
+    return { ...r, fetched: tmdb.fetched, match: Object.fromEntries(r.items.map((i) => [i.title, i.match])) };
+  };
+  const liked = { tmdbId: 1, score: 9 };
+
+  // Passed with no score, or a score of 0 and up: hidden, and nothing else changes.
+  const plain = await run([liked], [{ tmdbId: 2 }]);
+  assert.deepEqual(Object.keys(plain.match).sort(), ['High Rollers', 'Laugh Heist', 'Tunnel Job'], 'the passed title itself is never suggested');
+  for (const interest of [0, 1, 10]) assert.deepEqual((await run([liked], [{ tmdbId: 2, interest }])).match, plain.match, `a pass at ${interest} does nothing more`);
+  assert.deepEqual(plain.fetched.filter((id) => id === 2), [], 'and is not looked up');
+
+  // Passed below 0: its lookalike drops at -1 and is off the list at -10. A title that isn't like it stays put.
+  const mild = await run([liked], [{ tmdbId: 2, interest: -1 }]);
+  const low = await run([liked], [{ tmdbId: 2, interest: -10 }]);
+  assert.ok(mild.match['High Rollers'] < plain.match['High Rollers'], 'lower');
+  assert.ok(plain.match['High Rollers'] > 0 && !('High Rollers' in low.match), 'gone');
+  assert.equal(low.match['Tunnel Job'], plain.match['Tunnel Job']);
+  // Its genre counts against that genre a little: Comedy is only ever passed on here.
+  assert.ok(Math.abs(plain.match['Laugh Heist'] - low.match['Laugh Heist'] - 0.15 * 0.5) < 1e-9);
+  assert.ok(low.items.every((i) => i.because.title === 'Vault Night'), 'a pass is never the reason for a pick');
+  // It weighs half its number: a -10 pass counts the same as a -5 rating, a -2 pass as a -1 rating.
+  assert.deepEqual(low.match, (await run([liked, { tmdbId: 2, score: -5 }], [])).match);
+  assert.deepEqual((await run([liked], [{ tmdbId: 2, interest: -2 }])).match, (await run([liked, { tmdbId: 2, score: -1 }], [])).match);
+
+  // A pass on its own never makes suggestions, whatever its score.
+  for (const interest of [-10, 10, undefined]) assert.deepEqual(await run([], [{ tmdbId: 2, interest }]).then((r) => [r.items, r.reason]), [[], 'no-likes']);
+  assert.equal((await run([{ tmdbId: 4, score: -8 }], [{ tmdbId: 2, interest: -10 }])).reason, 'no-likes', 'a dislike and a low pass together still are not a like');
+
+  // Only the 15 lowest passes are looked up: five at -1 lose out to fifteen at -9.
+  const many = await run([liked], Array.from({ length: 20 }, (_, i) => ({ tmdbId: 100 + i, interest: i < 5 ? -1 : -9 })));
+  assert.deepEqual(many.fetched.filter((id) => id >= 100).sort((a, b) => a - b), Array.from({ length: 15 }, (_, i) => 105 + i));
+});
+
+test('NEW tag: a recent release or a new season, by the calendar on this device', () => {
+  const now = new Date(2026, 11, 8, 15, 0); // Dec 8, 2026, mid-afternoon here
+  const movie = (releaseDate) => ({ type: 'movie', releaseDate });
+  const show = (releaseDate, seasonList) => ({ type: 'tv', releaseDate, seasonList });
+
+  // Movies: out within the last 90 days.
+  assert.equal(newTag(movie('2026-12-08'), now), 'NEW', 'out today');
+  assert.equal(newTag(movie('2026-09-09'), now), 'NEW', '90 days ago');
+  assert.equal(newTag(movie('2026-09-08'), now), null, '91 days ago');
+  assert.equal(newTag(movie('2026-12-09'), now), null, 'out tomorrow');
+  assert.equal(newTag(movie('2027-03-01'), now), null);
+  assert.equal(newTag(movie('2020-05-01'), now), null);
+
+  // Shows: started within the last 60 days.
+  assert.equal(newTag(show('2026-10-09'), now), 'NEW', '60 days ago');
+  assert.equal(newTag(show('2026-10-08'), now), null, '61 days ago');
+  assert.equal(newTag(show('2026-12-20'), now), null, 'not started yet');
+  // Older shows: a season that started within the last 30 days.
+  const S = (last) => [{ n: 0, date: '2026-12-01' }, { n: 1, date: '2019-03-01' }, { n: 2, date: last }, { n: 3, date: null }, { n: 4, date: '2027-06-01' }];
+  assert.equal(newTag(show('2019-03-01', S('2026-11-08')), now), 'NEW SEASON', '30 days ago');
+  assert.equal(newTag(show('2019-03-01', S('2026-11-07')), now), null, '31 days ago; specials, undated and future seasons do not count');
+  assert.equal(newTag(show('2019-03-01', S('2026-12-08')), now), 'NEW SEASON', 'starts today');
+  assert.equal(newTag(show('2026-11-20', S('2026-11-20')), now), 'NEW', 'a new show is NEW, not NEW SEASON');
+  assert.equal(newTag({ ...movie('2020-05-01'), seasonList: S('2026-12-01') }, now), null, 'movies have no seasons');
+  assert.equal(newTag(show('2019-03-01', null), now), null);
+  assert.equal(newTag(show('2019-03-01', 'nope'), now), null);
+  assert.equal(newTag(show(null, S('2026-12-01')), now), 'NEW SEASON', 'no start date, but a season just began');
+
+  // Missing or broken dates never tag.
+  for (const bad of [null, undefined, '', '2026', '2026-12', '2026-13-01', '2026-02-30', '2026-12-8', '12/08/2026', 'soon', 20261208, {}]) {
+    assert.equal(newTag(movie(bad), now), null, `movie dated ${JSON.stringify(bad)}`);
+    assert.equal(newTag(show('2019-03-01', [{ n: 2, date: bad }]), now), null, `season dated ${JSON.stringify(bad)}`);
+  }
+  for (const bad of [null, undefined, {}, { type: 'person', releaseDate: '2026-12-08' }]) assert.equal(newTag(bad, now), null);
+  assert.equal(newTag(movie('2026-12-08'), new Date('nope')), null);
+  // Without a `now` it uses the clock.
+  const t = new Date();
+  const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  assert.equal(newTag(movie(today)), 'NEW');
+
+  // "2026-12-01" is that day on your calendar, not midnight in London.
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = 'America/Los_Angeles';
+    assert.equal(newTag(movie('2026-12-01'), new Date('2026-12-01T07:30:00Z')), null, '11:30pm Nov 30 in Los Angeles: not out yet');
+    assert.equal(newTag(movie('2026-12-01'), new Date('2026-12-01T08:30:00Z')), 'NEW', '12:30am Dec 1 in Los Angeles');
+    assert.equal(newTag(movie('2026-09-02'), new Date('2026-12-02T07:30:00Z')), 'NEW', 'still Dec 1 there, day 90');
+    assert.equal(newTag(movie('2026-09-02'), new Date('2026-12-02T08:30:00Z')), null, 'Dec 2 there, day 91');
+    process.env.TZ = 'Pacific/Auckland';
+    assert.equal(newTag(movie('2026-12-01'), new Date('2026-11-30T10:30:00Z')), null, '11:30pm Nov 30 in Auckland');
+    assert.equal(newTag(movie('2026-12-01'), new Date('2026-11-30T11:30:00Z')), 'NEW', '12:30am Dec 1 in Auckland');
+    // Clocks changing in between doesn't shift the count (US clocks went back Nov 1, 2026).
+    process.env.TZ = 'America/New_York';
+    assert.equal(newTag(show('2026-10-09'), new Date(2026, 11, 8, 0, 5)), 'NEW');
+    assert.equal(newTag(show('2026-10-08'), new Date(2026, 11, 8, 23, 55)), null);
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
 });
 
 test('seasons: the newest one out, and what counts as new', () => {

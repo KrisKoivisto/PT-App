@@ -177,6 +177,13 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .tile.passed .poster { opacity: .35; }
 .tile.leaving { opacity: 0; transform: scale(.92); transition: opacity .18s ease, transform .18s ease; }
 
+/* Tags at a poster's top-left corner (NEW, NEW SEASON): solid blocks, stacked, so another can sit under the first.
+   They sit under the swipe stamp and the rating overlay, and stay inside the poster. */
+.tags { position: absolute; top: 0; left: 0; z-index: 1; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
+.tag { display: block; padding: 5px 7px 4px; background: #111; color: #fff; font: 800 .7rem/1.05 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.head-art .tag { padding: 4px 6px 3px; font-size: .6rem; }
+.thumb .tag { padding: 3px 4px 2px; font-size: .56rem; letter-spacing: .04em; }
+
 /* Gestures: swipe right = Gotta watch, left = pass, press and hold = seen. A stamp shows which. */
 .wall .tile, #list-grid .tile { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tile img { -webkit-user-drag: none; }
@@ -227,6 +234,20 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .qr-ends { display: flex; justify-content: space-between; width: calc(100% + 16px); font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lrow .qrate { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; column-gap: 10px; padding: 6px 16px; }
 .lrow .qr-track { flex: 1 0 100%; margin: 8px 0 4px; }
+/* After the bookmark: ASAP or Sometime, two big buttons in the same spot. The strip under them (where the
+   bookmark button was) is only the "wait to skip" line, so a second tap there picks nothing. */
+.qwhen { justify-content: flex-start; gap: 8px; padding: 14px 10px 0; cursor: default; }
+.qw-ask { flex: none; font: 800 .74rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+.qw-btn {
+  flex: 1 1 0; width: 100%; min-height: 44px; padding: 0 4px; border: 2px solid var(--fg); border-radius: 3px; background: var(--surface); color: var(--fg);
+  font: 800 1.15rem/1 var(--display); letter-spacing: .05em; text-transform: uppercase;
+}
+.qw-btn.asap { background: var(--fg); color: #fff; }
+.qw-btn:active { transform: scale(.97); }
+.qw-skip { flex: none; height: 30px; display: grid; place-items: center; font-size: .72rem; color: var(--muted); }
+.lrow .qwhen { gap: 6px 10px; padding: 8px 12px; }
+.lrow .qw-ask, .lrow .qw-skip { flex: 1 0 100%; height: auto; text-align: center; }
+.lrow .qw-btn { width: auto; min-height: 52px; }
 
 /* One-tap marks under every poster: plain icons, no boxes */
 .quick { display: flex; justify-content: space-between; margin: 4px -4px 0; }
@@ -264,7 +285,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .rows { margin-top: 6px; }
 .lrow { padding: 11px 0; border-bottom: 1px solid var(--line); }
 .row-main { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
-.thumb { width: 56px; aspect-ratio: 2 / 3; border-radius: 3px; overflow: hidden; background: var(--raised); }
+.thumb { position: relative; width: 56px; aspect-ratio: 2 / 3; border-radius: 3px; overflow: hidden; background: var(--raised); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .row-text { min-width: 0; display: flex; flex-direction: column; }
 .lrow .t { margin: 0; font-size: 1.02rem; font-weight: 600; line-height: 1.22; }
@@ -279,6 +300,12 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .row-score.none { font: 500 .8rem/1.2 var(--body); color: var(--muted); }
 .row-score.int { font-size: 1.25rem; color: var(--soft); } /* how much you want it */
 .row-score.int.neg { color: var(--faint); }
+/* Gotta watch: ASAP is a solid block, Sometime an outlined one */
+.row-score.when { margin-left: 6px; padding: 6px 7px 5px; border: 2px solid var(--fg); font: 800 .68rem/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
+.row-score.when.asap { background: var(--fg); color: #fff; }
+.rows .group { display: flex; align-items: baseline; gap: 7px; margin: 22px 0 0; padding-bottom: 7px; border-bottom: 2px solid var(--fg); font: 800 .78rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
+.rows .group:first-child { margin-top: 12px; }
+.rows .group .count { font-weight: 600; letter-spacing: 0; }
 .lrow .quick { justify-content: flex-start; gap: 10px; margin: 4px 0 -6px 66px; }
 .lrow.passed .thumb { opacity: .4; }
 
@@ -362,7 +389,8 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .hero img.blur { filter: blur(22px) brightness(.9); transform: scale(1.3); }
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 45%, var(--bg)); }
 .head { position: relative; display: flex; align-items: flex-end; gap: 14px; margin-top: -56px; padding-left: var(--gl); padding-right: var(--gr); }
-.head-poster { width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; box-shadow: 0 6px 20px rgba(0, 0, 0, .22); flex: none; }
+.head-art { position: relative; flex: none; width: 96px; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 20px rgba(0, 0, 0, .22); }
+.head-poster { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; }
 .head-text { min-width: 0; }
 .head h2, .person-head h2 { margin: 0; font: 700 1.7rem/1.1 var(--display); letter-spacing: -.02em; text-wrap: balance; }
 .meta { margin: 6px 0 0; color: var(--muted); font-size: .88rem; }
@@ -406,6 +434,11 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .rate-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--fg); }
 .rate-range.unset::-webkit-slider-thumb { border-color: var(--faint); }
 .rate-ends { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); }
+.hint { margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
+/* ASAP / Sometime for a bookmarked title: the lit one is your pick */
+.when-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.when-pick button { padding: 15px 4px 14px; border: 2px solid var(--fg); border-radius: 3px; background: var(--surface); color: var(--fg); font: 800 1rem/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+.when-pick button.on { background: var(--fg); color: #fff; }
 .season-note { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--fg); }
 .season-note p { margin: 0 0 10px; }
 .season-btns, .ask-btns { display: flex; flex-wrap: wrap; gap: 8px; }

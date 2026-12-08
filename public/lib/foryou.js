@@ -15,9 +15,10 @@ const isDoc = (x) => (x.genres ?? []).some((g) => (g.name ?? g) === 'Documentary
 // Suggestions from your ratings. It works like More like this, once for each
 // title you rated: a candidate earns points for being like something you
 // rated high (more for +10 than +2) and loses points for being like
-// something you rated low. "Like" means sharing that title's central story
-// tags, not just a stray one: Mindhunter is tagged "prison", but a prison
-// movie isn't like Mindhunter unless it's also about profiling killers.
+// something you rated low, or passed on with a score below 0. "Like" means
+// sharing that title's central story tags, not just a stray one: Mindhunter
+// is tagged "prison", but a prison movie isn't like Mindhunter unless it's
+// also about profiling killers.
 export async function forYou(tmdb, profile, { limit = 30 } = {}) {
   const rated = profile.ratings
     .map((r) => ({ r, s: scoreOf(r) }))
@@ -26,8 +27,18 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     .slice(0, 40);
   if (!rated.some((x) => x.s > 0)) return { items: [], reason: 'no-likes' };
 
-  const ratedDetails = await pool(rated, 8, ({ r }) => tmdb.details(r.type, r.tmdbId, profile.region));
-  const titles = rated.map(({ r, s }, i) => {
+  // A pass you scored below 0 is a soft dislike: half its number (a -10 pass
+  // counts like a -5 rating), the 15 lowest. It only ever pushes away; a
+  // pass scored 0 or up, or not scored, just hides the title.
+  const passes = (profile.passed ?? [])
+    .filter((p) => Number.isInteger(p.interest) && p.interest <= -1 && p.tmdbId)
+    .sort((a, b) => a.interest - b.interest)
+    .slice(0, 15)
+    .map((r) => ({ r, s: r.interest / 2 }));
+  const known = [...rated, ...passes];
+
+  const ratedDetails = await pool(known, 8, ({ r }) => tmdb.details(r.type, r.tmdbId, profile.region));
+  const titles = known.map(({ r, s }, i) => {
     const d = ratedDetails[i];
     if (!d) return null;
     const tags = (d.keywords ?? []).filter((k) => !GENERIC.test(k.name));
@@ -133,7 +144,7 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     return v;
   };
 
-  // Genres you only rated low (a -7 comedy) push all of that genre back a bit.
+  // Genres you only rated low (a -7 comedy, or a low pass) push all of that genre back a bit.
   const genreWeight = new Map();
   for (const t of titles) for (const g of t.genres) genreWeight.set(g, (genreWeight.get(g) ?? 0) + t.s / 10);
 
