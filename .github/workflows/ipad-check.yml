@@ -1,5 +1,5 @@
 name: iPhone + iPad check
-# Builds What to Watch for the simulators on a rented Mac, checks it is a real iPhone + iPad app (not an iPhone app
+# Builds Have You Seen... for the simulators on a rented Mac, checks it is a real iPhone + iPad app (not an iPhone app
 # scaled up), opens it on an iPhone and an iPad and saves screenshots. No Apple account, nothing is uploaded.
 # Runs by hand, or by itself when a claude/ branch changes the app shell.
 on:
@@ -75,13 +75,13 @@ jobs:
           echo "BID=$BID" >> "$GITHUB_ENV"
           echo "$NAME ($BID): device family $FAM, iPad orientations $ORI, requires full screen: $FULL"
           if [ "$BID" != "com.kriskoivisto.whattowatch" ]; then echo "::error::Bundle id is $BID, should be com.kriskoivisto.whattowatch"; exit 1; fi
-          if [ "$NAME" != "What to Watch" ]; then echo "::error::Home screen name is $NAME, should be What to Watch"; exit 1; fi
+          if [ "$NAME" != "Have You Seen..." ]; then echo "::error::Home screen name is $NAME, should be Have You Seen..."; exit 1; fi
           if [ "$FAM" != "[1,2]" ]; then echo "::error::Not an iPhone + iPad app (device family $FAM)"; exit 1; fi
           if [ "$FULL" = "true" ]; then echo "::error::Still asks for full screen only"; exit 1; fi
           for O in Portrait PortraitUpsideDown LandscapeLeft LandscapeRight; do
             echo "$ORI" | grep -q "UIInterfaceOrientation$O\"" || { echo "::error::Missing iPad orientation $O"; exit 1; }
           done
-          echo "- **What to Watch** ($BID): iPhone + iPad, all four iPad orientations" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Have You Seen...** ($BID): iPhone + iPad, all four iPad orientations" >> "$GITHUB_STEP_SUMMARY"
       - name: Open it on the iPhone and the iPad
         run: |
           for D in iphone:$PHONE ipad:$PAD; do
@@ -93,7 +93,7 @@ jobs:
           for D in iphone:$PHONE ipad:$PAD; do
             K=${D%%:*}; U=${D#*:}
             xcrun simctl io "$U" screenshot "$RUNNER_TEMP/shots/what-to-watch-$K.png"
-            if ! xcrun simctl spawn "$U" launchctl list | grep -q "$BID"; then echo "::error::What to Watch is not running on the $K 30 seconds after launch (crashed?)"; exit 1; fi
+            if ! xcrun simctl spawn "$U" launchctl list | grep -q "$BID"; then echo "::error::Have You Seen... is not running on the $K 30 seconds after launch (crashed?)"; exit 1; fi
             echo "- $K: running after 30 s, screenshot saved" >> "$GITHUB_STEP_SUMMARY"
           done
           # Dark mode on the iPhone: the page and the color behind it should still match.
