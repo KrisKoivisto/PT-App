@@ -15,7 +15,7 @@
                     <imageView key="view" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" id="snD-IY-ifK">
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask"/>
-                        <color key="backgroundColor" name="Paper"/>
+                        <color key="backgroundColor" name="Screen"/>
                     </imageView>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
@@ -24,8 +24,8 @@
         </scene>
     </scenes>
     <resources>
-        <namedColor name="Paper">
-            <color red="0.969" green="0.965" blue="0.949" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        <namedColor name="Screen">
+            <color red="0.051" green="0.051" blue="0.051" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

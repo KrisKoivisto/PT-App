@@ -5,13 +5,17 @@ import Capacitor
 /// The one screen of the app: a web view that opens What to Watch.
 class ShellViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
-        // Behind the page: "Paper" from the asset catalog, the same color as the launch screen (light and dark).
-        let paper = UIColor(named: "Paper") ?? .systemBackground
-        view.backgroundColor = paper
+        // Until the page loads: "Screen", the black of a TV that's off, same as the launch screen, so the page's
+        // TV-on opening starts from black with no flash. Once it has loaded, "Paper" goes behind the page.
         webView?.isOpaque = false
-        webView?.backgroundColor = paper
-        webView?.scrollView.backgroundColor = paper
+        setBackdrop(UIColor(named: "Screen") ?? .black)
         watchWindowControls()
+    }
+
+    private func setBackdrop(_ color: UIColor) {
+        view.backgroundColor = color
+        webView?.backgroundColor = color
+        webView?.scrollView.backgroundColor = color
     }
 
     // iPad (iPadOS 26+): in a resized window the close / minimise / resize buttons sit on top of the page's top-left
@@ -22,7 +26,12 @@ class ShellViewController: CAPBridgeViewController {
 
     private func watchWindowControls() {
         wcLoading = webView?.observe(\.isLoading, options: [.new]) { [weak self] _, change in
-            if change.newValue == false { DispatchQueue.main.async { self?.pushWindowControls(force: true) } }
+            if change.newValue == false {
+                DispatchQueue.main.async {
+                    self?.setBackdrop(UIColor(named: "Paper") ?? .systemBackground)
+                    self?.pushWindowControls(force: true)
+                }
+            }
         }
     }
 
