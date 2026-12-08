@@ -55,6 +55,13 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 ## Money and the job hunt
 - He's job hunting. Cost is real.
 - Don't spend his usage on extras he didn't ask for. Batch changes so there are fewer builds.
+- Run lean (Dec 8, 2026: "yay on the lean rules"). His usage limit is one pool for every chat, helper and scheduled task.
+  - Small helpers on the smaller model do the building and the big reads. The chat he talks to plans, checks and ships.
+  - No multi-helper runs unless he asks.
+  - Routine pings (a merge went through, a helper finished with nothing new) get one line: no TL;DR, no lookups.
+  - Read his Leftovers answers once at the start of a job, not before every reply.
+  - A long chat (past about 150,000 tokens) hands off to a fresh one with a short summary. The brain and Leftovers carry the rest.
+  - New chats start at high effort. xhigh only when he says.
 - Stay on top of the latest hiring trends.
 - Don't tell Kris to drop prices. Show what things sell for and leave the price to him. (Dec 2, 2026)
 
@@ -62,7 +69,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 - End every reply with a TL;DR (Dec 7, 2026; replaces the Nov 10 legend). Kris is often on the next idea before the last one's done, so the TL;DR is his to-do list. It stays shorter than the reply, and a section with nothing in it gets left out. It reads top to bottom, never left to right (Dec 7, 2026: "I can't read L to R as easy as top to bottom"). Only these four, in this order:
   - ▶️ Next: a numbered list under it, one step per line, in the order to do them. ❗ marks every step Kris does himself. When steps depend on an answer, they go as sub-bullets under that answer, like a tree. Anything blocking the work is step 1, with ❗. Never chain steps on one line with arrows.
   - ◀️ What I just did. One line, with links.
-  - 🔹 Leftovers, with a counter: open items plus every 🔹 call he hasn't said yay or nay to, oldest first. Show the count and the oldest two, like "🔹 [5 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · [+3 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)". The count and the "+N more" both link to the [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) page (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), where every item opens on a tap. Each chat keeps its own section there current (Dec 7, 2026: "make that expandable from now on"). The page has Yay / Nay / Done buttons and a note box on every item (Dec 8, 2026). Before every reply, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page.
+  - 🔹 Leftovers, with a counter: open items plus every 🔹 call he hasn't said yay or nay to, oldest first. Show the count and the oldest two, like "🔹 [5 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · [+3 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)". The count and the "+N more" both link to the [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) page (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), where every item opens on a tap. Each chat keeps its own section there current (Dec 7, 2026: "make that expandable from now on"). The page has Yay / Nay / Done buttons and a note box on every item (Dec 8, 2026). At the start of each job, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page.
   - 🔥 Plus-ups, last.
   - Example:
     ```
