@@ -22,6 +22,14 @@ function index(list) {
   return m;
 }
 
+const interestOf = (k, ...lists) => {
+  for (const l of lists) {
+    const e = k.map((x) => l.get(x)).find(Boolean);
+    if (e) return Number.isInteger(e.interest) ? e.interest : null;
+  }
+  return null;
+};
+
 // Attach what the user has said about each title, for the buttons on cards.
 export function annotate(profile, items) {
   const rated = index(profile.ratings);
@@ -46,6 +54,8 @@ export function annotate(profile, items) {
         want: k.some((x) => want.has(x)),
         maybe: k.some((x) => maybe.has(x)),
         passed: k.some((x) => passed.has(x)),
+        // How much you want it (-10 to 10), set when you bookmark or pass. Sorts Gotta watch and Passed.
+        interest: interestOf(k, want, passed),
       },
     };
   });

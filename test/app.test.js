@@ -7,7 +7,8 @@ import { demoFetch } from '../public/lib/demo.js';
 import { reasonsFor, kindOf } from '../public/lib/reasons.js';
 import { discoverParams, applyView, cleanView, describeView, activeFilters, openView, defaultView } from '../public/lib/filters.js';
 import { createServer } from '../server.js';
-import { encodeSeen, decodeSeen } from '../public/lib/sync.js';
+import { encodeSeen, decodeSeen, encodeInterest, decodeInterest } from '../public/lib/sync.js';
+import { createTmdb } from '../public/lib/tmdb.js';
 import { scoreOf } from '../public/lib/mine.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
 import { isOldHome, isEmpty, NEW_HOME } from '../public/lib/move.js';
@@ -219,7 +220,7 @@ test('one-tap marks: seen, bookmark, pass, and how they replace each other', asy
 
     // How was it (optional) with reasons; replaces, never duplicates
     m = (await api.mark({ list: 'ratings', type: 'tv', tmdbId: 3, reaction: 'love', reasons: ['Gripping case', ' ', 5], note: ' wow ' })).mine;
-    assert.deepEqual(m, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false });
+    assert.deepEqual(m, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null });
     assert.equal(store.saved.profile.ratings.length, 1);
 
     // Pass undoes seen and bookmark; bookmarking undoes pass
@@ -625,7 +626,7 @@ test('sync: phone and computer share one list through the TMDB account', async (
     assert.deepEqual(computer.status().counts, { want: 1, maybe: 0, seen: 1, passed: 0 });
     const seen = (await computer.list('seen')).items[0];
     assert.equal(seen.title, 'Vault Job');
-    assert.deepEqual(seen.mine, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false });
+    assert.deepEqual(seen.mine, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null });
     assert.deepEqual([computer.status().services, computer.status().kind], [[8], 'limited']);
     assert.equal(acct.lists.size, 5, 'the computer reused the same lists');
 
@@ -669,6 +670,86 @@ test('sync: phone and computer share one list through the TMDB account', async (
     await phone.sync.signOut();
     assert.equal(phone.sync.status().signedIn, false);
   } finally { close(); acct.close(); }
+});
+
+test('interest: bookmarks and passes carry how much you want them, on TMDB too', async () => {
+  const { base: tmdbBase, close } = await setup();
+  const acct = await fakeTmdbAccount();
+  try {
+    const phone = device(tmdbBase, acct.base).api;
+    const computer = device(tmdbBase, acct.base).api;
+    let m = (await phone.mark({ list: 'watchlist', type: 'movie', tmdbId: 1 })).mine;
+    assert.equal(m.interest, null, 'nothing until you slide');
+    assert.deepEqual(phone.interest({ list: 'watchlist', type: 'movie', tmdbId: 1, interest: 8 }), { ok: true, interest: 8 });
+    m = (await phone.mark({ list: 'watchlist', type: 'movie', tmdbId: 1 })).mine;
+    assert.equal(m.interest, 8, 'marking it again keeps the number');
+    await phone.mark({ list: 'passed', type: 'tv', tmdbId: 3, interest: -6 });
+    await phone.mark({ list: 'watchlist', type: 'movie', tmdbId: 2, interest: 3 });
+    assert.deepEqual((await phone.list('want')).items.map((i) => [i.tmdbId, i.mine.interest]), [[2, 3], [1, 8]]);
+    assert.throws(() => phone.interest({ list: 'watchlist', type: 'movie', tmdbId: 1, interest: 11 }), /-10 to 10/);
+    assert.throws(() => phone.interest({ list: 'ratings', type: 'movie', tmdbId: 1, interest: 1 }), /bookmarks and passes/);
+    assert.throws(() => phone.interest({ list: 'passed', type: 'movie', tmdbId: 1, interest: 1 }), /Pass on it first/);
+
+    // Sign in on both: the numbers ride in the TMDB list comments
+    await phone.sync.startSignIn('https://app/');
+    acct.approve();
+    assert.equal(await phone.sync.finishSignIn(), true);
+    await computer.sync.startSignIn('https://app/');
+    assert.equal(await computer.sync.finishSignIn(), true);
+    const want = Object.fromEntries((await computer.list('want')).items.map((i) => [i.tmdbId, i.mine.interest]));
+    assert.deepEqual(want, { 1: 8, 2: 3 });
+    assert.equal((await computer.list('passed')).items[0].mine.interest, -6);
+
+    // Changing or clearing it carries over
+    computer.interest({ list: 'watchlist', type: 'movie', tmdbId: 1, interest: -2 });
+    computer.interest({ list: 'watchlist', type: 'movie', tmdbId: 2, interest: null });
+    await computer.sync.push();
+    await phone.sync.now();
+    const now = Object.fromEntries((await phone.list('want')).items.map((i) => [i.tmdbId, i.mine.interest]));
+    assert.deepEqual(now, { 1: -2, 2: null });
+  } finally { close(); acct.close(); }
+});
+
+test('Maybe folds into Gotta watch, on this device and on TMDB', async () => {
+  const { base: tmdbBase, close } = await setup();
+  const acct = await fakeTmdbAccount();
+  try {
+    const phone = device(tmdbBase, acct.base).api;
+    await phone.mark({ list: 'maybe', type: 'movie', tmdbId: 2 });
+    await phone.mark({ list: 'watchlist', type: 'movie', tmdbId: 1 });
+    await phone.sync.startSignIn('https://app/');
+    acct.approve();
+    assert.equal(await phone.sync.finishSignIn(), true);
+    assert.equal(phone.status().counts.maybe, 1);
+    assert.equal(phone.foldMaybe(), 1);
+    assert.equal(phone.foldMaybe(), 0, 'nothing left the second time');
+    assert.deepEqual([phone.status().counts.want, phone.status().counts.maybe], [2, 0]);
+    await phone.sync.now();
+    assert.deepEqual([phone.status().counts.want, phone.status().counts.maybe], [2, 0], 'TMDB agrees after a sync');
+    const lists = Object.fromEntries([...acct.lists.values()].map((l) => [l.name, l.items?.length ?? 0]));
+    assert.equal(lists['What to Watch · Maybe'], 0);
+  } finally { close(); acct.close(); }
+});
+
+test('interest rides in a list comment and bad comments are ignored', () => {
+  assert.equal(encodeInterest({ interest: 7 }), '{"i":7}');
+  assert.equal(encodeInterest({}), undefined);
+  assert.deepEqual(decodeInterest('{"i":-4}'), { interest: -4 });
+  assert.deepEqual(decodeInterest('{"i":40}'), {});
+  assert.deepEqual(decodeInterest('nope'), {});
+  assert.deepEqual(decodeInterest(undefined), {});
+});
+
+test('services: a brand ranks where its best entry does, so HBO Max makes the list', async () => {
+  // TMDB (US) ranks "HBO Max Amazon Channel" 16th but plain "HBO Max" 156th.
+  const row = ([id, name, pr]) => ({ provider_id: id, provider_name: name, logo_path: `/${id}.jpg`, display_priorities: { US: pr } });
+  const movie = { results: [[8, 'Netflix', 1], [1825, 'HBO Max Amazon Channel', 16], ...Array.from({ length: 80 }, (_, i) => [5000 + i, `Service ${i}`, 20 + i]), [1899, 'HBO Max', 156]].map(row) };
+  const fetchImpl = async (u) => ({ ok: true, status: 200, json: async () => (String(u).includes('/movie') ? movie : { results: [] }) });
+  const t = createTmdb({ key: 'k', base: 'https://tmdb.invalid', cache: { data: {}, save() {} }, fetchImpl });
+  const list = await t.providerList('US');
+  const hbo = list.filter((p) => /hbo/i.test(p.name));
+  assert.deepEqual(hbo.map((p) => [p.id, p.name]), [[1899, 'HBO Max']], 'one HBO Max, under its plain name');
+  assert.ok(list.indexOf(hbo[0]) < 60, `HBO Max is in the first 60 (at ${list.indexOf(hbo[0])})`);
 });
 
 test('static server serves the app and nothing outside it', async () => {
