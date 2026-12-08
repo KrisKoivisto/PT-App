@@ -33,6 +33,39 @@ export function shape(type, d, region) {
   };
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+// "2026-12-01" as a day count, read as a plain calendar date so no time zone
+// can move it. Null when it isn't a real date.
+function dayOf(date) {
+  const m = typeof date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(date) : null;
+  if (!m) return null;
+  const [y, mo, d] = m.slice(1).map(Number);
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? t.getTime() / DAY : null;
+}
+// Out within the last `days` days on this device's calendar. Not out yet doesn't count.
+function outWithin(date, days, now) {
+  const then = dayOf(date);
+  const n = new Date(now);
+  if (then == null || Number.isNaN(n.getTime())) return false;
+  const ago = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / DAY - then;
+  return ago >= 0 && ago <= days;
+}
+
+// The tag on a poster. NEW: a movie out in the last 90 days, or a show that
+// started in the last 60. NEW SEASON: an older show with a season that started
+// in the last 30. Null for the rest. Reads only what the item already has.
+const NEW_DAYS = { movie: 90, tv: 60 };
+const NEW_SEASON_DAYS = 30;
+export function newTag(item, now = Date.now()) {
+  const days = NEW_DAYS[item?.type];
+  if (!days) return null;
+  if (outWithin(item.releaseDate, days, now)) return 'NEW';
+  // Season 0 is specials.
+  const seasons = item.type === 'tv' && Array.isArray(item.seasonList) ? item.seasonList : [];
+  return seasons.some((s) => s?.n > 0 && outWithin(s.date, NEW_SEASON_DAYS, now)) ? 'NEW SEASON' : null;
+}
+
 // TMDB lists ad tiers and add-on channels as separate services ("Netflix
 // Standard with Ads", "HBO Max Amazon Channel"). This folds them into one
 // brand so Netflix shows once and counts as yours either way.

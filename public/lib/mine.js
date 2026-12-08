@@ -14,6 +14,14 @@ export const scoreOf = (r) => (Number.isInteger(r?.score) ? r.score : LEGACY_SCO
 export const reactionOf = (rating) =>
   rating >= 9 ? 'love' : rating >= 7 ? 'like' : rating && rating <= 5 ? 'dislike' : null;
 
+// Gotta watch has two speeds, ASAP and Sometime, kept in `interest` so sync
+// needs nothing new: ASAP saves 10, Sometime saves 3. Reading it back (older
+// bookmarks hold any number): 6 and up is ASAP, any other whole number is
+// Sometime, and no number is no pick.
+export const WHEN = { asap: 10, sometime: 3 };
+export const WHEN_LABEL = { asap: 'ASAP', sometime: 'Sometime' };
+export const whenOf = (interest) => (!Number.isInteger(interest) ? null : interest >= 6 ? 'asap' : 'sometime');
+
 const keys = (i) => [i.imdbId, i.tmdbId && `${i.type}:${i.tmdbId}`].filter(Boolean);
 
 function index(list) {
@@ -54,7 +62,8 @@ export function annotate(profile, items) {
         want: k.some((x) => want.has(x)),
         maybe: k.some((x) => maybe.has(x)),
         passed: k.some((x) => passed.has(x)),
-        // How much you want it (-10 to 10), set when you bookmark or pass. Sorts Gotta watch and Passed.
+        // -10 to 10, set when you bookmark or pass. On Gotta watch it reads as ASAP or
+        // Sometime (whenOf); on Passed it sorts the list and low ones steer For You.
         interest: interestOf(k, want, passed),
       },
     };
