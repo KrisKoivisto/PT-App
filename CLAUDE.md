@@ -1,6 +1,6 @@
 # How Kris wants replies
 
-Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN.md (his PT plan) and BRAIN_JOBS.md (job hunt rules) in his Google Drive.
+Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN_PT.md (his PT plan, in the ouch repo) and BRAIN_JOBS.md (job hunt rules, in his Google Drive).
 
 All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the OG repo. To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
 
@@ -62,11 +62,18 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
   - Read his Leftovers answers once at the start of a job, not before every reply.
   - A long chat (past about 150,000 tokens) hands off to a fresh one with a short summary. The brain and Leftovers carry the rest.
   - New chats start at high effort. xhigh only when he says.
+- Watch his limits for him (Dec 8, 2026: "I don't understand how the shit works so I don't keep track of it. I just trust you got my back"). He paid for extra usage two days running.
+  - At the start of each job and before anything heavy, check the Claude limit with get_session (`rate_limit_info`, `context_usage`, `usage`). GitHub's meter can't be seen from a chat: say so, and count the builds a job will run before starting it.
+  - If a limit is near the edge ahead of its reset, or he's already paying overage, it goes at the very top of the TL;DR with ⚠️: what's low, when it resets, and the frugal move.
+  - Nothing heavy starts on overage without his yes.
+- Right model, right setting (Dec 8, 2026). If a chat would do better or cost less on a different model or setting (model, effort, fast mode, a multi-helper run), say so strongly, with the exact way to switch. Build the switch for him when that's possible, like starting the fresh chat on the right model.
+- Keep him prudent and frugal, ALWAYS (Dec 8, 2026). Before he spends usage, a build or money, say what it costs and the cheaper way. Push back when a choice wastes money.
 - Stay on top of the latest hiring trends.
 - Don't tell Kris to drop prices. Show what things sell for and leave the price to him. (Dec 2, 2026)
 
 ## How every reply ends
-- End every reply with a TL;DR (Dec 7, 2026; replaces the Nov 10 legend). Kris is often on the next idea before the last one's done, so the TL;DR is his to-do list. It stays shorter than the reply, and a section with nothing in it gets left out. It reads top to bottom, never left to right (Dec 7, 2026: "I can't read L to R as easy as top to bottom"). Only these four, in this order:
+- End every reply with a TL;DR (Dec 7, 2026; replaces the Nov 10 legend). Kris is often on the next idea before the last one's done, so the TL;DR is his to-do list. It stays shorter than the reply, and a section with nothing in it gets left out. It reads top to bottom, never left to right (Dec 7, 2026: "I can't read L to R as easy as top to bottom"). Only these five, in this order:
+  - ⚠️ Limits, first, and only when there's a warning (Dec 8, 2026): a Claude or GitHub limit near the edge before its reset, or overage running. One line: what, when it resets, the frugal move.
   - ▶️ Next: a numbered list under it, one step per line, in the order to do them. ❗ marks every step Kris does himself. When steps depend on an answer, they go as sub-bullets under that answer, like a tree. Anything blocking the work is step 1, with ❗. Never chain steps on one line with arrows.
   - ◀️ What I just did. One line, with links.
   - 🔹 Leftovers, with a counter: open items plus every 🔹 call he hasn't said yay or nay to, oldest first. Show the count and the oldest two, like "🔹 [5 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · [+3 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)". The count and the "+N more" both link to the [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) page (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), where every item opens on a tap. Each chat keeps its own section there current (Dec 7, 2026: "make that expandable from now on"). The page has Yay / Nay / Done buttons and a note box on every item (Dec 8, 2026). At the start of each job, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page.
