@@ -181,6 +181,8 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .wall .tile, #list-grid .tile { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .tile img { -webkit-user-drag: none; }
 .tile.dragging { z-index: 6; }
+/* Only the poster travels: its title and buttons fade so they don't run over the next one's */
+.wall .tile.dragging .quick, .wall .tile.dragging .t, .wall .tile.dragging .y { opacity: 0; }
 .tile.snapping { transition: transform .22s cubic-bezier(.2, .9, .3, 1.15); }
 .tile.pressing .poster, .tile.pressing .row-main { transform: scale(.96); transition: transform .3s ease .15s; }
 .tile[data-swipe]::before, .tile.pressing::before {
