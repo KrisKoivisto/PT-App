@@ -2,15 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createApi, browserStore } from '../public/lib/api.js';
-import { matchCategories } from '../public/lib/browse.js';
+import { matchCategories, CATEGORIES } from '../public/lib/browse.js';
 import { demoFetch } from '../public/lib/demo.js';
 import { reasonsFor, kindOf } from '../public/lib/reasons.js';
-import { discoverParams, applyView, cleanView, describeView, activeFilters, openView, defaultView } from '../public/lib/filters.js';
+import { discoverParams, applyView, cleanView, describeView, activeFilters, openView, defaultView, unionItems, comingSoonParams, COMING_DAYS } from '../public/lib/filters.js';
 import { createServer } from '../server.js';
 import { encodeSeen, decodeSeen, encodeInterest, decodeInterest } from '../public/lib/sync.js';
 import { createTmdb } from '../public/lib/tmdb.js';
 import { scoreOf, whenOf, WHEN } from '../public/lib/mine.js';
-import { newTag } from '../public/lib/titles.js';
+import { newTag, kindLabel } from '../public/lib/titles.js';
 import { forYou } from '../public/lib/foryou.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
 import { createLeaving, MAX_PAGES, MAX_PER_MONTH, dateOf } from '../public/lib/leaving.js';
@@ -808,7 +808,7 @@ test('static server serves the app and nothing outside it', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     let res = await fetch(base + '/');
-    assert.match(await res.text(), /What to Watch/);
+    assert.match(await res.text(), /Have You Seen/);
     res = await fetch(base + '/lib/api.js');
     assert.equal(res.headers.get('content-type'), 'text/javascript');
     res = await fetch(base + '/manifest.webmanifest');
@@ -1372,4 +1372,116 @@ test('LEAVING: the device store keeps its own things apart from the list', () =>
   store.removeLocal('a');
   assert.equal(store.loadLocal('a'), null);
   assert.equal(browserStore(memLs(), 'wtw.demo.').loadLocal('a'), null);
+});
+
+// --- more categories, several at once, coming soon, leaving soon, poster label ------------
+test('more categories: genres by name or checked keywords, shows-only ones skip movies', async () => {
+  const keys = CATEGORIES.map((c) => c.key);
+  for (const k of ['western', 'music', 'sports', 'biopic', 'superhero', 'anime', 'food', 'nature', 'teen', 'medical', 'politics', 'talk', 'gameshow', 'holiday']) assert.ok(keys.includes(k), k);
+  assert.equal(new Set(keys).size, keys.length, 'no key twice');
+  // Every one has something to query by.
+  for (const c of CATEGORIES) assert.ok(c.keywords?.length || c.movie || c.tv, c.key);
+  const { api, close } = await setup();
+  try {
+    calls.length = 0;
+    await api.browse({ category: 'music' });
+    const d = calls.filter((x) => x.pathname.startsWith('/discover/'));
+    assert.deepEqual(d.map((x) => x.pathname).sort(), ['/discover/movie', '/discover/tv']);
+    assert.ok(d.every((x) => x.searchParams.get('with_keywords') === '4344|4048'), 'keywords are any-of');
+    calls.length = 0;
+    await api.browse({ category: 'gameshow' });
+    assert.deepEqual(calls.filter((x) => x.pathname.startsWith('/discover/')).map((x) => x.pathname), ['/discover/tv'], 'game shows have no movie side');
+    assert.ok(matchCategories('biopic').some((x) => x.category === 'biopic'));
+    assert.ok(!matchCategories('biopic').some((x) => x.category === 'true-story' && !x.sub), 'the biopic word moved to Biopics');
+  } finally { close(); }
+});
+
+test('several categories: the union, each title once, in the chosen order, paged together', async () => {
+  const mk = (id, type, extra) => ({ type, tmdbId: id, ...extra });
+  const a = [mk(1, 'movie', { popularity: 50, voteAverage: 6, releaseDate: '2020-01-01' }), mk(3, 'tv', { popularity: 80, voteAverage: 9, releaseDate: '2021-01-01' })];
+  const b = [mk(1, 'movie', { popularity: 50, voteAverage: 6, releaseDate: '2020-01-01', because: 'b' }), mk(2, 'movie', { popularity: 10, voteAverage: 8, releaseDate: '2019-01-01' })];
+  assert.deepEqual(unionItems([a, b], 'popular').map((i) => i.tmdbId), [3, 1, 2]);
+  assert.deepEqual(unionItems([a, b], 'top').map((i) => i.tmdbId), [3, 2, 1]);
+  assert.deepEqual(unionItems([a, b], 'newest').map((i) => i.tmdbId), [3, 1, 2]);
+  assert.deepEqual(unionItems([a, b], 'oldest').map((i) => i.tmdbId), [2, 1, 3]);
+  assert.equal(unionItems([b, a], 'popular').find((i) => i.tmdbId === 1).because, 'b', 'the first copy of a title wins');
+  assert.deepEqual(unionItems([], 'top'), []);
+
+  const { api, close } = await setup();
+  try {
+    calls.length = 0;
+    const r = await api.browseMany({ categories: ['crime', 'thriller', 'crime'], page: 2 });
+    assert.deepEqual(r.items.map((i) => i.title), ['Cold Trail', 'Vault Job', 'Con Man'], 'three titles, though both categories listed them');
+    assert.equal(r.totalPages, 3);
+    assert.ok(calls.filter((x) => x.pathname === '/discover/movie').every((x) => x.searchParams.get('page') === '2'), 'the same page of each');
+    // Picked for you joins page 1 only, and its copy wins.
+    await api.mark({ list: 'ratings', type: 'movie', tmdbId: 4, reaction: 'love' });
+    calls.length = 0;
+    const withPicks = await api.browseMany({ categories: ['foryou', 'crime'], page: 2 });
+    assert.ok(!calls.some((x) => x.pathname.startsWith('/search') || x.pathname === '/movie/4'), 'no picks work past page 1');
+    assert.equal(withPicks.items.length, 3);
+    await assert.rejects(api.browseMany({ categories: ['crime', 'nope'] }), /Unknown category/);
+  } finally { close(); }
+});
+
+test('Coming soon: the next 90 days, from tomorrow, no service or availability filter', async () => {
+  const now = new Date(2026, 11, 8, 12, 0, 0);
+  const profile = { region: 'GB' };
+  const m = comingSoonParams('movie', profile, now);
+  assert.deepEqual([m['primary_release_date.gte'], m['primary_release_date.lte']], ['2026-12-09', '2027-03-08']);
+  assert.equal(COMING_DAYS, 90);
+  assert.equal(m.region, 'GB');
+  assert.equal(m.sort_by, 'popularity.desc');
+  const t = comingSoonParams('tv', profile, now);
+  assert.deepEqual([t['first_air_date.gte'], t['first_air_date.lte']], ['2026-12-09', '2027-03-08']);
+  for (const p of [m, t]) {
+    for (const k of ['with_watch_providers', 'with_watch_monetization_types', 'watch_region', 'vote_count.gte']) assert.equal(p[k], undefined, `${k} would empty it`);
+  }
+  // The Released filter still never lists the future.
+  assert.ok(discoverParams(cleanView({ released: 'any' }), 'movie', { region: 'US', services: [] }, now)['primary_release_date.lte'] <= '2026-12-08');
+
+  const { api, close } = await setup();
+  try {
+    api.settings({ view: { where: 'mine', released: 'year', rating: 8 }, services: [8] }); // filters on, and they must not apply
+    await api.mark({ list: 'ratings', type: 'movie', tmdbId: 2, reaction: 'love' });
+    calls.length = 0;
+    const r = await api.comingSoon({ page: 1 });
+    const d = calls.filter((x) => x.pathname.startsWith('/discover/'));
+    assert.equal(d.length, 2);
+    for (const u of d) assert.equal(u.searchParams.get('with_watch_providers'), null);
+    assert.deepEqual(r.items.map((i) => i.title).sort(), ['Cold Trail', 'Vault Job'], 'what you marked seen stays out');
+    assert.equal(r.category, 'Coming soon');
+  } finally { close(); }
+});
+
+test('Leaving soon: lists what leaves your services, soonest first, from the saved data', async () => {
+  const k = leavingKit({ pages: { '': page([
+    change(11, 'netflix', 'subscription', 12), change(13, 'netflix', 'subscription', 3), change(11, 'hulu', 'subscription', 7),
+    change(12, 'netflix', 'subscription', 45, 'series'), change(14, 'netflix', 'free', 20),
+  ]) } });
+  assert.deepEqual(k.leaving.soon(), [], 'no key, no list');
+  await k.leaving.setKey('good-key');
+  assert.deepEqual(k.leaving.soon(), [], 'a key but nothing pulled yet');
+  await k.leaving.refresh();
+  assert.deepEqual(k.leaving.soon().map((e) => [e.type, e.id, e.service]), [['movie', 603, 'netflix'], ['movie', 597, 'hulu'], ['movie', 27205, 'netflix']]);
+  assert.equal(k.leaving.soon()[1].on, dateOf(lastDay(7) * 1000), 'the soonest date for a title');
+  k.leaving.removeKey();
+  assert.deepEqual(k.leaving.soon(), []);
+
+  const { api, close } = await setup();
+  try {
+    await api.mark({ list: 'ratings', type: 'movie', tmdbId: 2, reaction: 'love' });
+    const r = await api.listed([{ type: 'movie', id: 1 }, { type: 'movie', id: 2 }, { type: 'tv', id: 3 }], { page: 1 });
+    assert.deepEqual(r.items.map((i) => i.title), ['Vault Job', 'Cold Trail'], 'seen titles are left out, order kept');
+    assert.equal(r.totalPages, 1);
+    assert.equal((await api.listed(Array.from({ length: 50 }, (_, i) => ({ type: 'movie', id: 1 })), { page: 3 })).totalPages, 3);
+  } finally { close(); }
+});
+
+test('poster label: Movie, Series or Limited series', () => {
+  assert.equal(kindLabel({ type: 'movie' }), 'Movie');
+  assert.equal(kindLabel({ type: 'tv', tvType: 'Scripted' }), 'Series');
+  assert.equal(kindLabel({ type: 'tv', tvType: 'Miniseries' }), 'Limited series');
+  assert.equal(kindLabel({ type: 'tv' }), 'Series', 'type not known yet: a plain series');
+  assert.equal(kindLabel({ type: 'tv', tvType: 'Documentary' }), 'Series');
 });

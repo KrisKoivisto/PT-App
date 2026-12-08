@@ -96,6 +96,9 @@ const TITLES = [
   { id: 114, type: 'movie', title: 'Laugh Track', year: 2023, genres: [G.comedy], kw: [], on: ['netflix'], pop: 74, vote: 6.9, runtime: 101, overview: 'A washed-up sitcom writer gets one more shot, on a show about a talking dog.' },
   { id: 115, type: 'tv', title: 'Small Town Secrets', year: 2022, genres: [G.drama, G.mystery], kw: [], on: ['hulu', 'max'], pop: 60, vote: 7.2, seasons: 2, overview: 'A reporter comes home to cover a fire and finds the whole town agreeing on a story that doesn\'t add up.' },
   { id: 116, type: 'movie', title: 'The Last Laugh Tour', year: 2024, genres: [G.comedy], kw: [9716], on: ['netflix'], pop: 38, vote: 7.7, runtime: 64, overview: 'A stand-up special recorded on the final night of a forty-city tour.' },
+  // Not out yet (`soon` = days from today), for the Coming soon entry.
+  { id: 117, type: 'movie', title: 'Midnight at the Marina', year: 2027, soon: 21, genres: [G.thriller], kw: [], on: [], pop: 95, vote: 0, runtime: 108, overview: 'A night watchman on a quiet harbor sees a boat come in with its lights off.' },
+  { id: 118, type: 'tv', title: 'The Long Con Files', year: 2027, soon: 47, genres: [G.doc, G.crime], kw: [33722, 3202], on: [], pop: 90, vote: 0, seasons: 1, overview: 'Six episodes on six scams that fooled everyone, told by the people who ran them.' },
 ];
 const CAST = {"101": [[901, "Narrator"], [904, "Self"], [908, "Self"]], "102": [[905, "Self"], [902, "Self"], [901, "Narrator"]], "103": [[902, "Victor Lane"], [907, "Agnes Lane"], [910, "Det. Harlan"], [906, "Mayor Pruitt"]], "104": [[909, "Self"], [910, "Self"]], "105": [[903, "Narrator"], [905, "Self"], [909, "Self"]], "106": [[907, "Self"], [901, "Narrator"]], "107": [[903, "Host"], [910, "Self"]], "108": [[906, "Self"], [909, "Self"], [901, "Narrator"]], "109": [[908, "Danny Ruiz"], [904, "Frank Ruiz"], [905, "Mona"], [902, "Agent Cole"]], "110": [[904, "Self"], [908, "Self"]], "111": [[906, "Self"], [903, "Narrator"]], "112": [[901, "Host"], [904, "Self"], [907, "Self"]], "113": [[905, "Narrator"], [907, "Self"]], "114": [[902, "Hal Benton"], [909, "Rosa"], [906, "The Dog (voice)"]], "115": [[907, "Claire Dunn"], [908, "Sheriff Webb"], [903, "Ruth Dunn"], [910, "Pastor Lyle"]], "116": [[906, "Self"]]};
 TITLES.forEach((t, i) => {
@@ -107,11 +110,13 @@ TITLES.forEach((t, i) => {
 const byId = new Map(TITLES.map((t) => [`${t.type}:${t.id}`, t]));
 const STOP = new Set(['the', 'and', 'who', 'with', 'about', 'that']);
 
+const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 function brief(t) {
+  const date = t.soon ? inDays(t.soon) : `${t.year}-06-01`;
   return {
     id: t.id, media_type: t.type, popularity: t.pop, vote_average: t.vote,
     [t.type === 'tv' ? 'name' : 'title']: t.title,
-    [t.type === 'tv' ? 'first_air_date' : 'release_date']: `${t.year}-06-01`,
+    [t.type === 'tv' ? 'first_air_date' : 'release_date']: date,
   };
 }
 
@@ -158,7 +163,10 @@ function discover(type, q) {
   if (Number(q.get('page') || 1) > 1) return { page: 2, total_pages: 1, total_results: 0, results: [] };
   const types = q.get('with_type')?.split('|').map(Number);
   const providers = q.get('with_watch_providers')?.split('|').map(Number);
-  let list = TITLES.filter((t) => t.type === type
+  // Asking for dates from tomorrow on (Coming soon) gets the not-out-yet titles, and only those.
+  const today = inDays(0);
+  const future = ['primary_release_date.gte', 'release_date.gte', 'first_air_date.gte'].some((k) => q.get(k) > today);
+  let list = TITLES.filter((t) => t.type === type && !!t.soon === future
     && matchesIds(q.get('with_keywords'), t.kw)
     && matchesIds(q.get('with_genres'), t.genres)
     && (!providers || t.on.some((k) => providers.includes(P[k].provider_id)))

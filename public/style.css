@@ -40,7 +40,7 @@ a { color: var(--fg); text-underline-offset: 2px; }
 img { max-width: 100%; }
 
 header, main { max-width: 1120px; margin: 0 auto; padding-left: var(--gl); padding-right: var(--gr); }
-header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-left: var(--gtl); }
+header { padding-top: calc(15px + env(safe-area-inset-top, 0px)); padding-left: var(--gtl); } /* 3px of it is the color strip, see header::before */
 /* The top bar stays handy: it slides away while you scroll down and comes back the moment you scroll up.
    The shadow and clip paint its background edge to edge on wide screens. */
 header {
@@ -182,6 +182,9 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .tags { position: absolute; top: 0; left: 0; z-index: 1; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; pointer-events: none; }
 .tag { display: block; padding: 5px 7px 4px; background: #111; color: #fff; font: 800 .7rem/1.05 var(--display); letter-spacing: .08em; text-transform: uppercase; }
 .tag.leave { background: var(--want); }
+/* Movie / Series / Limited series, bottom-left over the picture, above the service logos. Light, so it reads as a
+   label and not a warning like the dark tags up top. */
+.kind { position: absolute; left: 0; bottom: 34px; z-index: 1; max-width: 100%; padding: 3px 6px 2px; background: rgba(255, 255, 255, .92); color: #111; font: 800 .6rem/1.05 var(--display); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .head-art .tag { padding: 4px 6px 3px; font-size: .6rem; }
 .thumb .tag { padding: 3px 4px 2px; font-size: .56rem; letter-spacing: .04em; }
 
@@ -221,9 +224,16 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 }
 .tile:not(.lrow) .qrate { bottom: auto; }
 .tile.rating .quick { visibility: hidden; }
-.qr-clock { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--fg); transform-origin: left; animation: qr-drain linear forwards; }
+.qr-clock { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--fg); transform-origin: left; animation: qr-drain linear forwards var(--win, 2000ms); }
 .qrate.held .qr-clock { visibility: hidden; }
 @keyframes qr-drain { to { transform: scaleX(0); } }
+/* The overlay stays solid for the first half of its window, then eases out. --win is set from the same
+   constant as the timer in app.js (RATE_WINDOW / WHEN_WINDOW), so the fade ends when the timer does.
+   Touch it (.held) and it snaps back to solid and stays. */
+.qrate { animation: qr-fade var(--win, 2000ms) linear forwards; }
+.qrate.held { animation: none; opacity: 1; }
+@keyframes qr-fade { 0%, 50% { opacity: 1; animation-timing-function: ease-in; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .qrate { animation: none; } }
 .qr-val { font: 700 1.9rem/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
 .qr-val.none { font-size: 1.05rem; }
 .qr-val.neg { color: var(--dislike); } .qr-val.zero { color: var(--muted); }
@@ -342,6 +352,16 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 }
 .cat-list button.on { font-weight: 700; }
 .cat-list button .i { width: 18px; height: 18px; stroke-width: 2.2; }
+/* Tick boxes: tap to tick or untick; Done shows everything ticked. */
+.cat-list li { display: flex; align-items: center; }
+.cat-list li > button[data-toggle] { flex: 1; min-width: 0; justify-content: flex-start; gap: 10px; }
+.cat-list .tick { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid var(--faint); border-radius: 5px; background: var(--surface); color: #fff; }
+.cat-list button.on .tick { background: var(--fg); border-color: var(--fg); }
+.cat-list .tick .i { width: 14px; height: 14px; stroke-width: 3; }
+.cat-list button.drill { flex: none; width: auto; padding-left: 8px; color: var(--muted); font-size: .8rem; font-weight: 400; gap: 1px; white-space: nowrap; }
+.cat-list button.drill .i { width: 15px; height: 15px; }
+.cat-foot { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 14px; margin: 8px calc(-1 * var(--gr)) calc(-18px - env(safe-area-inset-bottom, 0px)) calc(-1 * var(--gl)); padding: 12px var(--gr) calc(14px + env(safe-area-inset-bottom, 0px)) var(--gl); background: var(--surface); border-top: 1px solid var(--line); }
+.cat-foot .primary { flex: 1; padding: 12px; border: 0; border-radius: 10px; font-size: 1rem; }
 .cat-list small { display: inline-flex; align-items: center; gap: 1px; color: var(--muted); font-size: .8rem; font-weight: 400; white-space: nowrap; }
 .cat-list small .i { width: 15px; height: 15px; }
 
@@ -496,9 +516,16 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
   --bars: linear-gradient(90deg, var(--bar-w) 0 14.3%, var(--bar-y) 0 28.6%, var(--bar-c) 0 42.9%, var(--bar-g) 0 57.1%, var(--bar-m) 0 71.4%, var(--bar-r) 0 85.7%, var(--bar-b) 0);
   --bars-on-light: linear-gradient(90deg, #111 0 14.3%, var(--bar-y) 0 28.6%, var(--bar-c) 0 42.9%, var(--bar-g) 0 57.1%, var(--bar-m) 0 71.4%, var(--bar-r) 0 85.7%, var(--bar-b) 0);
 }
-.wordmark { display: flex; align-items: center; gap: 9px; }
+.wordmark { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 0 1 auto; }
+.wordmark span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wordmark::before { content: ""; flex: none; width: 26px; height: 26px; border-radius: 7px; background: var(--bars) center / 72% 58% no-repeat, #0d0d0d; }
-.switch button.on, .tabs button.on { border-bottom-color: transparent; background: var(--bars-on-light) left bottom / 100% 3px no-repeat; }
+/* The bars run as a thin strip across the very top of the page, just under the status bar (it rides the header, so it
+   tucks away with it). It is 3px and takes its own space in the header's padding, so it never covers content. The tab
+   you're on keeps a plain underline. */
+header::before { content: ""; position: absolute; top: env(safe-area-inset-top, 0px); left: 50%; width: 100vw; margin-left: -50vw; height: 3px; background: var(--bars-on-light); pointer-events: none; }
+body { overflow-x: clip; }
+/* "Have You Seen..." is a long name: a notch smaller on phones so Find, My list (with a 3-digit count) and the gear all fit; past that the name truncates with an ellipsis. */
+@media (max-width: 399px) { .wordmark { font-size: 1.15rem; } }
 @media (max-width: 359px) { .wordmark { gap: 7px; } .wordmark::before { width: 22px; height: 22px; border-radius: 6px; } }
 
 /* Opening: a TV switching on. A dot of light stretches into a line, the line opens into an overbright picture that

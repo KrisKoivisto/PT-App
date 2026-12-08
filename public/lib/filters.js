@@ -44,6 +44,38 @@ export function dateRange(released, now = new Date()) {
   return { lte: iso(now) }; // never list things that aren't out yet
 }
 
+// Coming soon: what first releases in the next 90 days, from tomorrow on
+// (today's is already out). The Released filter above forbids the future, so
+// this entry builds its own query. Nothing here filters by streaming service
+// or by "can watch here": providers are usually not known until a title is
+// close to release, so that would empty the list. Sorted by popularity, since
+// votes mean nothing before release. Movies go by their first release
+// anywhere (so a re-release or a digital date for an old film doesn't count)
+// but must have some release in your region, and `region` makes TMDB report
+// your region's date. Shows go by their first air date.
+export const COMING_DAYS = 90;
+export function comingSoonParams(type, profile, now = new Date()) {
+  const from = new Date(now); from.setDate(from.getDate() + 1);
+  const to = new Date(now); to.setDate(to.getDate() + COMING_DAYS);
+  const date = type === 'movie' ? 'primary_release_date' : 'first_air_date';
+  const p = { sort_by: 'popularity.desc', [`${date}.gte`]: iso(from), [`${date}.lte`]: iso(to) };
+  if (type === 'movie') Object.assign(p, { region: profile.region, with_release_type: '1|2|3|4|6' });
+  return p;
+}
+
+// Several categories at once: every list merged, each title once (the first
+// copy wins, so put the one with extra info, like "picked for you", first),
+// ordered by the chosen sort.
+export function unionItems(lists, sort) {
+  const rank = rankOf(sort);
+  const seen = new Map();
+  for (const list of lists) for (const it of list) {
+    const k = `${it.type}:${it.tmdbId}`;
+    if (!seen.has(k)) seen.set(k, it);
+  }
+  return [...seen.values()].sort((a, b) => rank(b) - rank(a));
+}
+
 // Streaming services the view asks for, as ids (for TMDB) and brands (to match
 // ad tiers and add-on channels of the same service).
 export function wantedServices(view, profile) {

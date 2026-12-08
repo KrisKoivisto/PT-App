@@ -1,6 +1,6 @@
 {
 	"appId": "com.kriskoivisto.whattowatch",
-	"appName": "What to Watch",
+	"appName": "Have You Seen...",
 	"webDir": "www",
 	"backgroundColor": "#f7f6f2",
 	"server": {

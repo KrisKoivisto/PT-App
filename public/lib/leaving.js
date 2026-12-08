@@ -227,6 +227,23 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
 
     lookupsLeft: () => Math.max(0, MAX_PER_MONTH - month().used),
 
+    // Everything leaving in the next 30 days, soonest first, for the Leaving
+    // soon list: [{ type, id, on, service }]. The saved data was already asked
+    // for your services (or the big eight), so no more filtering here. Empty
+    // with no key, or no data yet.
+    soon() {
+      if (!key || !data || data.region !== region()) return [];
+      const today = dateOf(now());
+      const end = dateOf(now() + WINDOW_DAYS * DAY);
+      const out = [];
+      for (const [k, list] of Object.entries(data.map)) {
+        const next = list.filter((l) => l.on >= today && l.on <= end).sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0))[0];
+        const m = /^(movie|tv):(\d+)$/.exec(k);
+        if (next && m) out.push({ type: m[1], id: Number(m[2]), on: next.on, service: next.service });
+      }
+      return out.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+    },
+
     // The soonest leaving date within 30 days, on a service the app shows for
     // this title. `services` is the app's list for it: [{ name, yours }].
     // With services picked, only yours count; with none picked, any listed.

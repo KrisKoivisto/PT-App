@@ -2,6 +2,10 @@
 // in four private lists on TMDB, so the phone and the computer see the same
 // list. No server of ours, no new account.
 //
+// The app is now called Have You Seen..., but these list names stay as they are:
+// existing synced lists are found by name, so renaming them would orphan every
+// user's list.
+//
 //   What to Watch · Bookmarked   "Gotta watch" (the name predates Maybe; kept so
 //                                existing synced lists carry on)
 //   What to Watch · Maybe        "Maybe"
@@ -124,7 +128,7 @@ export function createSync({ readToken, store, base = 'https://api.themoviedb.or
       if (!found[k]) {
         const r = await call('POST', '/4/list', {
           name: NAMES[k], iso_639_1: 'en', iso_3166_1: 'US', public: false,
-          description: k === 'settings' ? '{}' : 'Kept in sync by the What to Watch app.',
+          description: k === 'settings' ? '{}' : 'Kept in sync by the Have You Seen... app.',
         });
         found[k] = r.id;
       }
