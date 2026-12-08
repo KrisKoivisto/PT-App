@@ -5,7 +5,7 @@ import { lastAired, newSeason, ONGOING } from './seasons.js';
 import { moreLikeThis } from './similar.js';
 import { forYou } from './foryou.js';
 import { cleanView, defaultView, openView, applyView } from './filters.js';
-import { createSync, encodeSeen, REMOTE_OF } from './sync.js';
+import { createSync, encodeSeen, encodeInterest, REMOTE_OF } from './sync.js';
 import { REACTIONS, annotate, reactionOfScore, scoreOf } from './mine.js';
 
 export const defaultProfile = () => ({ newDefaults: true, region: 'US', kind: 'all', view: defaultView(), services: [], serviceBrands: [], ratings: [], watchlist: [], maybe: [], passed: [] });
@@ -55,7 +55,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
     if (!sync?.signedIn) return;
     const others = DROPS[list];
     sync.queue(
-      { kind: 'add', list: REMOTE_OF[list], item, comment: list === 'ratings' ? encodeSeen(item) : undefined },
+      { kind: 'add', list: REMOTE_OF[list], item, comment: list === 'ratings' ? encodeSeen(item) : encodeInterest(item) },
       ...others.map((l) => ({ kind: 'remove', list: REMOTE_OF[l], item })),
     );
   }
@@ -195,6 +195,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
         throw fail('Bad title.');
       }
       const score = Number.isInteger(body.score) && body.score >= -10 && body.score <= 10 ? body.score : null;
+      if (body.interest != null && !(Number.isInteger(body.interest) && body.interest >= -10 && body.interest <= 10)) throw fail('Interest goes from -10 to 10.');
       if (body.score != null && score == null) throw fail('Ratings go from -10 to 10.');
       if (list === 'ratings' && !REACTIONS[body.reaction] && score == null) throw fail('Pick how you felt about it.');
       const season = (x) => (x === undefined ? undefined : Number.isInteger(x) && x >= 0 && x < 1000 ? x : (() => { throw fail('Bad season.'); })());
@@ -219,6 +220,12 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
         item.note = clean(body.note, 300);
       }
       const same = (i) => (i.tmdbId === tmdbId && i.type === type) || (item.imdbId && i.imdbId === item.imdbId);
+      if (list === 'watchlist' || list === 'passed') {
+        // How much you want it. Marking it again on the same list keeps the number unless a new one is sent.
+        const old = profile[list].find(same)?.interest;
+        const v = body.interest ?? old;
+        if (Number.isInteger(v)) item.interest = v;
+      }
       if (list === 'ratings' && type === 'tv') {
         // Which season you're caught up through. Re-rating keeps it; marking
         // a show seen for the first time means all of it, unless you said
@@ -269,6 +276,33 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
       items = applyView(items, { ...cleanView(profile.view), rating: 0, released: 'any' }, profile, { sort: false });
       const out = annotate(profile, items).sort((a, b) => (b.mine.newSeason.date > a.mine.newSeason.date ? 1 : -1));
       return done({ items: out });
+    },
+
+    // How much you want a bookmarked or passed title (-10 to 10, null clears it).
+    interest({ list, type, tmdbId, interest }) {
+      if (list !== 'watchlist' && list !== 'passed') throw fail('Only bookmarks and passes take interest.');
+      if (interest !== null && !(Number.isInteger(interest) && interest >= -10 && interest <= 10)) throw fail('Interest goes from -10 to 10.');
+      const e = profile[list].find((i) => i.type === type && i.tmdbId === tmdbId);
+      if (!e) throw fail(list === 'watchlist' ? 'Bookmark it first.' : 'Pass on it first.');
+      if (interest === null) delete e.interest;
+      else e.interest = interest;
+      save();
+      if (sync?.signedIn) sync.queue({ kind: 'add', list: REMOTE_OF[list], item: e, comment: encodeInterest(e) ?? '{}' });
+      return { ok: true, interest: e.interest ?? null };
+    },
+
+    // Maybe is gone (Dec 8, 2026): anything still on it moves to Gotta watch, on TMDB too.
+    foldMaybe() {
+      if (!profile.maybe.length) return 0;
+      const moved = profile.maybe;
+      const has = (i) => profile.watchlist.some((w) => (w.tmdbId === i.tmdbId && w.type === i.type) || (i.imdbId && w.imdbId === i.imdbId));
+      for (const i of moved) {
+        if (!has(i)) profile.watchlist.push(i);
+        queueMark('watchlist', profile.watchlist.find((w) => w.tmdbId === i.tmdbId && w.type === i.type) ?? i);
+      }
+      profile.maybe = [];
+      save();
+      return moved.length;
     },
 
     unmark({ list, type, tmdbId, imdbId }) {

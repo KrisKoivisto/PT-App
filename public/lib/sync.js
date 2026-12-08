@@ -41,6 +41,17 @@ export function decodeSeen(comment) {
   }
 }
 
+// How interest (-10 to 10, how much you want it) rides in a Bookmarked or Passed item's comment.
+export const encodeInterest = (i) => (Number.isInteger(i.interest) ? JSON.stringify({ i: i.interest }) : undefined);
+export function decodeInterest(comment) {
+  try {
+    const c = JSON.parse(comment);
+    return Number.isInteger(c?.i) && c.i >= -10 && c.i <= 10 ? { interest: c.i } : {};
+  } catch {
+    return {};
+  }
+}
+
 export function createSync({ readToken, store, base = 'https://api.themoviedb.org', fetchImpl = fetch }) {
   // store: load()/save(obj) for { accessToken, accountId, lists, pending, queue, lastSync }
   let state = { lists: {}, queue: [], ...(store.load() ?? {}) };
@@ -156,10 +167,10 @@ export function createSync({ readToken, store, base = 'https://api.themoviedb.or
     state.lastSync = Date.now();
     save();
     return {
-      watchlist: want.items.map(toLocal),
+      watchlist: want.items.map((x) => ({ ...toLocal(x), ...decodeInterest(want.comments[`${x.media_type}:${x.id}`]) })),
       maybe: maybe.items.map(toLocal),
       ratings: seen.items.map((x) => ({ ...toLocal(x), ...decodeSeen(seen.comments[`${x.media_type}:${x.id}`]) })),
-      passed: passed.items.map(toLocal),
+      passed: passed.items.map((x) => ({ ...toLocal(x), ...decodeInterest(passed.comments[`${x.media_type}:${x.id}`]) })),
       prefs,
     };
   }

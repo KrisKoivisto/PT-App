@@ -138,8 +138,15 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
       const all = [...(m?.results ?? []), ...(t?.results ?? [])].filter((p) => !store(p.provider_name))
         .map((p) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path, priority: p.display_priorities?.[region] ?? p.display_priority ?? 999 }))
         .sort((a, b) => Number(variant(a.name)) - Number(variant(b.name)) || a.priority - b.priority);
+      // A brand ranks where its best-placed entry does: TMDB puts "HBO Max Amazon Channel" at 16 in the US but
+      // plain "HBO Max" at 156, which pushed HBO Max past the services list in Settings.
       const byBrand = new Map();
-      for (const p of all) if (!byBrand.has(brand(p.name))) byBrand.set(brand(p.name), p);
+      for (const p of all) {
+        const k = brand(p.name);
+        const had = byBrand.get(k);
+        if (!had) byBrand.set(k, { ...p });
+        else had.priority = Math.min(had.priority, p.priority);
+      }
       return [...byBrand.values()].sort((a, b) => a.priority - b.priority);
     },
   };

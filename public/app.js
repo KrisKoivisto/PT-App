@@ -26,6 +26,9 @@ const seasonLine = (ns) => (ns.from === ns.to ? `Season ${ns.to} is out` : `Seas
 const fmtScore = (s) => (s > 0 ? `+${s}` : `${s}`);
 const scoreWord = (s) => (s >= 10 ? 'Perfection' : s >= 7 ? 'Loved it' : s >= 3 ? 'Liked it' : s >= 1 ? 'It was fine' : s === 0 ? 'Right in the middle'
   : s > -3 ? 'Meh' : s > -7 ? "Didn't like it" : s > -10 ? 'Hated it' : 'Worst thing ever');
+// How much you want something you bookmarked or passed on: -10 (never) to +10 (must watch). Sorts My list.
+const interestWord = (s) => (s >= 10 ? 'Must watch' : s >= 7 ? "Can't wait" : s >= 3 ? 'Pretty into it' : s >= 1 ? 'Kinda curious' : s === 0 ? 'On the fence'
+  : s > -3 ? 'Meh' : s > -7 ? 'Not really' : s > -10 ? 'Nope' : 'Never ever');
 
 const PATHS = {
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
@@ -36,8 +39,6 @@ const PATHS = {
   back: '<path d="m15 5-7 7 7 7"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
-  // a bookmark with a question mark: "maybe"
-  maybe: '<path d="M6 3h12v18l-6-4-6 4z"/><path d="M10 8.6a2 2 0 1 1 2.6 1.9c-.4.1-.6.5-.6.9v.6M12 13.9v.1"/>',
 };
 const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
 
@@ -118,13 +119,13 @@ const logoImg = (p, size = 'w92') => (p.logo
   : `<span class="logo-text">${esc(p.name.slice(0, 2))}</span>`);
 
 // --- poster tiles --------------------------------------------------------------
-// The four one-tap marks on every poster, also at the top of the detail screen.
+// The three one-tap marks on every poster, also at the top of the detail screen.
+// On a poster the same marks are gestures too: swipe right to bookmark, left to pass, press and hold for seen.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
     ['seen', 'Seen it', 'Seen', 'check', seen],
     ['want', 'Gotta watch', 'Gotta watch', 'bookmark', !!m.want],
-    ['maybe', 'Maybe', 'Maybe', 'maybe', !!m.maybe],
     ['pass', 'Pass', 'Passed', 'x', !!m.passed],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic, on && ic === 'bookmark')}<span>${on ? onLabel : label}</span></button>`).join('');
@@ -136,7 +137,6 @@ function newsButtons(m) {
   return [
     ['caught', 'Seen the new season', 'check', 'seen', false],
     ['want', 'Gotta watch', 'bookmark', 'want', !!m.want],
-    ['maybe', 'Maybe', 'maybe', 'maybe', !!m.maybe],
     ['skip', 'Skip this season', 'x', 'pass', false],
   ].map(([k, label, ic, cls, on]) =>
     `<button data-quick="${k}" class="q ${cls}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${label}">${icon(ic, on && ic === 'bookmark')}<span>${label}</span></button>`).join('');
@@ -149,7 +149,7 @@ function tile(it) {
   const sub = it.role || [it.year, it.type === 'movie' ? 'Film' : it.tvType === 'Miniseries' ? 'Limited series' : 'Series'].filter(Boolean).join(' · ');
   return `<div class="tile${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}"${it.role ? ` data-role="${esc(it.role)}"` : ''}${it.news ? ' data-news="1"' : ''}>
     <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
-      ${it.poster ? `<img loading="lazy" src="${img('w342', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
+      ${it.poster ? `<img loading="lazy" draggable="false" src="${img('w500', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
       <span class="stamps">${where.length
         ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
@@ -170,11 +170,12 @@ function row(it) {
   const season = it.type !== 'movie' && m.reaction && m.through ? `Season ${m.through}${it.seasons ? ` of ${it.seasons}` : ''}` : '';
   const sub = [it.year, kind, season].filter(Boolean).join(' · ');
   const seen = !!m.reaction;
-  const score = !seen ? '' : m.score == null ? '<span class="row-score none">Not rated</span>'
+  const score = !seen ? (m.interest == null ? '' : `<span class="row-score int${m.interest < 0 ? ' neg' : ''}" title="${esc(interestWord(m.interest))}">${fmtScore(m.interest)}</span>`)
+    : m.score == null ? '<span class="row-score none">Not rated</span>'
     : `<span class="row-score${m.score < 0 ? ' neg' : ''}">${fmtScore(m.score)}</span>`;
   return `<div class="tile lrow${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}">
     <button class="row-main" data-open aria-label="${esc(it.title)}: details and where to watch">
-      <span class="thumb">${it.poster ? `<img loading="lazy" src="${img('w185', it.poster)}" alt="">` : ''}</span>
+      <span class="thumb">${it.poster ? `<img loading="lazy" draggable="false" src="${img('w185', it.poster)}" alt="">` : ''}</span>
       <span class="row-text">
         <span class="t">${esc(it.title)}</span>
         <span class="y">${esc(sub)}</span>
@@ -215,9 +216,9 @@ function updateTiles(it) {
 // --- the detail sheet (title or person), stacked so Back works -----------------
 const stack = [];
 
-function openSheet(view) {
-  stack.push(view);
-  try { history.pushState({ sheet: stack.length }, ''); } catch {}
+function openSheet(v) {
+  stack.push(v);
+  try { history.pushState({ ...history.state, view, sheet: stack.length }, ''); } catch {}
   renderSheet();
 }
 
@@ -228,14 +229,17 @@ function closeSheet(all = false) {
 }
 
 window.addEventListener('popstate', () => {
-  const depth = history.state?.sheet ?? 0;
-  stack.length = Math.min(stack.length, depth);
+  const st = history.state ?? {};
+  stack.length = Math.min(stack.length, st.sheet ?? 0);
   renderSheet();
+  const v = st.view ?? 'find';
+  if (v !== view) showView(v);
 });
 
 function renderSheet(keepScroll = false) {
   const sheet = $('#sheet');
   const panel = sheet.querySelector('.sheet-panel');
+  panel.style.transform = ''; // after a swipe back from the edge
   if (!stack.length) {
     sheet.hidden = true;
     document.body.classList.remove('locked');
@@ -332,6 +336,14 @@ function titleView(view) {
           ${s != null ? '<button data-act="unrate" class="link-btn rate-clear">Clear</button>' : ''}</div>
         <input id="rate" class="rate-range${s == null ? ' unset' : ''}" type="range" min="-10" max="10" step="1" value="${s ?? 0}" aria-label="Your rating from -10 to 10">
         <div class="rate-ends"><span>−10 Worst ever</span><span>0</span><span>+10 Perfection</span></div>
+      </div>` : ''}
+      ${!m.reaction && (m.want || m.passed) ? `<p class="why-label">${m.want ? 'How bad do you want it?' : 'Any interest at all?'} <span>${m.interest == null ? 'Slide to set; it sorts your list' : 'Sorts your list'}</span></p>
+      <div class="rate">
+        <div class="rate-top"><output id="interest-val" class="rate-val ${m.interest == null ? 'none' : m.interest > 0 ? 'pos' : m.interest < 0 ? 'neg' : 'zero'}">${m.interest == null ? '–' : fmtScore(m.interest)}</output>
+          <span id="interest-word" class="rate-word">${m.interest == null ? 'Not set yet' : interestWord(m.interest)}</span>
+          ${m.interest != null ? '<button data-interest-clear class="link-btn rate-clear">Clear</button>' : ''}</div>
+        <input id="interest" class="rate-range${m.interest == null ? ' unset' : ''}" type="range" min="-10" max="10" step="1" value="${m.interest ?? 0}" aria-label="How much you want it, from -10 to 10">
+        <div class="rate-ends"><span>−10 Never ever</span><span>0</span><span>+10 Must watch</span></div>
       </div>` : ''}
       ${why ? `<p class="why-label">${s < 0 ? "What didn't work?" : 'What stood out?'} <span>Tap any that fit</span></p>
       <div class="why">
@@ -459,11 +471,6 @@ async function act(key, what, extra = {}) {
       api.unmark({ ...ref, list: 'watchlist' });
       mine = { ...m, want: false };
     } else mine = (await api.mark({ ...ref, list: 'watchlist' })).mine;
-  } else if (what === 'maybe') {
-    if (m.maybe) {
-      api.unmark({ ...ref, list: 'maybe' });
-      mine = { ...m, maybe: false };
-    } else mine = (await api.mark({ ...ref, list: 'maybe' })).mine;
   } else if (what === 'pass') {
     if (m.passed) {
       api.unmark({ ...ref, list: 'passed' });
@@ -490,36 +497,55 @@ async function act(key, what, extra = {}) {
   return { prev: m, next: mine };
 }
 
-const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Gotta watch.', maybe: 'Added to Maybe.', pass: 'Passed.' };
+const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Gotta watch.', pass: 'Passed.' };
+
+// How much you want a bookmarked or passed title, from a poster or the detail screen.
+function setInterest(key, v) {
+  const it = items.get(key);
+  const m = it.mine ?? {};
+  const list = m.want ? 'watchlist' : m.passed ? 'passed' : null;
+  if (!list) return;
+  const r = api.interest({ list, type: it.type, tmdbId: it.tmdbId, interest: v });
+  const next = { ...it, mine: { ...m, interest: r.interest } };
+  items.set(key, next);
+  updateTiles(next);
+  if (stack.at(-1)?.key === key) renderSheet(true);
+  pushSoon();
+}
 
 // Seen, bookmark or pass from a poster: the title leaves the Find screen (and
 // a More like this list), everything below moves up, and Undo puts it back.
 // On My list it leaves the tab it no longer belongs to.
-// ✓ and ✕ tapped on a poster or row first give you a second to slide a
-// rating (rateFirst). Rating something you passed on means you've seen it.
-async function quick(key, what, from) {
+// Each mark tapped (or swiped) on a poster or row first gives you a second to
+// slide a number (rateFirst): your rating for ✓, how much you want it for the
+// bookmark and ✕. The number sorts My list.
+async function quick(key, what, from, finger = null) {
   if (what === 'caught' || what === 'skip') return seasonQuick(key, what);
   const wall = from?.parentElement;
   const done = await act(key, what);
   if (!done) return;
   const { prev, next } = done;
-  const marked = next.reaction || next.want || next.maybe || next.passed;
-  const belongs = { want: next.want, maybe: next.maybe, seen: !!next.reaction, passed: next.passed }[listShow];
+  const marked = next.reaction || next.want || next.passed;
+  const belongs = { want: next.want, seen: !!next.reaction, passed: next.passed }[listShow];
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
     (el.closest('[data-clear]') && marked) || (el.closest('#list-grid') && !belongs));
   if (!leaving.length) return;
-  const host = wall && ((what === 'seen' && next.reaction) || (what === 'pass' && next.passed))
+  const host = wall && ((what === 'seen' && next.reaction) || (what === 'want' && next.want) || (what === 'pass' && next.passed))
     ? leaving.find((el) => el.parentElement === wall) : null;
-  const score = host ? await rateFirst(host, what === 'pass' ? 'Seen it?' : 'Rate it?') : null;
+  const score = host ? await rateFirst(host, ...RATE_ASK[what], finger) : null;
   const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news, row: el.classList.contains('lrow') }));
   leaving.forEach(removeTile);
   topUp();
   let msg = marked ? DONE_MSG[what] : 'Removed.';
   if (score != null) {
     try {
-      if (next.passed) await act(key, 'pass');
-      await act(key, 'score', { score });
-      msg = `Seen it, rated ${fmtScore(score)}.`;
+      if (what === 'seen') {
+        await act(key, 'score', { score });
+        msg = `Seen it, rated ${fmtScore(score)}.`;
+      } else {
+        setInterest(key, score);
+        msg = `${what === 'want' ? 'Gotta watch' : 'Passed'}: ${fmtScore(score)}, ${interestWord(score).toLowerCase()}.`;
+      }
     } catch (err) { msg = err.message; }
   }
   toast(msg, async () => {
@@ -535,12 +561,13 @@ async function quick(key, what, from) {
 // narrow poster still gets every number from -10 to +10.
 const RATE_WINDOW = 1000;
 const RATE_STEP = 7;
-function rateFirst(host, ask) {
+const RATE_ASK = { seen: ['Rate it?', scoreWord, 'Rate it'], want: ['How bad?', interestWord, 'How much you want it'], pass: ['Interest?', interestWord, 'How much you want it'] };
+function rateFirst(host, ask, words = scoreWord, label = 'Rate it', finger = null) {
   return new Promise((resolve) => {
     const el = document.createElement('div');
     el.className = 'qrate';
     el.setAttribute('role', 'slider');
-    el.setAttribute('aria-label', 'Rate it from -10 to +10');
+    el.setAttribute('aria-label', `${label} from -10 to +10`);
     el.setAttribute('aria-valuemin', '-10');
     el.setAttribute('aria-valuemax', '10');
     el.innerHTML = `<i class="qr-clock" style="animation-duration:${RATE_WINDOW}ms"></i>
@@ -568,7 +595,7 @@ function rateFirst(host, ask) {
       const out = el.querySelector('.qr-val');
       out.textContent = fmtScore(v);
       out.className = `qr-val ${v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero'}`;
-      el.querySelector('.qr-word').textContent = scoreWord(v);
+      el.querySelector('.qr-word').textContent = words(v);
       el.setAttribute('aria-valuenow', v);
     };
     el.addEventListener('pointerdown', (e) => {
@@ -587,6 +614,15 @@ function rateFirst(host, ask) {
     };
     el.addEventListener('pointerup', letGo);
     el.addEventListener('pointercancel', letGo);
+    // Press and hold: the finger that marked it is still down, so sliding it rates.
+    if (finger && !finger.lifted) {
+      clearTimeout(timer);
+      timer = 0;
+      el.classList.add('held');
+      x0 = finger.x;
+      finger.move = (x) => { if (timer === 0) set(x); };
+      finger.up = letGo;
+    }
   });
 }
 
@@ -633,14 +669,14 @@ async function restore(key, prev) {
   const it = items.get(key);
   const ref = { type: it.type, tmdbId: it.tmdbId, imdbId: it.imdbId };
   for (const list of ['ratings', 'watchlist', 'maybe', 'passed']) api.unmark({ ...ref, list });
-  let mine = { reaction: null, reasons: [], note: '', want: false, maybe: false, passed: false };
+  let mine = { reaction: null, reasons: [], note: '', want: false, maybe: false, passed: false, interest: null };
   if (prev.reaction) {
     mine = await saveRating(it, prev.reaction, prev.reasons, prev.note, keptScore(prev), prev.through ?? undefined);
     if (prev.skipped != null) mine = setSeason({ ...it, mine }, { skipped: prev.skipped }).mine;
   }
-  if (prev.want) mine = (await api.mark({ ...ref, list: 'watchlist' })).mine;
-  if (prev.maybe) mine = (await api.mark({ ...ref, list: 'maybe' })).mine;
-  if (prev.passed) mine = (await api.mark({ ...ref, list: 'passed' })).mine;
+  const interest = prev.interest ?? undefined;
+  if (prev.want) mine = (await api.mark({ ...ref, list: 'watchlist', interest })).mine;
+  if (prev.passed) mine = (await api.mark({ ...ref, list: 'passed', interest })).mine;
   const back = { ...it, mine };
   items.set(key, back);
   updateTiles(back);
@@ -655,7 +691,8 @@ document.addEventListener('click', async (e) => {
   const r = e.target.closest('#sheet-body [data-reason]');
   try {
     if (q) return await quick(q.closest('.tile').dataset.key, q.dataset.quick, q.closest('.tile'));
-    if (a) return await (['seen', 'want', 'maybe', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
+    if (a) return await (['seen', 'want', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
+    if (e.target.closest('#sheet-body [data-interest-clear]')) return setInterest(stack.at(-1).key, null);
     if (r) return await act(stack.at(-1).key, 'reason', { reason: r.dataset.reason, note: $('#note')?.value });
     const sb = e.target.closest('#sheet-body [data-season]');
     if (sb) {
@@ -677,19 +714,214 @@ document.addEventListener('change', (e) => {
   if (e.target.matches('#sheet-body [data-note]')) act(stack.at(-1).key, 'note', { note: e.target.value }).catch((err) => toast(err.message));
   // The rating saves when you let go of the slider.
   if (e.target.id === 'rate') act(stack.at(-1).key, 'score', { score: Number(e.target.value) }).catch((err) => toast(err.message));
+  if (e.target.id === 'interest') { try { setInterest(stack.at(-1).key, Number(e.target.value)); } catch (err) { toast(err.message); } }
 });
 // While sliding: show the number and what it means.
 document.addEventListener('input', (e) => {
-  if (e.target.id !== 'rate') return;
+  const k = e.target.id;
+  if (k !== 'rate' && k !== 'interest') return;
   const v = Number(e.target.value);
   e.target.classList.remove('unset');
-  $('#rate-val').textContent = fmtScore(v);
-  $('#rate-val').className = `rate-val ${v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero'}`;
-  $('#rate-word').textContent = scoreWord(v);
+  $(`#${k}-val`).textContent = fmtScore(v);
+  $(`#${k}-val`).className = `rate-val ${v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero'}`;
+  $(`#${k}-word`).textContent = (k === 'rate' ? scoreWord : interestWord)(v);
 });
 $('#sheet-close').addEventListener('click', () => closeSheet());
 $('#sheet').addEventListener('click', (e) => { if (e.target.id === 'sheet') closeSheet(true); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stack.length) closeSheet(); });
+
+
+// --- gestures on posters and My list rows ---------------------------------------
+// Swipe right: Gotta watch. Swipe left: pass. Press and hold: seen (keep holding
+// and slide to rate it). Then the same second to set a number as a tap gives.
+// Touch only; with a mouse the buttons do it. In the iPhone app a swipe in from
+// the left edge goes back one page (a browser has its own).
+const IN_APP = /WhatToWatchApp\//.test(navigator.userAgent) || navigator.standalone === true
+  || matchMedia('(display-mode: standalone)').matches;
+const EDGE = 24;      // px at the left edge that belong to Back
+const SLOP = 6;       // px before a touch counts as a drag
+const HOLD_MS = 450;
+let gest = null;
+
+const swipeable = (tile) => tile && !tile.dataset.news && !tile.classList.contains('rating') && !tile.classList.contains('leaving')
+  && !!tile.querySelector('.quick [data-quick]');
+const canGoBack = () => IN_APP && (stack.length > 0 || view !== 'find');
+
+// A swipe or hold on something already marked that way just changes its number.
+async function gestureMark(tile, what, finger = null) {
+  const key = tile.dataset.key;
+  const m = items.get(key)?.mine ?? {};
+  const on = what === 'seen' ? !!m.reaction : what === 'want' ? m.want : m.passed;
+  if (!on) return quick(key, what, tile, finger);
+  const v = await rateFirst(tile, ...RATE_ASK[what], finger);
+  tile.querySelector('.qrate')?.remove();
+  tile.classList.remove('rating');
+  if (v == null) return;
+  if (what === 'seen') {
+    await act(key, 'score', { score: v });
+    toast(`Rated ${fmtScore(v)}.`);
+  } else {
+    setInterest(key, v);
+    toast(`${interestWord(v)} (${fmtScore(v)}).`);
+  }
+}
+
+function holdFired(g) {
+  if (gest !== g) return;
+  g.fired = true;
+  g.tile.classList.remove('pressing');
+  g.finger = { x: g.x };
+  navigator.vibrate?.(12);
+  gestureMark(g.tile, 'seen', g.finger).catch((err) => toast(err.message));
+}
+
+let edgeTip = null;
+function dragEdge(g, dx) {
+  const p = Math.min(1, dx / (g.w * 0.33));
+  if (g.panel) {
+    g.panel.style.transform = `translateX(${Math.max(0, dx)}px)`;
+    $('#sheet').style.setProperty('--edge', 1 - p * 0.7);
+    return;
+  }
+  edgeTip ??= Object.assign(document.body.appendChild(document.createElement('div')), { id: 'edge-back', innerHTML: icon('back') });
+  edgeTip.style.transform = `translate(${Math.min(dx, 96) * 0.7 - 44}px, -50%) scale(${0.7 + p * 0.3})`;
+  edgeTip.classList.toggle('armed', dx > 80);
+}
+
+function releaseEdge(g, cancelled) {
+  const dx = g.dx ?? 0;
+  const flick = dx > 40 && (g.vx ?? 0) > 0.45;
+  if (g.panel) {
+    const go = !cancelled && (dx > g.w * 0.33 || flick);
+    g.panel.classList.add('edge-snap');
+    g.panel.style.transform = go ? 'translateX(100%)' : '';
+    $('#sheet').style.removeProperty('--edge');
+    setTimeout(() => {
+      g.panel.classList.remove('edge-snap');
+      if (go) closeSheet(); // renderSheet puts the panel back once Back has happened
+    }, 180);
+    return;
+  }
+  if (edgeTip) {
+    edgeTip.style.transform = '';
+    edgeTip.classList.remove('armed');
+  }
+  if (!cancelled && (dx > 80 || flick)) history.back();
+}
+
+function dragTile(g, dx) {
+  const t = g.tile;
+  t.classList.add('dragging');
+  t.dataset.swipe = dx > 0 ? 'want' : 'pass';
+  t.style.transform = `translateX(${dx}px) rotate(${t.classList.contains('lrow') ? 0 : dx / 45}deg)`;
+  t.style.setProperty('--sw', Math.min(1, Math.abs(dx) / (g.w * 0.4)).toFixed(2));
+}
+
+function releaseTile(g, cancelled) {
+  const t = g.tile;
+  const dx = g.dx ?? 0;
+  const flick = Math.abs(dx) > 30 && Math.abs(g.vx ?? 0) > 0.5 && Math.sign(g.vx) === Math.sign(dx);
+  const go = !cancelled && (Math.abs(dx) > g.w * 0.4 || flick);
+  t.classList.remove('dragging');
+  t.classList.add('snapping');
+  t.style.transform = '';
+  setTimeout(() => {
+    t.classList.remove('snapping');
+    delete t.dataset.swipe;
+    t.style.removeProperty('--sw');
+  }, 260);
+  if (go) gestureMark(t, dx > 0 ? 'want' : 'pass').catch((err) => toast(err.message));
+}
+
+document.addEventListener('touchstart', (e) => {
+  if (gest || e.touches.length !== 1) { // a second finger: drop whatever was going on
+    if (gest) {
+      clearTimeout(gest.hold);
+      gest.tile?.classList.remove('pressing');
+      if (gest.tile?.classList.contains('dragging')) releaseTile(gest, true);
+      if (gest.fired) { gest.finger.lifted = true; gest.finger.up?.(); }
+    }
+    gest = null;
+    return;
+  }
+  const t = e.touches[0];
+  const base = { x0: t.clientX, y0: t.clientY, x: t.clientX, t: e.timeStamp, dir: null };
+  if (t.clientX <= EDGE && canGoBack() && !$('.panel:not([hidden])') && $('#ask').hidden) {
+    const panel = stack.length ? $('#sheet .sheet-panel') : null;
+    gest = { ...base, kind: 'edge', panel, w: panel?.offsetWidth ?? innerWidth };
+    return;
+  }
+  const tile = e.target.closest('.wall .tile, #list-grid .tile');
+  if (!swipeable(tile) || e.target.closest('.quick, .qrate')) return;
+  gest = { ...base, kind: 'tile', tile, w: tile.offsetWidth };
+  tile.classList.add('pressing');
+  gest.hold = setTimeout(holdFired, HOLD_MS, gest);
+}, { passive: true });
+
+document.addEventListener('touchmove', (e) => {
+  const g = gest;
+  if (!g) return;
+  const t = e.touches[0];
+  if (g.fired) { // holding: sliding rates it
+    if (e.cancelable) e.preventDefault();
+    g.finger?.move?.(t.clientX);
+    return;
+  }
+  const dx = t.clientX - g.x0;
+  const dy = t.clientY - g.y0;
+  if (!g.dir) {
+    if (Math.hypot(dx, dy) < SLOP) return;
+    clearTimeout(g.hold);
+    g.tile?.classList.remove('pressing');
+    g.dir = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (g.dir === 'y' || (g.kind === 'edge' && dx < 0)) { gest = null; return; } // scrolling: let it
+  }
+  if (e.cancelable) e.preventDefault();
+  const dt = e.timeStamp - g.t;
+  if (dt > 0) g.vx = (t.clientX - g.x) / dt;
+  g.x = t.clientX;
+  g.t = e.timeStamp;
+  g.dx = dx;
+  (g.kind === 'tile' ? dragTile : dragEdge)(g, dx);
+}, { passive: false });
+
+function endTouch(e) {
+  const g = gest;
+  if (!g) return;
+  gest = null;
+  clearTimeout(g.hold);
+  g.tile?.classList.remove('pressing');
+  const cancelled = e.type === 'touchcancel';
+  if (g.fired) { // the hold marked it: no tap on top of that
+    if (e.cancelable) e.preventDefault();
+    g.finger.lifted = true;
+    g.finger.up?.();
+    return;
+  }
+  if (g.dir !== 'x') return;
+  if (e.cancelable) e.preventDefault();
+  (g.kind === 'tile' ? releaseTile : releaseEdge)(g, cancelled);
+}
+document.addEventListener('touchend', endTouch, { passive: false });
+document.addEventListener('touchcancel', endTouch);
+// No "Save image" menu when a finger holds a poster (a mouse's right-click still works).
+document.addEventListener('contextmenu', (e) => { if (gest?.kind === 'tile') e.preventDefault(); });
+
+// --- the top bar slides away while you scroll down and comes back as soon as you
+// scroll up, wherever you are on the page ------------------------------------------
+const topBar = document.querySelector('header');
+let lastY = 0;
+addEventListener('scroll', () => {
+  if (document.body.classList.contains('locked')) return;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  const y = Math.min(Math.max(0, scrollY), Math.max(0, max)); // ignore the bounce past either end
+  const d = y - lastY;
+  if (y <= topBar.offsetHeight) topBar.classList.remove('tuck');
+  else if (d > 6) topBar.classList.add('tuck');
+  else if (d < -6) topBar.classList.remove('tuck');
+  if (Math.abs(d) > 6 || y <= topBar.offsetHeight) lastY = y;
+  topBar.classList.toggle('lifted', y > 2);
+}, { passive: true });
 
 // --- find: Movies / Shows / Limited series (the "Type" row in Sort & filter) ---------
 const KIND_LABEL = { all: 'All', movie: 'Movies', show: 'Shows', limited: 'Limited series' };
@@ -1055,19 +1287,28 @@ $('#search-form').addEventListener('submit', (e) => {
 $('#more').addEventListener('click', () => { browseState.page++; loadBrowse(true); });
 
 // --- my list ----------------------------------------------------------------------
-const LIST_TABS = { want: 'Gotta watch', maybe: 'Maybe', seen: 'Seen', passed: 'Passed' };
+const LIST_TABS = { want: 'Gotta watch', seen: 'Seen', passed: 'Passed' };
 const LIST_EMPTY = {
-  want: 'Nothing here yet. Tap the bookmark under any poster you gotta watch.',
-  maybe: 'Nothing here yet. Tap the bookmark with the ? under anything you might watch.',
-  seen: "Nothing marked seen yet. Tap the check under any poster you've watched.",
-  passed: 'Nothing passed yet. Tap the ✕ under anything you never want to see again.',
+  want: 'Nothing here yet. Swipe a poster right, or tap its bookmark.',
+  seen: "Nothing marked seen yet. Press and hold a poster you've watched, or tap its ✓.",
+  passed: 'Nothing passed yet. Swipe a poster left, or tap its ✕.',
+};
+// Seen sorts by your rating; Gotta watch and Passed by how much you want it.
+const SORT_LABELS = {
+  seen: ['Your rating, high to low', 'Your rating, low to high'],
+  want: ['Most wanted first', 'Least wanted first'],
+  passed: ['Most interest first', 'Least interest first'],
 };
 let listShow = 'want';
 
 function renderListTabs() {
   $('#list-tabs').innerHTML = Object.entries(LIST_TABS)
     .map(([k, l]) => `<button data-show="${k}" class="${k === listShow ? 'on' : ''}" aria-pressed="${k === listShow}">${l}<span class="count">${status.counts[k]}</span></button>`).join('');
-  $('#list-sort-wrap').hidden = listShow !== 'seen';
+  const [hi, lo] = SORT_LABELS[listShow];
+  $('#list-sort option[value="high"]').textContent = hi;
+  $('#list-sort option[value="low"]').textContent = lo;
+  $('#list-sort').setAttribute('aria-label', `Sort ${LIST_TABS[listShow]}`);
+  $('#list-sort-wrap').hidden = false;
 }
 
 async function loadList() {
@@ -1077,10 +1318,10 @@ async function loadList() {
   try {
     let { items: list } = await api.list(listShow);
     if (req !== listReq) return;
-    if (listShow === 'seen' && $('#list-sort').value !== 'recent') {
+    if ($('#list-sort').value !== 'recent') {
       // Unrated ones go last either way.
       const dir = $('#list-sort').value === 'low' ? 1 : -1;
-      const sc = (i) => i.mine?.score;
+      const sc = (i) => (listShow === 'seen' ? i.mine?.score : i.mine?.interest);
       list = list.map((i, n) => ({ i, n })).sort((a, b) => (sc(a.i) == null) - (sc(b.i) == null)
         || (sc(a.i) - sc(b.i)) * dir || a.n - b.n).map(({ i }) => i);
     }
@@ -1088,7 +1329,7 @@ async function loadList() {
     $('#list-grid').innerHTML = list.map((it) => row(items.get(keyOf(it)))).join('');
     if (!list.length) return show('#list-msg', LIST_EMPTY[listShow]);
     const streaming = list.filter((i) => i.services.length).length;
-    show('#list-msg', (listShow === 'want' || listShow === 'maybe') && status.services.length
+    show('#list-msg', listShow === 'want' && status.services.length
       ? `${streaming} of ${list.length} streaming on your services now.`
       : '');
   } catch (e) { show('#list-msg', e.message, true); }
@@ -1120,7 +1361,7 @@ function renderStatus() {
   $('#key-card').hidden = DEMO || (status.hasKey && !keyRejected);
   $('#key-state').textContent = status.ownKey ? 'Using the key you pasted on this phone. ✓' : '';
   renderFilterBar();
-  const total = status.counts.want + status.counts.maybe + status.counts.seen;
+  const total = status.counts.want + status.counts.seen;
   $('#list-count').textContent = total || '';
   document.body.classList.toggle('has-services', status.services.length > 0);
 }
@@ -1155,9 +1396,10 @@ $('#move-copy').addEventListener('click', async () => {
 async function pasteList(text) {
   try {
     const r = api.importData(text);
+    foldMaybe();
     moveFlags.setItem('wtw.moved', '1');
     refresh();
-    const parts = [[r.ratings, 'seen'], [r.watchlist, 'gotta watch'], [r.maybe, 'maybe'], [r.passed, 'passed']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+    const parts = [[r.ratings, 'seen'], [r.watchlist + r.maybe, 'gotta watch'], [r.passed, 'passed']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
     toast(parts.length ? `Moved your list: ${parts.join(', ')}.` : 'Moved your settings. The list was empty.');
     providerChoices = [];
     await loadProviders();
@@ -1264,8 +1506,14 @@ async function syncNow() {
   try { if (await api.sync.now()) afterSync(); } catch (e) { syncFailed(e); }
 }
 
+// Maybe is gone (Dec 8, 2026): anything still on it moves to Gotta watch, on TMDB too.
+function foldMaybe() {
+  if (api.foldMaybe()) pushSoon();
+}
+
 // Show what came in from the other device.
 function afterSync() {
+  foldMaybe();
   refresh();
   providerChoices = [];
   loadProviders();
@@ -1354,7 +1602,22 @@ $('#reset').addEventListener('click', () => {
 
 // --- views: Find, My list, Settings ------------------------------------------------
 let view = 'find';
+// My list and Settings are a page on top of Find, so Back (or a swipe in from
+// the left edge) takes you back to Find.
 function openView(name) {
+  let st = {};
+  try { st = history.state ?? {}; } catch {}
+  const here = st.view ?? 'find';
+  try {
+    if (name === 'find') {
+      if (here !== 'find' && st.pushed && !st.sheet) return history.back(); // popstate shows Find
+      history.replaceState({ view: 'find' }, '');
+    } else if (here === 'find' && !st.sheet) history.pushState({ view: name, pushed: true }, '');
+    else history.replaceState({ ...st, view: name }, '');
+  } catch {}
+  showView(name);
+}
+function showView(name) {
   view = name;
   document.querySelectorAll('.switch button').forEach((x) => x.classList.toggle('on', x.dataset.view === name));
   document.querySelectorAll('main > section').forEach((s) => (s.hidden = s.id !== name));
@@ -1378,6 +1641,9 @@ if (DEMO) {
 // The search hint fits in one line on every phone (nothing cut off).
 if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, actor or topic';
 
+// A reload keeps the page's place in history; start clean on Find.
+try { if (history.state) history.replaceState(null, ''); } catch {}
+foldMaybe();
 refresh();
 loadCategories();
 loadLogos();
