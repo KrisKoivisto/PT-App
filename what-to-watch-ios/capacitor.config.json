@@ -1,0 +1,13 @@
+{
+	"appId": "com.kriskoivisto.whattowatch",
+	"appName": "Have You Seen...",
+	"webDir": "www",
+	"backgroundColor": "#f7f6f2",
+	"ios": {
+		"contentInset": "never",
+		"backgroundColor": "#f7f6f2",
+		"scrollEnabled": true,
+		"appendUserAgent": "WhatToWatchApp/1"
+	},
+	"appendUserAgent": "WhatToWatchApp/1"
+}

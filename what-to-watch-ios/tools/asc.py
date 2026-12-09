@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small App Store Connect API helper for CI (copied from the dame repo). Reads ASC_KEY_ID, ASC_ISSUER_ID and the key file at ASC_KEY_PATH.
+"""Small App Store Connect API helper for CI, the same file every app's TestFlight button uses. Reads ASC_KEY_ID, ASC_ISSUER_ID and the key file at ASC_KEY_PATH.
 
   asc.py team <bundle-id> [name]   print the team id, registering the bundle id first if it is new
   asc.py app <bundle-id>           exit 0 if an App Store Connect app record exists for the bundle id, 3 if not
@@ -30,8 +30,50 @@ def call(method, path, body=None, soft=False):
     except urllib.error.HTTPError as e:
         msg = e.read().decode()[:600]
         sys.stderr.write('App Store Connect said %s: %s\n' % (e.code, msg))
+        if e.code == 401: doctor()
         if soft: return None
         raise SystemExit(2)
+
+_doctored = False
+def doctor():
+    """Apple said 401, so one of the three secrets is wrong. Says which one looks off without printing any of them.
+    A mark is the first 8 characters of a hash: the same secret gives the same mark in every repo, so a run here can
+    be compared with a run in a repo whose button works. The key's mark comes from its public half."""
+    global _doctored
+    if _doctored: return
+    _doctored = True
+    import hashlib, re
+    mark = lambda b: hashlib.sha256(b).hexdigest()[:8]
+    # Apple's sample IDs, which the first TestFlight guide showed in its drawings. They have the right shape but are nobody's.
+    samples = {'3868721f', '147fad05'}
+    def shape(v, pattern, want):
+        if not v: return False, 'EMPTY'
+        if mark(v.encode()) in samples: return False, "IS APPLE'S SAMPLE VALUE from the guide's old drawing, not yours. It should be " + want
+        if v != v.strip(): return False, 'HAS A SPACE OR LINE BREAK around it. Paste it again with nothing before or after'
+        if not re.fullmatch(pattern, v): return False, 'WRONG SHAPE (%d characters). It should be %s' % (len(v), want)
+        return True, 'shape is right'
+    kid = os.environ.get('ASC_KEY_ID', ''); iss = os.environ.get('ASC_ISSUER_ID', '')
+    kid_ok, kid_say = shape(kid, r'[A-Z0-9]{10}', 'the Key ID: 10 capital letters and digits')
+    iss_ok, iss_say = shape(iss, r'[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}', 'the Issuer ID: 36 characters with four dashes')
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        k = serialization.load_pem_private_key(open(os.environ['ASC_KEY_PATH'], 'rb').read(), password=None)
+        key_ok = isinstance(k, ec.EllipticCurvePrivateKey) and k.curve.name == 'secp256r1'
+        key_say = 'is a real Apple key file' if key_ok else 'IS THE WRONG KIND OF KEY'
+        key_mark = mark(k.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo))
+    except Exception as e:
+        key_ok, key_say, key_mark = False, 'IS NOT A KEY FILE (%s)' % type(e).__name__, 'none'
+    lines = ['ASC_KEY_ID: %s. Mark %s' % (kid_say, mark(kid.encode())),
+             'ASC_ISSUER_ID: %s. Mark %s' % (iss_say, mark(iss.encode())),
+             'ASC_KEY: %s. Mark %s' % (key_say, key_mark)]
+    bad = [n for n, ok in (('ASC_KEY_ID', kid_ok), ('ASC_ISSUER_ID', iss_ok), ('ASC_KEY', key_ok)) if not ok]
+    verdict = ('Apple refused the key. Fix this secret: ' + ', '.join(bad)) if bad else \
+              'Apple refused the key. All three secrets have the right shape, so one belongs to a different key, or the key was revoked.'
+    sys.stderr.write('::error::%s\n' % verdict)
+    for l in lines: sys.stderr.write(l + '\n')
+    f = os.environ.get('GITHUB_STEP_SUMMARY')
+    if f: open(f, 'a').write('### ⚠️ %s\n' % verdict + ''.join('- %s\n' % l for l in lines))
 
 def team(bundle, name):
     found = call('GET', 'bundleIds?' + urllib.parse.urlencode({'filter[identifier]': bundle, 'limit': 5}))['data']

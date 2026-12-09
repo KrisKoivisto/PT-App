@@ -1,6 +1,7 @@
 name: What to Watch iPhone + iPad app to TestFlight
 # Press "Run workflow" on GitHub (works from the phone). A rented Mac builds what-to-watch-ios and uploads it to Apple.
-# The app opens the live Netlify site, so day-to-day changes never need this. Run it for a new icon, name or permission.
+# The screens ship inside the app: this copies ./public into the app (Capacitor webDir, www/) and bundles it, so a change to the
+# pages reaches the phone with a new build from this button. The Netlify site stays the website and is not touched.
 # Needs three repository secrets, same as the ouch repo: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY (the .p8 file's text).
 on:
   workflow_dispatch:
@@ -43,6 +44,23 @@ jobs:
           case "$XC" in *Xcode_26*) echo "::warning::Still on $XC. Apple wants the iOS 27 SDK (Xcode 27) for uploads from April 2027.";; esac
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: what-to-watch-ios/package-lock.json
+      - name: Bundle the web pages into the app (public/ becomes www/, then Capacitor copies it into the iOS project)
+        run: |
+          rm -rf www
+          mkdir www
+          cp -R ../public/. www/
+          rm -f www/sw.js   # no service worker inside the app: the files are already on the phone
+          test -f www/index.html && test -f www/app.js
+          npm ci
+          npx cap sync ios
+          test -f ios/App/App/public/index.html
+          if grep -q '"url"' ios/App/App/capacitor.config.json; then echo "::error::capacitor.config.json still points the app at a website (server.url). The screens must ship inside the app."; exit 1; fi
+          cat ios/App/App/capacitor.config.json
       - name: Check the App Store Connect key is set up
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
