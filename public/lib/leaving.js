@@ -37,6 +37,57 @@ export const COUNTRIES = new Set(('ae ar at au az be bg bo br ca ch cl co cr cy 
 const idOfBrand = (b) => Object.keys(SERVICES).find((id) => SERVICES[id].includes(b)) ?? null;
 const brandsOfId = (id) => SERVICES[id] ?? [];
 
+// --- tap to open: exact links ------------------------------------------------------
+export const LINKS_DAYS = 7;
+export const LINKS_MAX = 300;
+// Hosts each service's links may point to (the host or any subdomain of it).
+export const LINK_HOSTS = {
+  netflix: ['netflix.com'],
+  prime: ['primevideo.com', 'amazon.com'],
+  disney: ['disneyplus.com'],
+  hbo: ['max.com', 'hbomax.com'],
+  hulu: ['hulu.com'],
+  apple: ['tv.apple.com'],
+  peacock: ['peacocktv.com'],
+  paramount: ['paramountplus.com'],
+  starz: ['starz.com'],
+  pbs: ['pbs.org'],
+};
+
+// A link we trust for this service, or null: https only, and the host is the
+// service's own.
+export function safeLink(id, link) {
+  if (typeof link !== 'string' || link.length > 2000 || !LINK_HOSTS[id]) return null;
+  let u;
+  try { u = new URL(link); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase();
+  return LINK_HOSTS[id].some((d) => host === d || host.endsWith(`.${d}`)) ? u.href : null;
+}
+
+// From a show's streaming options for one country: { serviceId: url }.
+// Subscription and free beat addon, rent and buy; any valid link is kept if
+// it's the only one for that service.
+export function pickLinks(options) {
+  const best = {};
+  for (const o of Array.isArray(options) ? options : []) {
+    const id = o?.service?.id;
+    const url = safeLink(id, o?.link);
+    if (!url) continue;
+    const rank = o.type === 'subscription' || o.type === 'free' ? 0 : 1;
+    if (!best[id] || rank < best[id].rank) best[id] = { rank, url };
+  }
+  return Object.fromEntries(Object.entries(best).map(([id, v]) => [id, v.url]));
+}
+
+// The link for a tile, given the app's name for the service.
+export function linkForService(links, name) {
+  if (!links) return null;
+  const b = brand(name);
+  const id = idOfBrand(b);
+  return id && typeof links[id] === 'string' ? links[id] : null;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 // A moment as a calendar date on this device: "2026-12-21".
 export const dateOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -47,6 +98,7 @@ const monthOf = (ms) => dateOf(ms).slice(0, 7);
 //   leaving.key    the user's key
 //   leaving.data   what's leaving, and when it was fetched
 //   leaving.budget lookups used this month
+//   leaving.links  exact links per title, 7 days (capped map)
 // `prefs()` says where the user is: { region, brands } (brands = picked services).
 export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now, prefs }) {
   const read = (name) => { try { return store.loadLocal(name) ?? null; } catch { return null; } };
@@ -59,6 +111,15 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
   if (typeof key !== 'string' || !key) key = null;
   if (!data || typeof data !== 'object' || typeof data.map !== 'object') data = null;
   let running = null;
+  let linkCacheMap = null;
+  const linkJobs = new Map();
+  const linkCache = () => {
+    if (!linkCacheMap) {
+      const c = read('leaving.links');
+      linkCacheMap = c && typeof c === 'object' && !Array.isArray(c) ? c : {};
+    }
+    return linkCacheMap;
+  };
 
   const region = () => String(prefs?.().region ?? '').toLowerCase();
   const wantedIds = () => {
@@ -78,11 +139,30 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
 
   // One request. Counts against the month before it goes out.
   // Returns { state: 'ok', body } or { state: 'bad' | 'quota' | 'offline' }.
-  async function call(k, cursor, ids) {
+  async function request(k, path, q) {
     if (outOfLookups()) return { state: 'quota' };
     const b = month();
     b.used += 1;
     write('leaving.budget', b);
+    let res;
+    try {
+      res = await fetchImpl(`${API_BASE}${path}?${q}`, { headers: { 'X-API-Key': k, Accept: 'application/json' } });
+    } catch { return { state: 'offline' }; }
+    if (res.status === 429) { b.out = true; write('leaving.budget', b); return { state: 'quota' }; }
+    if (res.status === 401 || res.status === 403) {
+      let msg = '';
+      try { msg = String((await res.json())?.message ?? ''); } catch {}
+      if (res.status === 403 && /quota|limit|exceed/i.test(msg)) { b.out = true; write('leaving.budget', b); return { state: 'quota' }; }
+      return { state: 'bad' };
+    }
+    if (res.status === 404) return { state: 'missing' };
+    if (!res.ok) return { state: 'offline' };
+    let body;
+    try { body = await res.json(); } catch { return { state: 'offline' }; }
+    return { state: 'ok', body };
+  }
+
+  async function call(k, cursor, ids) {
     const t = now();
     const q = new URLSearchParams({
       country: region() || 'us',
@@ -92,22 +172,10 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
       to: String(Math.floor((t + WINDOW_DAYS * DAY) / 1000)),
     });
     if (cursor) q.set('cursor', cursor);
-    let res;
-    try {
-      res = await fetchImpl(`${API_BASE}/changes?${q}`, { headers: { 'X-API-Key': k, Accept: 'application/json' } });
-    } catch { return { state: 'offline' }; }
-    if (res.status === 429) { b.out = true; write('leaving.budget', b); return { state: 'quota' }; }
-    if (res.status === 401 || res.status === 403) {
-      let msg = '';
-      try { msg = String((await res.json())?.message ?? ''); } catch {}
-      if (res.status === 403 && /quota|limit|exceed/i.test(msg)) { b.out = true; write('leaving.budget', b); return { state: 'quota' }; }
-      return { state: 'bad' };
-    }
-    if (!res.ok) return { state: 'offline' };
-    let body;
-    try { body = await res.json(); } catch { return { state: 'offline' }; }
-    if (!body || !Array.isArray(body.changes)) return { state: 'offline' };
-    return { state: 'ok', body };
+    const r = await request(k, '/changes', q);
+    if (r.state === 'missing') return { state: 'offline' };
+    if (r.state === 'ok' && !Array.isArray(r.body?.changes)) return { state: 'offline' };
+    return r;
   }
 
   // Fold a page of changes into the map: "movie:597" -> [{ service, on }].
@@ -223,6 +291,39 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
       if (data?.last === 'bad') return { saved: true, state: 'bad' };
       if (!data || !data.at) return { saved: true, state: data?.last === 'offline' ? 'offline' : 'wait' };
       return { saved: true, state: 'ok', count: countIn(data.map, dateOf(now())) };
+    },
+
+    // Exact links for one title: { serviceId: url } for this country. One
+    // lookup (the same monthly budget), then kept for 7 days. With no key, an
+    // uncovered country, no lookups left or no network: {}. Never throws.
+    async linksFor(item) {
+      try {
+        const r = region();
+        if (!key || !COUNTRIES.has(r) || !item || !['movie', 'tv'].includes(item.type) || !Number.isInteger(item.tmdbId)) return {};
+        const ck = `${r}:${item.type}:${item.tmdbId}`;
+        const cache = linkCache();
+        const hit = cache[ck];
+        if (hit && typeof hit.at === 'number' && now() >= hit.at && now() - hit.at < LINKS_DAYS * DAY && hit.links && typeof hit.links === 'object') return hit.links;
+        if (linkJobs.has(ck)) return linkJobs.get(ck);
+        const job = (async () => {
+          try {
+            const res = await request(key, `/shows/${encodeURIComponent(`${item.type}/${item.tmdbId}`)}`, new URLSearchParams({ country: r }));
+            if (res.state !== 'ok' || !res.body || typeof res.body !== 'object') return {};
+            const links = pickLinks(res.body.streamingOptions?.[r]);
+            const c = linkCache();
+            delete c[ck]; // re-add at the end: newest last
+            c[ck] = { at: now(), links };
+            for (const old of Object.keys(c).slice(0, Math.max(0, Object.keys(c).length - LINKS_MAX))) delete c[old];
+            linkCacheMap = c;
+            write('leaving.links', c);
+            return links;
+          } catch { return {}; }
+        })();
+        linkJobs.set(ck, job);
+        const clear = () => linkJobs.delete(ck);
+        job.then(clear, clear);
+        return await job;
+      } catch { return {}; }
     },
 
     lookupsLeft: () => Math.max(0, MAX_PER_MONTH - month().used),

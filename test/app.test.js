@@ -13,7 +13,7 @@ import { scoreOf, whenOf, WHEN } from '../public/lib/mine.js';
 import { newTag, kindLabel } from '../public/lib/titles.js';
 import { forYou } from '../public/lib/foryou.js';
 import { lastAired, assumedThrough, newSeason, isRecent } from '../public/lib/seasons.js';
-import { createLeaving, MAX_PAGES, MAX_PER_MONTH, dateOf } from '../public/lib/leaving.js';
+import { createLeaving, MAX_PAGES, MAX_PER_MONTH, dateOf, pickLinks, safeLink, linkForService, LINKS_MAX } from '../public/lib/leaving.js';
 import { isOldHome, isEmpty, NEW_HOME } from '../public/lib/move.js';
 
 // --- fake TMDB ------------------------------------------------------------------
@@ -1484,4 +1484,123 @@ test('poster label: Movie, Series or Limited series', () => {
   assert.equal(kindLabel({ type: 'tv', tvType: 'Miniseries' }), 'Limited series');
   assert.equal(kindLabel({ type: 'tv' }), 'Series', 'type not known yet: a plain series');
   assert.equal(kindLabel({ type: 'tv', tvType: 'Documentary' }), 'Series');
+});
+
+// --- tap to open: exact links ------------------------------------------------------
+const opt = (id, type, link) => ({ service: { id }, type, link, audios: [], subtitles: [], expiresSoon: false, availableSince: 1 });
+function linkKit({ withKey = true, region = 'US', respond } = {}) {
+  const ls = memLs();
+  const store = browserStore(ls);
+  if (withKey) store.saveLocal('leaving.key', 'good-key');
+  const calls = [];
+  const fetchImpl = async (url, o = {}) => {
+    calls.push({ url: new URL(url), key: o.headers?.['X-API-Key'] });
+    if (fetchImpl.down) throw new TypeError('Failed to fetch');
+    return respond ? respond(new URL(url)) : jsonRes(200, { streamingOptions: { us: [opt('netflix', 'subscription', 'https://www.netflix.com/title/80057281')] } });
+  };
+  const clock = { t: NOW };
+  const leaving = createLeaving({ store, fetchImpl, now: () => clock.t, prefs: () => ({ region, brands: [], services: [] }) });
+  return { leaving, store, calls, fetchImpl, clock, ls, prefs: { region } };
+}
+const NF = { type: 'movie', tmdbId: 80057281 };
+
+test('LINKS: subscription and free beat rent and buy; a lone rent link is kept', () => {
+  const got = pickLinks([
+    opt('netflix', 'buy', 'https://www.netflix.com/title/1'),
+    opt('netflix', 'subscription', 'https://www.netflix.com/title/2'),
+    opt('hulu', 'rent', 'https://www.hulu.com/watch/9'),
+    opt('prime', 'addon', 'https://www.amazon.com/dp/B0'),
+    opt('prime', 'free', 'https://www.primevideo.com/detail/B0'),
+  ]);
+  assert.deepEqual(got, {
+    netflix: 'https://www.netflix.com/title/2',
+    hulu: 'https://www.hulu.com/watch/9',
+    prime: 'https://www.primevideo.com/detail/B0',
+  });
+  assert.deepEqual(pickLinks(undefined), {});
+});
+
+test('LINKS: https only and the host must belong to the service', () => {
+  assert.equal(safeLink('netflix', 'http://www.netflix.com/title/1'), null);
+  assert.equal(safeLink('netflix', 'https://evil.com/netflix.com'), null);
+  assert.equal(safeLink('netflix', 'https://netflix.com.evil.com/x'), null);
+  assert.equal(safeLink('netflix', 'https://user:pw@www.netflix.com/x'), null);
+  assert.equal(safeLink('netflix', 'javascript:alert(1)'), null);
+  assert.equal(safeLink('netflix', 'https://www.hulu.com/x'), null); // another service's host
+  assert.equal(safeLink('mystery', 'https://www.netflix.com/x'), null);
+  assert.equal(safeLink('apple', 'https://tv.apple.com/us/movie/x/umc.cmc.1'), 'https://tv.apple.com/us/movie/x/umc.cmc.1');
+  assert.equal(safeLink('hbo', 'https://play.max.com/movie/1'), 'https://play.max.com/movie/1');
+  assert.deepEqual(pickLinks([opt('netflix', 'subscription', 'https://evil.com/x')]), {});
+});
+
+test('LINKS: a tile finds its link through the app brand name', () => {
+  const links = { netflix: 'https://www.netflix.com/title/1', prime: 'https://www.primevideo.com/x' };
+  assert.equal(linkForService(links, 'Netflix'), 'https://www.netflix.com/title/1');
+  assert.equal(linkForService(links, 'Amazon Prime Video'), 'https://www.primevideo.com/x');
+  assert.equal(linkForService(links, 'Hulu'), null);
+  assert.equal(linkForService(null, 'Netflix'), null);
+});
+
+test('LINKS: one lookup per title, counted on the monthly budget, then cached for 7 days', async () => {
+  const k = linkKit();
+  const used = () => k.store.loadLocal('leaving.budget')?.used ?? 0;
+  assert.deepEqual(await k.leaving.linksFor(NF), { netflix: 'https://www.netflix.com/title/80057281' });
+  assert.equal(k.calls.length, 1);
+  assert.equal(k.calls[0].url.pathname, '/v4/shows/movie%2F80057281');
+  assert.equal(k.calls[0].url.searchParams.get('country'), 'us');
+  assert.equal(k.calls[0].key, 'good-key');
+  assert.equal(used(), 1);
+  assert.deepEqual(await k.leaving.linksFor(NF), { netflix: 'https://www.netflix.com/title/80057281' }); // hit
+  assert.equal(k.calls.length, 1);
+  assert.equal(used(), 1);
+  const again = createLeaving({ store: browserStore(k.ls), fetchImpl: k.fetchImpl, now: () => k.clock.t, prefs: () => k.prefs }); // survives a reload
+  await again.linksFor(NF);
+  assert.equal(k.calls.length, 1);
+  k.clock.t += 6 * 24 * 3600 * 1000;
+  await k.leaving.linksFor(NF);
+  assert.equal(k.calls.length, 1);
+  k.clock.t += 2 * 24 * 3600 * 1000; // past 7 days: miss
+  await k.leaving.linksFor(NF);
+  assert.equal(k.calls.length, 2);
+  assert.equal(used(), 2);
+  await k.leaving.linksFor({ type: 'tv', tmdbId: 5 }); // another title: miss
+  assert.equal(k.calls.length, 3);
+});
+
+test('LINKS: the cache is one capped map, oldest dropped', async () => {
+  const k = linkKit({ respond: () => jsonRes(200, { streamingOptions: { us: [opt('hulu', 'subscription', 'https://www.hulu.com/x')] } }) });
+  for (let i = 1; i <= LINKS_MAX + 5; i++) await k.leaving.linksFor({ type: 'movie', tmdbId: i });
+  const keys = Object.keys(k.store.loadLocal('leaving.links'));
+  assert.equal(keys.length, LINKS_MAX);
+  assert.ok(!keys.includes('us:movie:1') && keys.includes(`us:movie:${LINKS_MAX + 5}`));
+});
+
+test('LINKS: no key, wrong country, or offline gives {} and never throws', async () => {
+  const none = linkKit({ withKey: false });
+  assert.deepEqual(await none.leaving.linksFor(NF), {});
+  assert.equal(none.calls.length, 0);
+  const abroad = linkKit({ region: 'XX' });
+  assert.deepEqual(await abroad.leaving.linksFor(NF), {});
+  assert.equal(abroad.calls.length, 0);
+  const off = linkKit();
+  off.fetchImpl.down = true;
+  assert.deepEqual(await off.leaving.linksFor(NF), {});
+  off.fetchImpl.down = false;
+  assert.equal(Object.keys(await off.leaving.linksFor(NF)).length, 1); // a failure isn't cached
+  assert.deepEqual(await linkKit().leaving.linksFor(null), {});
+  const broken = linkKit({ respond: () => jsonRes(200, null) });
+  assert.deepEqual(await broken.leaving.linksFor(NF), {});
+});
+
+test('LINKS: out of lookups gives {} with no request, and a 429 flags the month', async () => {
+  const k = linkKit();
+  k.store.saveLocal('leaving.budget', { month: dateOf(NOW).slice(0, 7), used: MAX_PER_MONTH, out: false });
+  const spent = createLeaving({ store: browserStore(k.ls), fetchImpl: k.fetchImpl, now: () => k.clock.t, prefs: () => k.prefs });
+  assert.deepEqual(await spent.linksFor(NF), {});
+  assert.equal(k.calls.length, 0);
+  const lim = linkKit({ respond: () => jsonRes(429, { message: 'Too many requests' }) });
+  assert.deepEqual(await lim.leaving.linksFor(NF), {});
+  assert.equal(lim.calls.length, 1);
+  assert.deepEqual(await lim.leaving.linksFor(NF), {});
+  assert.equal(lim.calls.length, 1);
 });

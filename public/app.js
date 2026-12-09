@@ -2,7 +2,7 @@ import { createApi, browserStore, safeStorage } from './lib/api.js';
 import { demoFetch } from './lib/demo.js';
 import { reasonsFor } from './lib/reasons.js';
 import { brand, newTag, kindLabel } from './lib/titles.js';
-import { createLeaving } from './lib/leaving.js';
+import { createLeaving, linkForService } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
@@ -313,6 +313,7 @@ function renderSheet(keepScroll = false) {
   $('#sheet-body').innerHTML = top.kind === 'title' ? titleView(top) : top.kind === 'similar' ? similarView(top) : personView(top);
   panel.scrollTop = keepScroll ? scroll : 0;
   if (!top.loaded && !top.loading) load(top);
+  loadLinks(top);
 }
 
 async function load(view) {
@@ -337,6 +338,36 @@ async function load(view) {
   view.loaded = true;
   view.loading = false;
   if (stack.at(-1) === view) renderSheet(true);
+}
+
+// The service tiles. With an exact link (see leaving.linksFor) a tile opens the
+// title right on that service; without one it looks as it always did.
+function servicesHtml(where, links) {
+  return `<div class="services">${where.map((p) => {
+    const href = linkForService(links, p.name);
+    const inner = `<span class="service-logo">${logoImg(p, 'w154')}</span>
+          <span class="service-name">${esc(shortName(p))}</span>
+          ${p.yours ? '<span class="service-tag">You have it</span>' : ''}${href ? '<span class="service-open">Open ›</span>' : ''}`;
+    return href
+      ? `<a class="service has-link${p.yours ? ' yours' : ''}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open on ${esc(shortName(p))}">${inner}</a>`
+      : `<div class="service${p.yours ? ' yours' : ''}">${inner}</div>`;
+  }).join('')}</div>`;
+}
+
+// Ask once per open title for its exact links; paint just the tiles when they
+// arrive, if that title is still on top. No key: no request at all.
+function loadLinks(top) {
+  if (top.kind !== 'title' || top.linksAsked || !leaving.hasKey()) return;
+  const it = items.get(top.key);
+  if (!it) return;
+  top.linksAsked = true;
+  leaving.linksFor(it).then((links) => {
+    if (!links || !Object.keys(links).length) return;
+    top.links = links;
+    const box = stack.at(-1) === top ? document.querySelector('#sheet-body .services') : null;
+    const where = services(it);
+    if (box && where.length) box.outerHTML = servicesHtml(where, links);
+  }, () => {});
 }
 
 function titleView(view) {
@@ -367,12 +398,7 @@ function titleView(view) {
 
     <section class="block">
       <h3>Where to watch</h3>
-      ${where.length ? `<div class="services">${where.map((p) => `
-        <div class="service${p.yours ? ' yours' : ''}">
-          <span class="service-logo">${logoImg(p, 'w154')}</span>
-          <span class="service-name">${esc(shortName(p))}</span>
-          ${p.yours ? '<span class="service-tag">You have it</span>' : ''}
-        </div>`).join('')}</div>`
+      ${where.length ? servicesHtml(where, view.links)
       : `<p class="msg">Not streaming in ${esc(status.region)} right now.</p>`}
       ${leavesLine(it)}
       ${rent.length ? `<p class="rent">Rent or buy: ${esc([...new Set(rent.map((p) => p.name))].join(', '))}</p>` : ''}
