@@ -428,6 +428,9 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .service-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .service.yours .service-logo { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--yours); }
 .service-name { font-size: .78rem; line-height: 1.2; }
+.service.has-link { min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.service.has-link:active .service-logo { transform: scale(.94); }
+.service-open { font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; margin-top: 2px; border-radius: 999px; background: var(--raised); }
 .service-tag { font-size: .7rem; font-weight: 600; color: var(--yours); }
 .rent { margin: 12px 0 0; font-size: .86rem; color: var(--soft); }
 .all-ways { display: inline-block; margin-top: 10px; font-size: .9rem; font-weight: 600; }
