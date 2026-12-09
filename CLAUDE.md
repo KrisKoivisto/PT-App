@@ -21,6 +21,13 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 ## Doing the work
 - Always go (Dec 7, 2026: "Go bro always go!"). Once a change is built and tested, merge it, then check it on the live app. Don't stop to ask him for a go.
   - The website is the exception (Dec 8, 2026): kriskoivisto-site changes go to staging and go live on his yes. Apps already have their draft platform (TestFlight), so they always go.
+- Keep it rolling downhill (Dec 9, 2026: "create rules that keep this thing rolling downhill always never slowing down for some stupid little nuance"). No excuses. A blocker gets routed around in the same turn, not reported.
+  - A stuck chat (archived, asleep, disconnected, full, on the Mac, won't take messages) gets replaced by a fresh cloud chat right away, with a handoff. Don't wait on it and don't ask him to wake it.
+  - Nothing depends on his Mac. Apps build in the cloud on GitHub's Macs. The Mac only does what truly needs the hardware, like a simulator check, and that never holds up anything else.
+  - Every "me" item on Leftovers has a chat actively on it. The playcaller checks at the start of every job and dispatches anything sitting.
+  - Never park work behind his step unless it truly needs his answer first. Do everything that doesn't.
+  - The only brake is money: nothing heavy starts on overage without his yes. Chats check the meter before each heavy step and stop on overage.
+- No Allow taps (Dec 9, 2026: "I'm tired of tapping allow"). Every repo carries the same allowlist in `.claude/settings.json`, so chats run their tools without asking him. Only outward or permanent actions still ask: sending email, sharing or trashing Drive files, deleting scheduled tasks. A prompt Anthropic or Apple forces gets named once, in one line, never again.
 - Look around the corner. Before any instruction, confirm it works on his account and setup all the way to the end. If you can't confirm it, don't send it. Never send him through a step "to see if it works." Check sizes, limits and availability first.
 - Triple check and search the web before saying something works.
 - Stop making errors. Check the real thing before saying anything about it: the live app, the live page, the actual file. No answers from memory. (Dec 2, 2026)
