@@ -1,10 +1,10 @@
 import { createTmdb, pool } from './tmdb.js';
 import { shape, matchServices, brand, seenSet, isSeen } from './titles.js';
-import { browse, search, detail, CATEGORIES, subsOf, KINDS, matchesKind } from './browse.js';
+import { browse, comingSoon, listed, search, detail, CATEGORIES, subsOf, KINDS, matchesKind } from './browse.js';
 import { lastAired, newSeason, ONGOING } from './seasons.js';
 import { moreLikeThis } from './similar.js';
 import { forYou } from './foryou.js';
-import { cleanView, defaultView, openView, applyView } from './filters.js';
+import { cleanView, defaultView, openView, applyView, unionItems } from './filters.js';
 import { createSync, encodeSeen, encodeInterest, REMOTE_OF } from './sync.js';
 import { REACTIONS, annotate, reactionOfScore, scoreOf } from './mine.js';
 
@@ -121,6 +121,42 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
         sub: p.sub || null,
         page: Math.max(1, Math.min(500, Number(p.page) || 1)),
       });
+      return done({ ...r, items: annotate(profile, r.items) });
+    },
+
+    // Several categories at once (the picker lets you tick more than one):
+    // the same page of each, merged, each title once, in the chosen order.
+    // 'foryou' ("Picked for you") is one page only, so it joins page 1 and its
+    // copy of a title wins. Pages past a short category's last just add nothing.
+    async browseMany(p = {}) {
+      const keys = [...new Set(p.categories ?? [])];
+      const page = Math.max(1, Math.min(500, Number(p.page) || 1));
+      const lists = [];
+      let totalPages = 1;
+      let reason;
+      await Promise.all(keys.map(async (key, i) => {
+        if (key === 'foryou') {
+          if (page > 1) return;
+          const r = await forYou(needKey(), profile);
+          reason = r.reason;
+          lists[i] = annotate(profile, r.items);
+          return;
+        }
+        const r = await browse(needKey(), profile, { category: key, page });
+        totalPages = Math.max(totalPages, r.totalPages);
+        lists[i] = annotate(profile, r.items);
+      }));
+      return done({ items: unionItems(lists.filter(Boolean), cleanView(profile.view).sort), page, totalPages, reason });
+    },
+
+    async comingSoon(p = {}) {
+      const r = await comingSoon(needKey(), profile, { page: Math.max(1, Math.min(500, Number(p.page) || 1)) });
+      return done({ ...r, items: annotate(profile, r.items) });
+    },
+
+    // Titles by id, a page at a time (for lists with no TMDB query behind them).
+    async listed(entries, p = {}) {
+      const r = await listed(needKey(), profile, entries, { page: Math.max(1, Number(p.page) || 1) });
       return done({ ...r, items: annotate(profile, r.items) });
     },
 

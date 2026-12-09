@@ -1,9 +1,16 @@
 import { pool } from './tmdb.js';
 import { shape, matchServices, seenSet, isSeen } from './titles.js';
-import { cleanView, discoverParams, rankOf, applyView } from './filters.js';
+import { cleanView, discoverParams, comingSoonParams, unionItems, rankOf, applyView } from './filters.js';
 
-// Keyword ids below were checked on themoviedb.org/search/keyword.
-const KW = { trueCrime: 33722, trueStory: 9672 };
+// Keyword ids below were checked on themoviedb.org/search/keyword. The newer
+// ones were also looked up one by one on TMDB (GET /keyword/{id}) and each
+// returned titles on the right topic through discover.
+const KW = {
+  trueCrime: 33722, trueStory: 9672,
+  musical: 4344, musician: 4048, sports: 6075, sport: 333328, sportsDrama: 294708, sportsDoc: 159290, biography: 5565, superhero: 9715,
+  anime: 210024, cooking: 1918, food: 10637, cookingCompetition: 222083, nature: 18330, wildlife: 9902, teenDrama: 193400, highSchool: 6270,
+  medicalDrama: 208788, hospital: 11612, politics: 6078, gameShow: 4325, christmas: 207317, holiday: 65,
+};
 const GENRE = { crime: 80, documentary: 99 };
 
 // Genres are looked up by name because movie and TV ids differ. TMDB has no
@@ -20,11 +27,27 @@ export const CATEGORIES = [
   { key: 'scifi', name: 'Sci-fi & fantasy', movie: ['Science Fiction', 'Fantasy'], tv: ['Sci-Fi & Fantasy'], aliases: ['sci-fi', 'scifi', 'science fiction', 'fantasy'] },
   { key: 'horror', name: 'Horror', movie: ['Horror'], aliases: ['horror', 'scary'] },
   { key: 'romance', name: 'Romance', movie: ['Romance'], aliases: ['romance', 'romantic', 'rom-com', 'romcom'] },
-  { key: 'true-story', name: 'Based on a true story', keywords: [KW.trueStory], aliases: ['true story', 'based on a true story', 'real story', 'biopic'] },
+  { key: 'true-story', name: 'Based on a true story', keywords: [KW.trueStory], aliases: ['true story', 'based on a true story', 'real story'] },
   { key: 'history', name: 'History & war', movie: ['History', 'War'], tv: ['War & Politics'], aliases: ['history', 'historical', 'war'] },
-  { key: 'animation', name: 'Animation', movie: ['Animation'], tv: ['Animation'], aliases: ['animation', 'animated', 'cartoon', 'anime'] },
+  { key: 'animation', name: 'Animation', movie: ['Animation'], tv: ['Animation'], aliases: ['animation', 'animated', 'cartoon'] },
   { key: 'family', name: 'Family & kids', movie: ['Family'], tv: ['Family', 'Kids'], aliases: ['family', 'kids', 'children'] },
   { key: 'reality', name: 'Reality', tv: ['Reality'], aliases: ['reality', 'reality tv'] },
+  // More mainstream ones. Genres where TMDB has one (matched by name, like the
+  // rest); otherwise keywords. `only: 'tv'` is for shows with no movie side.
+  { key: 'western', name: 'Western', movie: ['Western'], tv: ['Western'], aliases: ['western', 'westerns', 'cowboy', 'cowboys'] },
+  { key: 'music', name: 'Music & musicals', keywords: [KW.musical, KW.musician], aliases: ['music', 'musical', 'musicals', 'concert', 'band'] },
+  { key: 'sports', name: 'Sports', keywords: [KW.sports, KW.sport, KW.sportsDrama, KW.sportsDoc], aliases: ['sports', 'sport', 'football', 'basketball', 'baseball', 'soccer', 'boxing'] },
+  { key: 'biopic', name: 'Biopics', keywords: [KW.biography], aliases: ['biopic', 'biopics', 'biography', 'biographies'] },
+  { key: 'superhero', name: 'Superheroes', keywords: [KW.superhero], aliases: ['superhero', 'superheroes', 'super hero', 'marvel', 'comic book'] },
+  { key: 'anime', name: 'Anime', keywords: [KW.anime], aliases: ['anime', 'manga'] },
+  { key: 'food', name: 'Food & cooking', keywords: [KW.cooking, KW.food, KW.cookingCompetition], aliases: ['food', 'cooking', 'chef', 'chefs', 'baking', 'restaurant'] },
+  { key: 'nature', name: 'Nature & animals', keywords: [KW.nature, KW.wildlife], aliases: ['nature', 'wildlife', 'animals', 'ocean', 'planet'] },
+  { key: 'teen', name: 'Teen', keywords: [KW.teenDrama, KW.highSchool], aliases: ['teen', 'teens', 'teenager', 'high school', 'coming of age'] },
+  { key: 'medical', name: 'Medical', only: 'tv', keywords: [KW.medicalDrama, KW.hospital], aliases: ['medical', 'hospital', 'doctor', 'doctors', 'nurse', 'nurses'] },
+  { key: 'politics', name: 'Politics', keywords: [KW.politics], aliases: ['politics', 'political', 'election', 'president'] },
+  { key: 'talk', name: 'Talk & late night', only: 'tv', tv: ['Talk'], aliases: ['talk show', 'talk shows', 'late night', 'host'] },
+  { key: 'gameshow', name: 'Game shows', only: 'tv', keywords: [KW.gameShow], aliases: ['game show', 'game shows', 'quiz', 'trivia'] },
+  { key: 'holiday', name: 'Holiday', keywords: [KW.christmas, KW.holiday], aliases: ['holiday', 'holidays', 'christmas', 'xmas'] },
 ];
 
 // True crime, split by what the case is about.
@@ -145,6 +168,7 @@ async function querySets(tmdb, cat, sub, type) {
     sets.push({ with_keywords: sub.keywords.join('|'), with_genres: GENRE.documentary });
     return sets;
   }
+  if (cat.only && cat.only !== type) return [];
   const genreIds = async (names) => {
     if (!names) return [];
     const all = await tmdb.genres(type);
@@ -225,6 +249,42 @@ export async function browse(tmdb, profile, { category, sub = null, page = 1 }) 
   const seen = seenSet([...profile.ratings, ...profile.watchlist, ...(profile.maybe ?? []), ...(profile.passed ?? [])]);
   const items = (await detail(tmdb, profile, found)).filter((i) => !isSeen(seen, i));
   return { items, page, totalPages, category: cat.name, sub: subcat?.name ?? null };
+}
+
+// Titles you've marked seen or passed stay out of the lists below; bookmarks
+// stay in, since a bookmarked title about to leave (or arrive) is worth seeing.
+const hidden = (profile) => seenSet([...profile.ratings, ...(profile.passed ?? [])]);
+
+// Coming soon: movies and shows first releasing in the next 90 days (see
+// comingSoonParams for what it does and doesn't filter). Each item carries
+// `comesOn`, the date TMDB listed (your region's, for movies).
+export async function comingSoon(tmdb, profile, { page = 1, now = new Date() } = {}) {
+  const calls = (KIND_QUERY[profile.kind] ?? KIND_QUERY.all).map(([t, kindParams]) => ({ t, params: { ...kindParams, ...comingSoonParams(t, profile, now), page } }));
+  let totalPages = 0;
+  const byKey = new Map();
+  await pool(calls, CONCURRENCY, async ({ t, params }) => {
+    const r = await tmdb.discover(t, params);
+    totalPages = Math.max(totalPages, Math.min(r?.total_pages ?? 0, 500));
+    for (const x of r?.results ?? []) byKey.set(`${t}:${x.id}`, { type: t, id: x.id, rank: x.popularity ?? 0, on: x.release_date || x.first_air_date || null });
+  });
+  const found = [...byKey.values()].sort((a, b) => b.rank - a.rank);
+  const on = new Map(found.map((f) => [`${f.type}:${f.id}`, f.on]));
+  const skip = hidden(profile);
+  // No poster usually means a placeholder entry, not something to look forward to.
+  const items = (await detail(tmdb, profile, found)).filter((i) => i.poster && !isSeen(skip, i))
+    .map((i) => ({ ...i, comesOn: on.get(`${i.type}:${i.tmdbId}`) }));
+  return { items, page, totalPages, category: 'Coming soon', sub: null };
+}
+
+// A page of titles you already have ids for, e.g. what's leaving soon (see
+// leaving.js `soon`). Paged here because there's no TMDB query behind it.
+export const LISTED_PER_PAGE = 24;
+export async function listed(tmdb, profile, entries, { page = 1 } = {}) {
+  const skip = hidden(profile);
+  const pageOf = entries.slice((page - 1) * LISTED_PER_PAGE, page * LISTED_PER_PAGE);
+  const items = (await detail(tmdb, profile, pageOf.map((e) => ({ type: e.type, id: e.id }))))
+    .filter((i) => matchesKind(i, profile.kind) && !isSeen(skip, i));
+  return { items, page, totalPages: Math.ceil(entries.length / LISTED_PER_PAGE) };
 }
 
 // --- search ------------------------------------------------------------------

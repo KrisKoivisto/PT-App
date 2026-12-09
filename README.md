@@ -1,5 +1,7 @@
 # What to Watch
 
+> Renamed **Have You Seen...** in the app. The repo, Netlify site, iOS bundle id and the "What to Watch · …" TMDB lists keep the old name on purpose.
+
 A phone app that does two things:
 
 1. **Tells you where something is streaming.** Search a title, an actor, or what it's about ("bank heist", "nurse who killed patients"), or browse a category. True crime splits into subcategories like Love gone wrong, Heists & robberies, and Con artists & scams. Every poster shows the logos of the services streaming it; the ones you don't have are faded. Tap a poster for every way to watch it and the cast. Tap an actor for everything they're in.

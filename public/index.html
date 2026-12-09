@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>What to Watch</title>
+<title>Have You Seen...</title>
 <meta name="description" content="Find where a movie or show is streaming, and keep your own list of what you've seen.">
 <meta name="theme-color" content="#f7f6f2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="What to Watch">
+<meta name="apple-mobile-web-app-title" content="Have You Seen...">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -22,7 +22,7 @@
 <div id="tvon" aria-hidden="true"><div class="tv-pic"><i></i><i></i><i></i></div><div class="tv-snow"></div></div>
 <header>
   <div class="topbar">
-    <h1 class="wordmark">What to Watch</h1>
+    <h1 class="wordmark"><span>Have You Seen...</span></h1>
     <div class="switch" role="tablist">
       <button data-view="find" class="on" role="tab">Find</button>
       <button data-view="list" role="tab">My list<span id="list-count" class="count"></span></button>
@@ -36,14 +36,14 @@
     <a id="demo-exit" href="./">Use the real app</a>
   </p>
   <div id="move-banner" class="banner move" hidden>
-    <p><b>What to Watch moved.</b> Copy your list, then open the new one and paste it in.</p>
+    <p><b>Have You Seen... moved.</b> Copy your list, then open the new one and paste it in.</p>
     <div class="row">
       <button id="move-copy" class="primary">Copy my list</button>
       <a id="move-open" class="move-link" href="https://what-to-watch-kk.netlify.app/" target="_blank" rel="noopener">Open the new one</a>
     </div>
   </div>
   <div id="paste-banner" class="banner move" hidden>
-    <p><b>Moving in?</b> In the old What to Watch, tap Copy my list. Then come back and tap Paste.</p>
+    <p><b>Moving in?</b> On the old address, tap Copy my list. Then come back and tap Paste.</p>
     <div class="row">
       <button id="move-paste" class="primary">Paste my list</button>
       <button id="paste-skip" class="link-btn">Not now</button>
@@ -94,6 +94,7 @@
       <h2 id="picks-label" class="shelf" hidden>Picked for you</h2>
       <div id="browse-grid" class="wall" data-clear></div>
       <p id="browse-msg" class="msg">Search for anything, or pick a category.</p>
+      <button id="browse-settings" class="link-btn" hidden>Open Settings</button>
       <button id="more" class="more" hidden>Show more</button>
     </div>
   </section>
@@ -219,6 +220,10 @@
       <button id="catsheet-done" class="link-btn">Done</button>
     </div>
     <ul id="cat-list" class="cat-list"></ul>
+    <div id="catsheet-foot" class="cat-foot">
+      <button id="catsheet-clear" class="link-btn" hidden>Clear</button>
+      <button id="catsheet-apply" class="primary">Show results</button>
+    </div>
   </div>
 </div>
 

@@ -52,6 +52,14 @@ function outWithin(date, days, now) {
   return ago >= 0 && ago <= days;
 }
 
+// What kind of title it is, in the words the poster label uses. TV is a
+// plain "Series" unless TMDB's tv type (carried in `tvType` from the details
+// call every tile already gets) says it's a miniseries.
+export function kindLabel(item) {
+  if (item?.type === 'movie') return 'Movie';
+  return item?.tvType === 'Miniseries' ? 'Limited series' : 'Series';
+}
+
 // The tag on a poster. NEW: a movie out in the last 90 days, or a show that
 // started in the last 60. NEW SEASON: an older show with a season that started
 // in the last 30. Null for the rest. Reads only what the item already has.

@@ -1,7 +1,7 @@
 import { createApi, browserStore, safeStorage } from './lib/api.js';
 import { demoFetch } from './lib/demo.js';
 import { reasonsFor } from './lib/reasons.js';
-import { brand, newTag } from './lib/titles.js';
+import { brand, newTag, kindLabel } from './lib/titles.js';
 import { createLeaving } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
@@ -199,11 +199,12 @@ function tile(it) {
   const m = it.mine ?? {};
   const news = it.news && m.newSeason;
   const where = services(it);
-  const sub = it.role || [it.year, it.type === 'movie' ? 'Film' : it.tvType === 'Miniseries' ? 'Limited series' : 'Series'].filter(Boolean).join(' · ');
+  const sub = it.role || [it.year, kindLabel(it)].filter(Boolean).join(' · ');
   return `<div class="tile${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}"${it.role ? ` data-role="${esc(it.role)}"` : ''}${it.news ? ' data-news="1"' : ''}>
     <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
       ${it.poster ? `<img loading="lazy" draggable="false" src="${img('w500', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
       ${tagStack(it)}
+      <span class="kind">${kindLabel(it)}</span>
       <span class="stamps">${where.length
         ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
@@ -220,7 +221,7 @@ function tile(it) {
 function row(it) {
   const m = it.mine ?? {};
   const where = services(it);
-  const kind = it.type === 'movie' ? 'Film' : it.tvType === 'Miniseries' ? 'Limited series' : 'Series';
+  const kind = kindLabel(it);
   const season = it.type !== 'movie' && m.reaction && m.through ? `Season ${m.through}${it.seasons ? ` of ${it.seasons}` : ''}` : '';
   const sub = [it.year, kind, season].filter(Boolean).join(' · ');
   const seen = !!m.reaction;
@@ -616,12 +617,14 @@ async function quick(key, what, from, finger = null) {
   });
 }
 
-// A second to rate, right on the poster you just marked. Touch it and it
-// waits while you slide; let go and it resolves to the rating. Untouched, or
-// touched without sliding, it resolves to null.
+// Two seconds to rate, right on the poster you just marked. It stays solid for
+// the first second, then fades out; touch it and it goes solid and waits while
+// you slide. Let go and it resolves to the rating. Untouched, or touched
+// without sliding, it resolves to null. The fade runs off the same
+// --win as the timer, so the two can't drift apart (see .qrate in style.css).
 // The slide counts from where your thumb lands (0 there, 7px a point), so a
 // narrow poster still gets every number from -10 to +10.
-const RATE_WINDOW = 1000;
+const RATE_WINDOW = 2000;
 const RATE_STEP = 7;
 const RATE_ASK = { seen: ['Rate it?', scoreWord, 'Rate it'], pass: ['Interest?', interestWord, 'How much you want it'] };
 const askFirst = (host, what, finger) => (what === 'want' ? whenFirst(host) : rateFirst(host, ...RATE_ASK[what], finger));
@@ -643,7 +646,8 @@ function rateFirst(host, ask, words = scoreWord, label = 'Rate it', finger = nul
     el.setAttribute('aria-label', `${label} from -10 to +10`);
     el.setAttribute('aria-valuemin', '-10');
     el.setAttribute('aria-valuemax', '10');
-    el.innerHTML = `<i class="qr-clock" style="animation-duration:${RATE_WINDOW}ms"></i>
+    el.style.setProperty('--win', `${RATE_WINDOW}ms`);
+    el.innerHTML = `<i class="qr-clock"></i>
       <output class="qr-val none">${ask}</output><span class="qr-word">Slide to rate</span>
       <span class="qr-track"><i class="qr-mid"></i><b class="qr-knob"></b></span>
       <span class="qr-ends"><span>−10</span><span>+10</span></span>`;
@@ -698,7 +702,7 @@ function rateFirst(host, ask, words = scoreWord, label = 'Rate it', finger = nul
 // Gotta watch asks ASAP or Sometime instead of a number: two big buttons where
 // the slider would be. Tap one and it resolves to that pick's number (WHEN).
 // Left alone it goes away on its own, like the slider, and resolves to null.
-// It waits a second longer than the slider: a tap is the whole answer here.
+// Same two seconds as the slider, and the same fade.
 const WHEN_WINDOW = 2000;
 function whenFirst(host) {
   return new Promise((resolve) => {
@@ -706,7 +710,8 @@ function whenFirst(host) {
     el.className = 'qrate qwhen';
     el.setAttribute('role', 'group');
     el.setAttribute('aria-label', 'How soon do you want to watch it?');
-    el.innerHTML = `<i class="qr-clock" style="animation-duration:${WHEN_WINDOW}ms"></i>
+    el.style.setProperty('--win', `${WHEN_WINDOW}ms`);
+    el.innerHTML = `<i class="qr-clock"></i>
       <span class="qw-ask">How soon?</span>
       ${Object.keys(WHEN).map((k) => `<button type="button" data-qw="${k}" class="qw-btn ${k}">${WHEN_LABEL[k]}</button>`).join('')}
       <span class="qw-skip">or wait to skip</span>`;
@@ -840,6 +845,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stack.le
 // and slide to rate it). Then the same question a tap gives: a number, or ASAP / Sometime.
 // Touch only; with a mouse the buttons do it. In the iPhone app a swipe in from
 // the left edge goes back one page (a browser has its own).
+// The iOS shell's user agent still says WhatToWatchApp (the app was renamed, the shell's id was not); keep matching it.
 const IN_APP = /WhatToWatchApp\//.test(navigator.userAgent) || navigator.standalone === true
   || matchMedia('(display-mode: standalone)').matches;
 const EDGE = 24;      // px at the left edge that belong to Back
@@ -1111,7 +1117,7 @@ function renderFilterBar() {
 }
 
 function rerunFind() {
-  if (browseState.category) loadBrowse();
+  if (browseState.cats.length) loadBrowse();
   else if (lastQuery) runSearch(lastQuery);
 }
 
@@ -1192,7 +1198,12 @@ $('#panel').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#panel').hidden) closePanel(); });
 
 // --- find: search and categories -----------------------------------------------
-const browseState = { category: null, sub: null, page: 1, totalPages: 0 };
+// `cats` is what's ticked in the picker (one or several category keys). Besides
+// the categories there are three special entries: 'foryou' (Picked for you,
+// built from your ratings; it mixes with categories), and 'coming' and
+// 'leaving' (Coming soon, Leaving soon; each stands alone, because they have
+// their own date logic and no category to combine with).
+const browseState = { cats: [], sub: null, page: 1, totalPages: 0, shown: new Set() };
 let categories = [];
 let subsByCat = {};
 
@@ -1200,29 +1211,45 @@ function loadCategories() {
   ({ categories, subs: subsByCat } = api.categories());
 }
 
-const catName = (key) => (key === 'foryou' ? 'Have you seen?' : categories.find((c) => c.key === key)?.name ?? 'Categories');
+const SPECIAL = [{ key: 'foryou', name: 'Picked for you' }, { key: 'coming', name: 'Coming soon' }, { key: 'leaving', name: 'Leaving soon' }];
+const SOLO = ['coming', 'leaving'];
+const pickerList = () => [...SPECIAL, ...categories];
+const catName = (key) => pickerList().find((c) => c.key === key)?.name ?? 'Categories';
+const sameCats = (a, b) => a.length === b.length && a.every((k) => b.includes(k));
+// "Crime", or "Crime + 2 more" (the first in picker order, so it doesn't jump around as you tick).
+const headingOf = (cats) => {
+  const order = pickerList().map((c) => c.key);
+  const [first, ...rest] = [...cats].sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  return !first ? 'Categories' : rest.length ? `${catName(first)} + ${rest.length} more` : catName(first);
+};
+// Where it opens: your own picks once you've rated something; until then there's nothing to base them on.
+const defaultCats = () => (status.counts.seen ? ['foryou'] : ['true-crime']);
 
 // The category is the heading; tap it for every category in one list. When
-// the category has kinds (True crime has 17), a second dropdown sits beside it.
+// one category is picked and it has kinds (True crime has 17), a second
+// dropdown sits beside the heading.
 function renderChips() {
-  const cat = browseState.category;
-  $('#cat-name').textContent = cat ? catName(cat) : 'Categories';
-  const subs = subsByCat[cat] ?? [];
+  const cats = browseState.cats;
+  $('#cat-name').textContent = headingOf(cats);
+  const subs = (cats.length === 1 && subsByCat[cats[0]]) || [];
   $('#sub-btn').hidden = !subs.length;
   if (subs.length) $('#sub-name').textContent = subs.find((s) => s.key === browseState.sub)?.name ?? 'All kinds';
 }
 
-// The sheet lists categories, or one category's kinds. True crime opens its
-// kinds first (it has the most); the rest open straight away, and their kinds
-// are in the dropdown beside the heading.
+// The sheet is a tick list: tap to tick or untick, Done (or tapping outside)
+// shows the union. Nothing is loaded until then. True crime also has a "17
+// kinds" button that drills into its kinds, and picking one of those shows
+// just that kind.
 let sheetCat = null;
+let ticked = new Set();
 function renderCatSheet() {
   const check = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
   const chev = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
   $('#catsheet-back').hidden = !sheetCat;
-  $('#catsheet-title').textContent = sheetCat ? catName(sheetCat) : 'Categories';
+  $('#catsheet-foot').hidden = !!sheetCat;
+  $('#catsheet-title').textContent = sheetCat ? catName(sheetCat) : ticked.size > 1 ? `Categories (${ticked.size})` : 'Categories';
   if (sheetCat) {
-    const here = browseState.category === sheetCat;
+    const here = sameCats(browseState.cats, [sheetCat]);
     $('#cat-list').innerHTML = [{ key: '', name: `All ${catName(sheetCat).toLowerCase()}` }, ...subsByCat[sheetCat]]
       .map((x) => {
         const on = here && (browseState.sub ?? '') === x.key;
@@ -1230,16 +1257,25 @@ function renderCatSheet() {
       }).join('');
     return;
   }
-  $('#cat-list').innerHTML = [{ key: 'foryou', name: 'Have you seen?' }, ...categories].map((c) => {
-    const on = browseState.category === c.key;
+  $('#catsheet-clear').hidden = !ticked.size;
+  $('#cat-list').innerHTML = pickerList().map((c) => {
+    const on = ticked.has(c.key);
     const drill = c.key === 'true-crime' && subsByCat[c.key]?.length;
-    return `<li><button ${drill ? 'data-drill' : 'data-pick-cat'}="${c.key}" class="${on ? 'on' : ''}" aria-current="${on}"><span>${esc(c.name)}</span>${
-      drill ? `<small>${subsByCat[c.key].length} kinds${chev}</small>` : on ? check : ''}</button></li>`;
+    return `<li class="${drill ? 'has-drill' : ''}"><button data-toggle="${c.key}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i class="tick">${on ? check : ''}</i><span>${esc(c.name)}</span></button>${
+      drill ? `<button data-drill="${c.key}" class="drill" aria-label="True crime kinds">${subsByCat[c.key].length} kinds${chev}</button>` : ''}</li>`;
   }).join('');
+}
+
+function toggleDraft(key) {
+  if (ticked.has(key)) return void ticked.delete(key);
+  if (SOLO.includes(key)) ticked = new Set(); // these two stand alone
+  else for (const k of SOLO) ticked.delete(k);
+  ticked.add(key);
 }
 
 function openCatSheet(cat = null) {
   sheetCat = cat;
+  ticked = new Set(browseState.cats);
   renderCatSheet();
   $('#catsheet').hidden = false;
   document.body.classList.add('locked');
@@ -1248,33 +1284,67 @@ function closeCatSheet() {
   $('#catsheet').hidden = true;
   if (!stack.length) document.body.classList.remove('locked');
 }
+// Done: show what's ticked. Nothing ticked means the default, so Clear then
+// Done is a reset. Nothing changed means nothing reloads.
+function applyCatSheet() {
+  const order = pickerList().map((c) => c.key);
+  const picked = [...ticked].filter((k) => order.includes(k)).sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  closeCatSheet();
+  const cats = picked.length ? picked : defaultCats();
+  if (sameCats(cats, browseState.cats)) return;
+  window.scrollTo(0, 0);
+  openCategories(cats);
+}
 $('#cat-btn').addEventListener('click', () => openCatSheet());
-$('#sub-btn').addEventListener('click', () => openCatSheet(browseState.category));
+$('#sub-btn').addEventListener('click', () => openCatSheet(browseState.cats[0]));
 $('#catsheet').addEventListener('click', (e) => {
-  if (e.target.id === 'catsheet' || e.target.closest('#catsheet-done')) return closeCatSheet();
+  if (e.target.id === 'catsheet' || e.target.closest('#catsheet-done, #catsheet-apply')) return applyCatSheet();
+  if (e.target.closest('#catsheet-clear')) { ticked.clear(); return renderCatSheet(); }
   if (e.target.closest('#catsheet-back')) { sheetCat = null; return renderCatSheet(); }
   const d = e.target.closest('[data-drill]');
   if (d) { sheetCat = d.dataset.drill; return renderCatSheet(); }
-  const c = e.target.closest('[data-pick-cat]');
+  const t = e.target.closest('[data-toggle]');
+  if (t) {
+    toggleDraft(t.dataset.toggle);
+    renderCatSheet();
+    $(`#cat-list [data-toggle="${t.dataset.toggle}"]`)?.focus({ preventScroll: true }); // the list was redrawn
+    return;
+  }
   const s = e.target.closest('[data-pick-sub]');
-  if (!c && !s) return;
+  if (!s) return;
   closeCatSheet();
   window.scrollTo(0, 0);
-  if (c) openCategory(c.dataset.pickCat);
-  else openCategory(sheetCat, s.dataset.pickSub || null);
+  openCategories([sheetCat], s.dataset.pickSub || null);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#catsheet').hidden) closeCatSheet(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#catsheet').hidden) applyCatSheet(); });
+$('#browse-settings').addEventListener('click', () => {
+  openView('settings');
+  $('#leave-card')?.scrollIntoView({ block: 'start' });
+});
 
-function openCategory(category, sub = null) {
+function openCategory(category, sub = null) { openCategories([category], sub); }
+function openCategories(cats, sub = null) {
   lastQuery = null;
   searchReq++;
-  browseState.category = category;
-  browseState.sub = sub;
+  browseState.cats = cats;
+  browseState.sub = cats.length === 1 ? sub : null;
+  // Remembered on this device, so Find opens on what you last had.
+  try { store.saveLocal('find.cats', { cats, sub: browseState.sub }); } catch {}
   $('#q').value = '';
   $('#search-results').hidden = true;
   $('#browse-results').hidden = false;
   renderChips();
   loadBrowse();
+}
+// What was open last time, if it's still a real choice; else the default.
+function savedCats() {
+  let saved = null;
+  try { saved = store.loadLocal('find.cats'); } catch {}
+  const known = pickerList().map((c) => c.key);
+  const cats = Array.isArray(saved?.cats) ? [...new Set(saved.cats)].filter((k) => known.includes(k)) : [];
+  const ok = cats.length && cats.length === saved.cats.length && (cats.length === 1 || !cats.some((k) => SOLO.includes(k)));
+  if (!ok) return { cats: defaultCats(), sub: null };
+  return { cats, sub: cats.length === 1 && subsByCat[cats[0]]?.some((x) => x.key === saved.sub) ? saved.sub : null };
 }
 
 // Each load gets a number; when a newer one has started (you tapped another
@@ -1283,45 +1353,87 @@ let browseReq = 0;
 let searchReq = 0;
 let listReq = 0;
 
+// Leaving soon: what your saved Movie of the Night data says drops off your
+// services in the next 30 days. Needs the user's free key (Settings › Leaving
+// soon); without it, or without data, the answer is a message, not an empty grid.
+// -> { message, settings } or { items, totalPages }
+async function leavingPage(page) {
+  if (DEMO) return { message: 'Leaving soon needs a real Movie of the Night key, so it is off in sample mode.' };
+  if (!leaving.hasKey()) return { message: 'Leaving soon needs your free Movie of the Night key. Add it in Settings › Leaving soon.', settings: true };
+  if (!leaving.active()) {
+    const r = await leaving.refresh();
+    if (!leaving.active()) return { message: LEAVE_TEXT[r.state === 'off' ? 'country' : r.state] ?? LEAVE_TEXT.offline, settings: r.state === 'bad' };
+  }
+  const entries = leaving.soon();
+  if (!entries.length) return { items: [], totalPages: 1 };
+  const r = await api.listed(entries, { page });
+  const on = new Map(entries.map((e) => [`${e.type}:${e.id}`, e.on]));
+  return { totalPages: r.totalPages, items: r.items.map((i) => {
+    const l = leavingOf(i);
+    return { ...i, role: l ? `Leaves ${shortName({ name: l.service })} ${fmtShortDay(l.on)}` : `Leaves ${fmtShortDay(on.get(keyOf(i)) ?? '')}` };
+  }) };
+}
+
 async function loadBrowse(append = false) {
-  if (!browseState.category || (append && browseState.loading)) return;
+  const cats = browseState.cats;
+  if (!cats.length || (append && browseState.loading)) return;
   const req = ++browseReq;
   browseState.loading = true;
   if (!append) {
     browseState.page = 1;
+    browseState.shown = new Set();
     $('#browse-grid').innerHTML = '';
     $('#news-grid').innerHTML = ''; // or marking a poster in another category brings these back (removeTile)
     $('#news').hidden = true;
     $('#picks-label').hidden = true;
   }
   $('#more').hidden = true;
+  $('#browse-settings').hidden = true;
   show('#browse-msg', 'Loading…');
   try {
-    // "For you" is built from your ratings; everything else is a category.
-    // "Have you seen?" is new seasons of your shows, then picks from your ratings.
-    const fy = browseState.category === 'foryou';
+    // "Picked for you" is new seasons of your shows, then picks from your
+    // ratings. Alone it is its own list; ticked with categories it joins them.
+    // Several categories load the same page of each and merge (api.browseMany).
+    const one = cats.length === 1 ? cats[0] : null;
+    const fy = cats.includes('foryou');
     const [r, news] = await Promise.all([
-      fy ? api.forYou().then((x) => ({ ...x, totalPages: 1 })) : api.browse({ category: browseState.category, sub: browseState.sub, page: browseState.page }),
+      one === 'coming' ? api.comingSoon({ page: browseState.page })
+        : one === 'leaving' ? leavingPage(browseState.page)
+        : one === 'foryou' ? api.forYou().then((x) => ({ ...x, totalPages: 1 }))
+        : one ? api.browse({ category: one, sub: browseState.sub, page: browseState.page })
+        : api.browseMany({ categories: cats, page: browseState.page }),
       fy && !append ? api.newSeasons().catch(() => ({ items: [] })) : null,
     ]);
     if (req !== browseReq) return;
+    if (r.message) {
+      show('#browse-msg', r.message);
+      $('#browse-settings').hidden = !r.settings;
+      return;
+    }
     if (news?.items.length) {
       renderWall('#news-grid', news.items.map((i) => ({ ...i, role: seasonLine(i.mine.newSeason), news: true })));
       $('#news').hidden = false;
       $('#picks-label').hidden = r.reason === 'no-likes' || !r.items.length;
     }
-    if (r.reason === 'no-likes') {
+    if (r.reason === 'no-likes' && one === 'foryou') {
       show('#browse-msg', "Rate a few things you've seen, above 0 for what you liked and below 0 for what you didn't, and suggestions built from your ratings show up here.");
       return;
     }
-    if (browseState.category === 'foryou') r.items = r.items.map((i) => ({ ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }));
+    let list = r.items.map((i) => (i.because ? { ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }
+      : i.comesOn ? { ...i, role: `Out ${fmtShortDay(i.comesOn)}` } : i));
+    // A later page of several categories can repeat a title an earlier one showed.
+    if (cats.length > 1) {
+      list = list.filter((i) => !browseState.shown.has(keyOf(i)));
+      for (const i of list) browseState.shown.add(keyOf(i));
+    }
     browseState.totalPages = r.totalPages;
-    renderWall('#browse-grid', r.items, append);
-    const empty = activeFilters(status.view)
-      ? 'Nothing here matches your sort & filter. Loosen them, or tap Reset in there.'
+    renderWall('#browse-grid', list, append);
+    const empty = one === 'leaving' ? 'Nothing on your services is leaving in the next 30 days.'
+      : one === 'coming' ? (status.kind !== 'all' ? `Nothing coming soon for ${KIND_LABEL[status.kind].toLowerCase()}. Set Type to All in Sort & filter.` : 'Nothing listed for the next 90 days yet.')
+      : activeFilters(status.view) ? 'Nothing here matches your sort & filter. Loosen them, or tap Reset in there.'
       : status.kind !== 'all' ? `Nothing here for ${KIND_LABEL[status.kind].toLowerCase()}. Set Type to All in Sort & filter.`
-      : browseState.category === 'foryou' ? 'No strong matches yet. Rate a few more things you liked and this fills in.' : 'Nothing here yet. Try another category.';
-    show('#browse-msg', $('#browse-grid').children.length ? legend() : empty);
+      : one === 'foryou' ? 'No strong matches yet. Rate a few more things you liked and this fills in.' : 'Nothing here yet. Try another category.';
+    show('#browse-msg', $('#browse-grid').children.length ? (one === 'coming' ? SOON_LEGEND : one === 'leaving' ? LEAVING_LEGEND : legend()) : empty);
     $('#more').hidden = browseState.page >= browseState.totalPages;
   } catch (e) {
     if (req === browseReq) show('#browse-msg', e.message, true);
@@ -1335,19 +1447,21 @@ async function loadBrowse(append = false) {
 // wall never runs dry.
 function topUp() {
   const left = $('#browse-grid').querySelectorAll('.tile:not(.leaving)').length;
-  if (browseState.category && !browseState.loading && left < 12 && browseState.page < browseState.totalPages) {
+  if (browseState.cats.length && !browseState.loading && left < 12 && browseState.page < browseState.totalPages) {
     browseState.page++;
     loadBrowse(true);
   }
 }
 
+const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
+const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Tap ✓, bookmark or ✕ and the poster moves off this screen.';
 const legend = () => (status.services.length
   ? 'Faded logo = a service you don\'t have. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
   lastQuery = q;
-  browseState.category = null;
+  browseState.cats = [];
   renderChips();
   $('#browse-results').hidden = true;
   $('#search-results').hidden = false;
@@ -1539,7 +1653,7 @@ async function pasteList(text) {
     if (view === 'find') openCategory(r.ratings ? 'foryou' : 'true-crime');
   } catch {
     $('#paste-msg').hidden = false;
-    show('#paste-msg', "That's not a list yet. In the old What to Watch, tap Copy my list first.", true);
+    show('#paste-msg', "That's not a list yet. On the old address, tap Copy my list first.", true);
   }
 }
 
@@ -1587,7 +1701,7 @@ function renderSync() {
       <p class="msg ok">Synced${s.lastSync ? ` ${ago(s.lastSync)}` : ''}.${s.pending ? ` ${s.pending} change${s.pending === 1 ? '' : 's'} waiting to send.` : ''}</p>
       <div class="row"><button id="sync-now">Sync now</button><button id="sync-out" class="link-btn">Sign out of sync</button></div>`;
   } else if (s.waiting) {
-    html = `<p>Approve What to Watch on the TMDB page that opened, then come back here. This finishes on its own once you do.</p>
+    html = `<p>Approve Have You Seen... on the TMDB page that opened, then come back here. This finishes on its own once you do.</p>
       <div class="row"><button id="sync-check" class="primary">I've approved it</button><button id="sync-reopen">Open TMDB again</button><button id="sync-cancel" class="link-btn">Cancel</button></div>`;
   } else {
     html = `<p>Sign in with your TMDB account on each device (phone and computer) and your list stays the same everywhere. It saves to private lists on your account. Nothing else to set up.</p>
@@ -1824,7 +1938,7 @@ document.querySelectorAll('.switch button').forEach((b) => b.addEventListener('c
 $('#open-settings').addEventListener('click', () => openView(view === 'settings' ? 'find' : 'settings'));
 $('#close-settings').addEventListener('click', () => {
   openView('find');
-  if (browseState.category) loadBrowse(); // services may have changed
+  if (browseState.cats.length) loadBrowse(); // services may have changed
 });
 
 if (DEMO) {
@@ -1846,7 +1960,7 @@ loadLogos();
 if (new URLSearchParams(location.search).has('tmdb-approved')) {
   history.replaceState(null, '', location.pathname);
   if (api.sync.status().waiting) checkSignIn(true);
-  else if (!api.sync.status().signedIn) toast('Approved. Switch back to the What to Watch app where you started signing in.');
+  else if (!api.sync.status().signedIn) toast('Approved. Switch back to the Have You Seen... app where you started signing in.');
 } else if (api.sync.status().waiting) {
   checkSignIn(true);
   pollSignIn();
@@ -1857,7 +1971,7 @@ loadProviders();
 if (!DEMO) leaving.refresh().then(leaveDone, () => {}); // in the background; tags appear when it lands
 if (!status.hasKey) openView('settings');
 // Open on your own picks once you've rated something; until then there's nothing to base them on.
-else openCategory(status.counts.seen ? 'foryou' : 'true-crime');
+else { const o = savedCats(); openCategories(o.cats, o.sub); }
 setTimeout(() => $('#tvon')?.remove(), 1700);
 
 // A home screen app can sit in memory for days without reloading, which kept
