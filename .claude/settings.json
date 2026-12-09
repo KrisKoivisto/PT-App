@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/KrisKoivisto/*/pulls/*/merge *)",
+      "Bash(gh api -X PUT repos/kriskoivisto/*/pulls/*/merge *)",
+      "Bash(gh api -X POST repos/KrisKoivisto/*/pulls/*/ccr/ready_for_review*)",
+      "Bash(gh api -X POST repos/kriskoivisto/*/pulls/*/ccr/ready_for_review*)"
+    ]
+  }
+}
