@@ -204,8 +204,7 @@ function tile(it) {
     <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
       ${it.poster ? `<img loading="lazy" draggable="false" src="${img('w500', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
       ${tagStack(it)}
-      <span class="kind">${kindLabel(it)}</span>
-      <span class="stamps">${where.length
+      <span class="stamps"><span class="kindrow"><span class="kind">${kindLabel(it)}</span></span>${where.length
         ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
         : `<span class="stamp none">${it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
