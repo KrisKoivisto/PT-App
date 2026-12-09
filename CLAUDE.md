@@ -94,6 +94,21 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
     - 🔹 [8 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): locked moves blurred · keep/cut list before cuts · [+6 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)
     ```
 
+## Where things live
+One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and keeps Leftovers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
+- 👨🏻‍💻 Da App Suite: repo OG. It holds the brain's main copy and is a borrowed home from the podcast. Rename to color-commentary is Leftovers #29.
+- 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
+- 🎬 What to Watch: repo PT-App (old name, branch claude/movie-recommendation-app-pr8u6t, no main). [App](https://kriskoivisto.github.io/PT-App/).
+- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight. Runs on his Mac.
+- 📲 All Access: no repo found yet. Badge and Lock Screen image.
+- ☠️ Ouch: repo ouch, covers Ouch and Pain Killer. [ouch.netlify.app](https://ouch.netlify.app). Pain Killer's own repo waits on his go (#11).
+- 🏠 KK Properties: repos kriskoivisto-site and kris-photo. [kriskoivisto.com](https://kriskoivisto.com), [kris.photo](https://kris.photo). Website changes go to staging first.
+- 💼 LLC (Mac chat): Instagram and LinkedIn pages. The one extra chat, because it needs Chrome on his Mac.
+- 🏷️ My Garage: repos stockroom (the screens) and sole-index (the price engine). [My Garage](https://garage-kk.netlify.app), [Sole Index](https://sole-index-app.netlify.app).
+- Parked, no chat: repo dame. [dame.kriskoivisto.com](https://dame.kriskoivisto.com).
+- Names that don't match yet (fix is Leftovers #19): PT-App vs What to Watch, Tech-Neck-Check vs Tech Neck, stockroom vs My Garage.
+- Tools: [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK), [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA), [Glossary](https://claude.ai/artifact/T6uBJUY7w5qNrbUbgMM8iu), [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb).
+
 ## This project only
 
 Nothing yet.
