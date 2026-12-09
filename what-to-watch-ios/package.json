@@ -1,0 +1,13 @@
+{
+  "name": "what-to-watch-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone + iPad shell for Have You Seen... The pages in ../public are copied into www/ at build time and bundled in the app.",
+  "dependencies": {
+    "@capacitor/core": "7.6.10",
+    "@capacitor/ios": "7.6.10"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.10"
+  }
+}

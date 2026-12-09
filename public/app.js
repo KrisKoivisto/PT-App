@@ -7,6 +7,7 @@ import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
+import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
 import { SORTS, RATINGS, RELEASED, defaultView, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
@@ -46,6 +47,9 @@ const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" v
 
 // Sample mode: made-up titles and no TMDB key needed. On with ?demo, or when
 // the page that loads this sets window.WTW_DEMO (the shareable preview).
+// In the bundled iPhone app, first bring over the list the old (website) version kept; see lib/carryover.js.
+const BUNDLED = inBundledApp();
+if (BUNDLED && !window.WTW_DEMO) await carryOver({ ls: safeStorage(), read: readLegacy }).catch(() => {});
 const DEMO = !!window.WTW_DEMO || new URLSearchParams(location.search).has('demo');
 const store = DEMO ? browserStore(safeStorage(), 'wtw.demo.') : browserStore();
 if (DEMO && !store.loadKey()) {
@@ -1738,12 +1742,16 @@ function renderSync() {
 async function startSync() {
   syncError = '';
   try {
-    const url = await api.sync.startSignIn(`${location.origin}${location.pathname}?tmdb-approved=1`);
+    // Inside the app this page is capacitor://localhost, which TMDB can't send people back to, so it
+    // returns to the website; the app finishes the sign-in on its own by checking TMDB (see pollSignIn).
+    const back = BUNDLED ? NEW_HOME : `${location.origin}${location.pathname}`;
+    const url = await api.sync.startSignIn(`${back}?tmdb-approved=1`);
     renderSync();
-    // A new tab where we can; otherwise this page goes to TMDB and comes back.
+    // A new tab where we can; otherwise this page goes to TMDB and comes back. In the app the
+    // shell hands the link to Safari itself, so one open is enough.
     const tab = window.open(url, '_blank');
     if (tab) tab.opener = null;
-    else location.assign(url);
+    else if (!BUNDLED) location.assign(url);
     pollSignIn();
   } catch (e) { syncFailed(e); }
 }
@@ -2015,6 +2023,7 @@ document.addEventListener('visibilitychange', () => {
 // Ask the browser not to clear our storage (Safari otherwise can after a week
 // of not opening the site, unless it's been added to the home screen).
 navigator.storage?.persist?.().catch(() => {});
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.WTW_DEMO) {
+// Off inside the bundled app: the files are already on the phone, and a worker would only serve stale copies.
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !BUNDLED && !window.WTW_DEMO) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -2,12 +2,14 @@ import UIKit
 import WebKit
 import Capacitor
 
-/// The one screen of the app: a web view that opens Have You Seen...
+/// The one screen of the app: a web view that shows the Have You Seen... pages bundled inside the app.
 class ShellViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         // Until the page loads: "Screen", the black of a TV that's off, same as the launch screen, so the page's
         // TV-on opening starts from black with no flash. Once it has loaded, "Paper" goes behind the page.
         webView?.isOpaque = false
+        // The page asks for the list the website-version of the app kept (see LegacyStorage and public/lib/carryover.js).
+        webView?.configuration.userContentController.addScriptMessageHandler(LegacyStorage(), contentWorld: .page, name: "wtwLegacy")
         setBackdrop(UIColor(named: "Screen") ?? .black)
         watchWindowControls()
     }
@@ -61,4 +63,83 @@ class ShellViewController: CAPBridgeViewController {
         wcLast = js
         web.evaluateJavaScript(js, completionHandler: nil)
     }
+}
+
+/// Reads the localStorage that the old version of the app (which opened the website) kept for
+/// https://what-to-watch-kk.netlify.app, so the list can be copied into the bundled pages.
+/// Read only: nothing is written to or deleted from the old storage. The page calls
+/// webkit.messageHandlers.wtwLegacy.postMessage('read') and gets back JSON: {"ok":Bool,"data":{key:value}}.
+///
+/// A hidden web view on the same (default) data store loads the old origin as a top-level page, which is
+/// how the old app saw it, so WebKit hands it the same storage. It tries the real page first, set up the
+/// way the old app was (limited to app-bound domains), then the same without the network, then without the limit.
+final class LegacyStorage: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
+    static let origin = "https://what-to-watch-kk.netlify.app"
+    private static let js = "JSON.stringify(Object.fromEntries(Object.keys(localStorage).filter(function(k){return k.indexOf('wtw.')===0}).map(function(k){return [k,localStorage.getItem(k)]})))"
+
+    private enum Way { case network(limited: Bool), html(limited: Bool) }
+    private let ways: [Way] = [.network(limited: true), .html(limited: true), .network(limited: false), .html(limited: false)]
+
+    private var live: [WKWebView] = []
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        var best: [String: String] = [:]
+        var anySuccess = false
+        func finish() {
+            let ok = anySuccess
+            let body: [String: Any] = ["ok": ok, "data": best]
+            let json = (try? JSONSerialization.data(withJSONObject: body)).flatMap { String(data: $0, encoding: .utf8) } ?? "{\"ok\":false}"
+            replyHandler(json, nil)
+        }
+        func next(_ i: Int) {
+            if i >= ways.count { return finish() }
+            attempt(ways[i]) { result in
+                if let r = result {
+                    anySuccess = true
+                    if r.count > best.count { best = r }
+                    if r["wtw.profile"] != nil { return finish() }   // got the list; no need to try the rest
+                }
+                next(i + 1)
+            }
+        }
+        DispatchQueue.main.async { next(0) }
+    }
+
+    private var handlers: [ObjectIdentifier: (WKWebView, (([String: String]?) -> Void))] = [:]
+
+    private func attempt(_ way: Way, _ done: @escaping ([String: String]?) -> Void) {
+        let config = WKWebViewConfiguration()   // default data store: the same one the old app's web view used
+        let limited: Bool
+        switch way { case .network(let l), .html(let l): limited = l }
+        config.limitsNavigationsToAppBoundDomains = limited
+        let web = WKWebView(frame: .zero, configuration: config)
+        web.navigationDelegate = self
+        live.append(web)
+        var finished = false
+        let end: ([String: String]?) -> Void = { [weak self, weak web] r in
+            if finished { return }
+            finished = true
+            if let web = web { self?.handlers[ObjectIdentifier(web)] = nil; self?.live.removeAll { $0 === web } }
+            done(r)
+        }
+        handlers[ObjectIdentifier(web)] = (web, { r in end(r) })
+        switch way {
+        case .network: web.load(URLRequest(url: URL(string: LegacyStorage.origin + "/icon.svg")!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6))
+        case .html: web.loadHTMLString("<!doctype html><title>.</title>", baseURL: URL(string: LegacyStorage.origin + "/"))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { end(nil) }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let h = handlers[ObjectIdentifier(webView)]?.1 else { return }
+        webView.evaluateJavaScript(LegacyStorage.js) { value, _ in
+            guard let text = value as? String, let data = text.data(using: .utf8),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return h(nil) }
+            h(obj)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { handlers[ObjectIdentifier(webView)]?.1(nil) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { handlers[ObjectIdentifier(webView)]?.1(nil) }
 }

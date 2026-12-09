@@ -71,6 +71,7 @@
 	<key>WKAppBoundDomains</key>
 	<array>
 		<string>what-to-watch-kk.netlify.app</string>
+		<string>localhost</string>
 	</array>
 </dict>
 </plist>

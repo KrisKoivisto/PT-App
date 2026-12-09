@@ -3,13 +3,6 @@
 	"appName": "Have You Seen...",
 	"webDir": "www",
 	"backgroundColor": "#f7f6f2",
-	"server": {
-		"url": "https://what-to-watch-kk.netlify.app/",
-		"allowNavigation": [
-			"what-to-watch-kk.netlify.app"
-		],
-		"errorPath": "index.html"
-	},
 	"ios": {
 		"contentInset": "never",
 		"backgroundColor": "#f7f6f2",
@@ -17,5 +10,6 @@
 		"limitsNavigationsToAppBoundDomains": true,
 		"appendUserAgent": "WhatToWatchApp/1"
 	},
-	"appendUserAgent": "WhatToWatchApp/1"
+	"appendUserAgent": "WhatToWatchApp/1",
+	"packageClassList": []
 }
