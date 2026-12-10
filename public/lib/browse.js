@@ -287,6 +287,22 @@ export async function listed(tmdb, profile, entries, { page = 1 } = {}) {
   return { items, page, totalPages: Math.ceil(entries.length / LISTED_PER_PAGE) };
 }
 
+// Each service's own top 10, already merged (see leaving.js mergeTops):
+// entries are { type, id, rank, service } in the order to show. Unlike the
+// lists above this keeps titles you've marked, with their normal state; it
+// only respects Type. Each item carries `top: { rank, service }`.
+export async function topPicks(tmdb, profile, entries) {
+  const items = await detail(tmdb, profile, entries.map((e) => ({ type: e.type, id: e.id })));
+  const by = new Map(entries.map((e) => [`${e.type}:${e.id}`, e]));
+  return {
+    items: items.filter((i) => matchesKind(i, profile.kind)).map((i) => {
+      const e = by.get(`${i.type}:${i.tmdbId}`);
+      return { ...i, top: { rank: e.rank, service: e.service } };
+    }),
+    page: 1, totalPages: 1,
+  };
+}
+
 // --- search ------------------------------------------------------------------
 // Filler words, plus generic people-words ("woman", "guy") that match huge,
 // unrelated tags and drown out the specific ones.

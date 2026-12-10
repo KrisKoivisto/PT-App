@@ -2,7 +2,7 @@ import { createApi, browserStore, safeStorage } from './lib/api.js';
 import { demoFetch } from './lib/demo.js';
 import { reasonsFor } from './lib/reasons.js';
 import { brand, newTag, kindLabel } from './lib/titles.js';
-import { createLeaving, linkForService } from './lib/leaving.js';
+import { createLeaving, linkForService, topServices, mergeTops, TOP_NAMES } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
@@ -1228,10 +1228,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#pan
 
 // --- find: search and categories -----------------------------------------------
 // `cats` is what's ticked in the picker (one or several category keys). Besides
-// the categories there are three special entries: 'foryou' (Picked for you,
-// built from your ratings; it mixes with categories), and 'coming' and
-// 'leaving' (Coming soon, Leaving soon; each stands alone, because they have
-// their own date logic and no category to combine with).
+// the categories there are four special entries: 'foryou' (Picked for you,
+// built from your ratings; it mixes with categories), and 'coming', 'leaving'
+// and 'top' (Coming soon, Leaving soon, Top on your services; each stands
+// alone, because they have their own logic and no category to combine with).
 const browseState = { cats: [], sub: null, page: 1, totalPages: 0, shown: new Set() };
 let categories = [];
 let subsByCat = {};
@@ -1240,8 +1240,8 @@ function loadCategories() {
   ({ categories, subs: subsByCat } = api.categories());
 }
 
-const SPECIAL = [{ key: 'foryou', name: 'Picked for you' }, { key: 'coming', name: 'Coming soon' }, { key: 'leaving', name: 'Leaving soon' }];
-const SOLO = ['coming', 'leaving'];
+const SPECIAL = [{ key: 'foryou', name: 'Picked for you' }, { key: 'coming', name: 'Coming soon' }, { key: 'leaving', name: 'Leaving soon' }, { key: 'top', name: 'Top on your services' }];
+const SOLO = ['coming', 'leaving', 'top'];
 const pickerList = () => [...SPECIAL, ...categories];
 const catName = (key) => pickerList().find((c) => c.key === key)?.name ?? 'Categories';
 const sameCats = (a, b) => a.length === b.length && a.every((k) => b.includes(k));
@@ -1403,6 +1403,28 @@ async function leavingPage(page) {
   }) };
 }
 
+// Top on your services: each of your services' own top 10 (Movie of the Night,
+// same free key as Leaving soon), one list, services taking turns. Titles you
+// already marked stay, with their normal state.
+// -> { message, settings } or { items, totalPages }
+let topNote = '';
+async function topPage() {
+  topNote = '';
+  if (!leaving.hasKey()) return { message: 'Top on your services needs your free Movie of the Night key. Add it in Settings › Leaving soon.', settings: true };
+  const { ids, other } = topServices(status.serviceBrands ?? []);
+  const sayOther = other.length ? `${other.join(', ')} ${other.length === 1 ? 'doesn’t' : 'don’t'} publish a top 10 we can read.` : '';
+  if (!ids.length) return { message: sayOther || 'None of your services publish a top 10 we can read.' };
+  const t = await leaving.top(ids);
+  if (!t.lists.length) {
+    const text = { ...LEAVE_TEXT, quota: 'Out of lookups for this month. Top 10s come back when it resets.', nokey: LEAVE_TEXT.offline, none: LEAVE_TEXT.offline };
+    return { message: text[t.state] ?? LEAVE_TEXT.offline, settings: t.state === 'bad' };
+  }
+  const entries = mergeTops(t.lists);
+  const r = await api.topOnServices(entries);
+  topNote = sayOther;
+  return { totalPages: 1, items: r.items.map((i) => ({ ...i, role: `#${i.top.rank} on ${TOP_NAMES[i.top.service]}` })) };
+}
+
 async function loadBrowse(append = false) {
   const cats = browseState.cats;
   if (!cats.length || (append && browseState.loading)) return;
@@ -1428,6 +1450,7 @@ async function loadBrowse(append = false) {
     const [r, news] = await Promise.all([
       one === 'coming' ? api.comingSoon({ page: browseState.page })
         : one === 'leaving' ? leavingPage(browseState.page)
+        : one === 'top' ? topPage()
         : one === 'foryou' ? api.forYou().then((x) => ({ ...x, totalPages: 1 }))
         : one ? api.browse({ category: one, sub: browseState.sub, page: browseState.page })
         : api.browseMany({ categories: cats, page: browseState.page }),
@@ -1457,12 +1480,14 @@ async function loadBrowse(append = false) {
     }
     browseState.totalPages = r.totalPages;
     renderWall('#browse-grid', list, append);
-    const empty = one === 'leaving' ? 'Nothing on your services is leaving in the next 30 days.'
+    const empty = one === 'top' ? (activeFilters(status.view) ? 'Nothing in your services’ top 10s matches your sort & filter. Loosen the services, or tap Reset in there.'
+        : status.kind !== 'all' ? `No ${KIND_LABEL[status.kind].toLowerCase()} in your services’ top 10s. Set Type to All in Sort & filter.` : 'Nothing in your services’ top 10s right now.')
+      : one === 'leaving' ? 'Nothing on your services is leaving in the next 30 days.'
       : one === 'coming' ? (status.kind !== 'all' ? `Nothing coming soon for ${KIND_LABEL[status.kind].toLowerCase()}. Set Type to All in Sort & filter.` : 'Nothing listed for the next 90 days yet.')
       : activeFilters(status.view) ? 'Nothing here matches your sort & filter. Loosen them, or tap Reset in there.'
       : status.kind !== 'all' ? `Nothing here for ${KIND_LABEL[status.kind].toLowerCase()}. Set Type to All in Sort & filter.`
       : one === 'foryou' ? 'No strong matches yet. Rate a few more things you liked and this fills in.' : 'Nothing here yet. Try another category.';
-    show('#browse-msg', $('#browse-grid').children.length ? (one === 'coming' ? SOON_LEGEND : one === 'leaving' ? LEAVING_LEGEND : legend()) : empty);
+    show('#browse-msg', $('#browse-grid').children.length ? (one === 'coming' ? SOON_LEGEND : one === 'leaving' ? LEAVING_LEGEND : one === 'top' ? topNote || legend() : legend()) : (one === 'top' && topNote ? `${empty} ${topNote}` : empty));
     $('#more').hidden = browseState.page >= browseState.totalPages;
   } catch (e) {
     if (req === browseReq) show('#browse-msg', e.message, true);

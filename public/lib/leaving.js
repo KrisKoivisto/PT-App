@@ -34,7 +34,51 @@ export const BIG_EIGHT = ['netflix', 'prime', 'disney', 'hbo', 'hulu', 'apple', 
 export const COUNTRIES = new Set(('ae ar at au az be bg bo br ca ch cl co cr cy cz de dk ec ee eg es fi fr gb gr gt hk hn hr hu id ie il in is it jp kr lt lv '
   + 'ma md mk mx my nl no nz pa pe ph pl pt qa ro rs sa se sg si sk sv th tr ua us ve vn za').split(' '));
 
+// --- top 10s: what each service itself is pushing right now ------------------------
+// GET /shows/top covers only these five; the rest come back empty.
+export const TOP_SERVICES = ['netflix', 'prime', 'disney', 'apple', 'hbo'];
+export const TOP_NAMES = { netflix: 'Netflix', prime: 'Prime Video', disney: 'Disney+', apple: 'Apple TV', hbo: 'Max' };
+export const TOP_SIZE = 10;
+export const TOP_TTL = DAY; // one call per service a day
+const TOP_RETRY = 5 * 60 * 1000; // after a failed call, leave that service alone for a bit
+const OTHER_NAMES = { hulu: 'Hulu', peacock: 'Peacock', 'paramount plus': 'Paramount+', starz: 'Starz', pbs: 'PBS' };
+
 const idOfBrand = (b) => Object.keys(SERVICES).find((id) => SERVICES[id].includes(b)) ?? null;
+// The user's services (brand() names) split for the top 10s: the ids we can
+// ask for, in a steady order, and the display names of the rest. With none
+// picked, all five are asked for (like the big eight for Leaving soon).
+export function topServices(brands = []) {
+  const want = new Set();
+  const other = [];
+  for (const b of brands) {
+    const id = idOfBrand(b);
+    if (TOP_SERVICES.includes(id)) want.add(id);
+    else {
+      const name = OTHER_NAMES[b] ?? b.replace(/ plus$/, '+').replace(/\b\w/g, (c) => c.toUpperCase());
+      if (name && !other.includes(name)) other.push(name);
+    }
+  }
+  return { ids: brands.length ? TOP_SERVICES.filter((id) => want.has(id)) : [...TOP_SERVICES], other: brands.length ? other : [] };
+}
+
+// Round-robin the services' lists (1st of each, then 2nd of each, ...), each
+// title once (the first copy wins). lists: [{ id, items: [{ type, id }] }]
+// -> [{ type, id, rank, service }]
+export function mergeTops(lists) {
+  const out = [];
+  const seen = new Set();
+  const longest = Math.max(0, ...lists.map((l) => l.items.length));
+  for (let i = 0; i < longest; i++) {
+    for (const l of lists) {
+      const it = l.items[i];
+      if (!it || seen.has(`${it.type}:${it.id}`)) continue;
+      seen.add(`${it.type}:${it.id}`);
+      out.push({ type: it.type, id: it.id, rank: i + 1, service: l.id });
+    }
+  }
+  return out;
+}
+
 const brandsOfId = (id) => SERVICES[id] ?? [];
 
 // --- tap to open: exact links ------------------------------------------------------
@@ -88,6 +132,17 @@ export function linkForService(links, name) {
   return id && typeof links[id] === 'string' ? links[id] : null;
 }
 
+// A /shows/top body -> its first ten as [{ type, id }] (what TMDB needs).
+function topItems(body) {
+  const out = [];
+  for (const sh of body) {
+    const m = /^(movie|tv)\/(\d+)$/.exec(sh?.tmdbId ?? '');
+    if (m && !out.some((o) => o.type === m[1] && o.id === Number(m[2]))) out.push({ type: m[1], id: Number(m[2]) });
+    if (out.length >= TOP_SIZE) break;
+  }
+  return out;
+}
+
 const pad = (n) => String(n).padStart(2, '0');
 // A moment as a calendar date on this device: "2026-12-21".
 export const dateOf = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -99,6 +154,7 @@ const monthOf = (ms) => dateOf(ms).slice(0, 7);
 //   leaving.data   what's leaving, and when it was fetched
 //   leaving.budget lookups used this month
 //   leaving.links  exact links per title, 7 days (capped map)
+//   leaving.top    each service's top 10, 24 hours: { "us:apple": { at, list } }
 // `prefs()` says where the user is: { region, brands } (brands = picked services).
 export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now, prefs }) {
   const read = (name) => { try { return store.loadLocal(name) ?? null; } catch { return null; } };
@@ -113,6 +169,7 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
   let running = null;
   let linkCacheMap = null;
   const linkJobs = new Map();
+  const topFailed = new Map();
   const linkCache = () => {
     if (!linkCacheMap) {
       const c = read('leaving.links');
@@ -324,6 +381,48 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
         job.then(clear, clear);
         return await job;
       } catch { return {}; }
+    },
+
+    // Each service's own top 10 for this country: one lookup per service (the
+    // same monthly budget), then kept for 24 hours. `ids` are service ids from
+    // TOP_SERVICES. Never throws.
+    // -> { state: 'ok' | 'nokey' | 'country' | 'none' | 'bad' | 'quota' | 'offline', lists: [{ id, items: [{ type, id }] }] }
+    async top(ids) {
+      try {
+        const r = region();
+        if (!key) return { state: 'nokey', lists: [] };
+        if (!COUNTRIES.has(r)) return { state: 'country', lists: [] };
+        const want = [...new Set(ids ?? [])].filter((id) => TOP_SERVICES.includes(id));
+        if (!want.length) return { state: 'none', lists: [] };
+        const raw = read('leaving.top');
+        const cache = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+        const lists = [];
+        let failed = null;
+        let dirty = false;
+        for (const id of want) {
+          const ck = `${r}:${id}`;
+          const hit = cache[ck];
+          const ok = hit && typeof hit.at === 'number' && Array.isArray(hit.list);
+          if (ok && now() >= hit.at && now() - hit.at < TOP_TTL) { lists.push({ id, items: hit.list }); continue; }
+          const res = topFailed.has(ck) && now() - topFailed.get(ck).at < TOP_RETRY
+            ? { state: topFailed.get(ck).state }
+            : await request(key, '/shows/top', new URLSearchParams({ country: r, service: id }));
+          const items = res.state === 'ok' && Array.isArray(res.body) ? topItems(res.body) : null;
+          if (items) {
+            topFailed.delete(ck);
+            cache[ck] = { at: now(), list: items };
+            dirty = true;
+            lists.push({ id, items });
+            continue;
+          }
+          const state = res.state === 'ok' || res.state === 'missing' ? 'offline' : res.state;
+          topFailed.set(ck, { at: now(), state });
+          failed ??= state;
+          if (ok) lists.push({ id, items: hit.list }); // stale beats nothing
+        }
+        if (dirty) write('leaving.top', cache);
+        return lists.length ? { state: 'ok', lists } : { state: failed ?? 'offline', lists };
+      } catch { return { state: 'offline', lists: [] }; }
     },
 
     lookupsLeft: () => Math.max(0, MAX_PER_MONTH - month().used),
