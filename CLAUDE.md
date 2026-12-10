@@ -12,6 +12,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 - He often dictates. Clean it up into his voice.
 - Every link is a clickable hyperlink with a name, never a bare URL.
 - Anything that sends him somewhere comes with the exact link to that page. Always. (Dec 2, 2026)
+  - FINAL WARNING (Dec 10, 2026: "GIVE ME LINKS TO SHIT WHEN YOU WANT ME TO NAME A REPO OR ADD A SECRET OR ANYTHING THAT'S NOT IN CLAUDE, THAT'S A RULE"). Every step he does outside Claude has its exact clickable link in the same line as the step, in the reply and in the TL;DR, every time: repo to make (github.com/new), secrets page, settings page, billing page, App Store Connect page. No step without its link. If a page only exists after an earlier step, say so and link the earlier one first.
 - Don't apologize or narrate mistakes. Fix it and say what's fixed. (Dec 2, 2026)
 - Don't ask how he's doing or offer emotional support. It makes things worse coming from an AI.
 
@@ -106,7 +107,7 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Sui
 - 👨🏻‍💻 Da App Suite: repo OG. It holds the brain's main copy and is a borrowed home from the podcast. Rename to color-commentary is Leftovers #29.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
 - 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
-- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight. Runs on his Mac.
+- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
 - ☠️ Ouch: repo ouch, covers Ouch and Pain Killer. [ouch.netlify.app](https://ouch.netlify.app). Pain Killer's own repo waits on his go (#11).
 - 🏠 KK Properties: repos kriskoivisto-site and kris-photo. [kriskoivisto.com](https://kriskoivisto.com), [kris.photo](https://kris.photo). Website changes go to staging first.
