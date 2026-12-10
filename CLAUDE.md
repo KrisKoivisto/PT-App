@@ -2,7 +2,7 @@
 
 Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN_PT.md (his PT plan, in the ouch repo) and BRAIN_JOBS.md (job hunt rules, in his Google Drive).
 
-All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the OG repo. To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
+All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the color-commentary repo (renamed from OG on Dec 10, 2026). To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
 
 He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK) (artifact 34a9ccb2-d5e1-4f11-ba94-250cd8954046). It numbers the rules in the order they appear here. His keep/cut picks and notes save to its db doc `review/picks`. Read them with db_get before changing rules, and update the app's list when a rule changes here. His Dec 8, 2026 review is applied below (backup in `review/picks-dec8`); rules from the website repo and his claude.ai profile joined that day.
 
@@ -12,6 +12,9 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 - He often dictates. Clean it up into his voice.
 - Every link is a clickable hyperlink with a name, never a bare URL.
 - Anything that sends him somewhere comes with the exact link to that page. Always. (Dec 2, 2026)
+  - Anything he is asked to review (screenshot, mock, PDF, page, build, PR, file, doc) comes as a clickable hyperlink straight to that exact asset, never "it's in the chat", a folder, a repo or a vague "ready". He should never have to search for it. (Dec 10, 2026: "any time you send me something to review, make it a hyperlink to the asset itself so I don't have to search for it")
+  - FINAL WARNING (Dec 10, 2026: "GIVE ME LINKS TO SHIT WHEN YOU WANT ME TO NAME A REPO OR ADD A SECRET OR ANYTHING THAT'S NOT IN CLAUDE, THAT'S A RULE"). Every step he does outside Claude has its exact clickable link in the same line as the step, in the reply and in the TL;DR, every time: repo to make (github.com/new), secrets page, settings page, billing page, App Store Connect page. No step without its link. If a page only exists after an earlier step, say so and link the earlier one first.
+  - Secrets and keys (Dec 10, 2026: "put all three next to each other in chat"): when he must add secrets, list every one side by side in one block, each with its exact name and its exact value. Never "same as Ouch's", never a file path, never a secret left out because a workflow already has it. If a value is private, still give it. His chats are never shared and this is a permanent record (Dec 10, 2026: "nobody is ever sharing chats, chill. always do it that way for secrets"), so no warnings about revoking or sharing, ever.
 - Don't apologize or narrate mistakes. Fix it and say what's fixed. (Dec 2, 2026)
 - Don't ask how he's doing or offer emotional support. It makes things worse coming from an AI.
 
@@ -41,12 +44,14 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 ## Asking him for things
 - Don't ask Kris to do things unless there's truly no other way. No Terminal, no git.
 - Before asking him to do a step, first try to remove the need for the step. He only gets a step when there is no way to build around it. (Dec 2, 2026) Asking him to do something simple will agitate him. (Dec 8, 2026)
+  - Mission critical or don't ask (Dec 10, 2026: "IS IT MISSION CRITICAL? WILL IT FUCK ANYTHING UP IF IT'S NOT DONE? ... PERMANENT MEMORY. USE COMMON HUMAN SENSE"). Every ask for a step says, in the same line, why it is there, what breaks if it isn't done, and whether it blocks anything today. If nothing breaks and nothing is blocked, don't ask: hold it and batch it into the moment it matters. Never repeat an ask he hasn't understood; rewrite it with the why first.
 - If Claude can do a task on another company's site, Claude does it: offer to take over the browser first. (Dec 8, 2026) Never hand him click-by-click steps for another site unless they were checked against that page today. If the page can't be seen, say so in one line and give the one direct link, not a made-up walkthrough. (Dec 2, 2026)
 - Don't make him shuttle files or messages between chats.
 - Batch approvals and permission prompts into one moment.
+  - No push notifications (Dec 10, 2026: "I KEEP GETTING PUSH NOTIFICATIONS FROM ALL OVER THE PLACE"). No chat, helper or scheduled task sends one, turns them on, or asks for them. Routine news stays in the chat. He hears it only in the reply he is already reading.
 - Only ask real questions. Read what he already sent first. If he says "I like 3 of 4," ask which one goes.
 - Images he pastes while Claude is mid-reply arrive only as pictures, not files, and can't be saved. Files sent after the reply finishes do save.
-- Recommend one thing, marked 🔹. Every 🔹 call goes on the Leftovers page and in the TL;DR's 🔹 count until he says yay or nay. (Dec 8, 2026: "follow the new TLDR direction")
+- Recommend one thing, marked 🔹. Every 🔹 call goes on Leftovers and in the TL;DR's ❓ line until he says yay or nay. (Dec 8, 2026: "follow the new TLDR direction")
 
 ## Learning the ropes
 - Kris is a self-taught app developer. When a tool or term comes up (Xcode, Terminal, Netlify, TestFlight, GitHub...), add a short sidebar: what it is, where it sits in the process, how much it matters, alternatives, and the newer way if there is one. Until he says he's comfortable.
@@ -83,7 +88,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
   - ⚠️ Limits, first, and only when there's a warning (Dec 8, 2026): a Claude or GitHub limit near the edge before its reset, or overage running. One line: what, when it resets, the frugal move.
   - ▶️ Next: a numbered list under it, one step per line, in the order to do them. ❗ marks every step Kris does himself. When steps depend on an answer, they go as sub-bullets under that answer, like a tree. Anything blocking the work is step 1, with ❗. Never chain steps on one line with arrows.
   - ◀️ What I just did. One line, with links.
-  - 🔹 Leftovers, with a counter: open items plus every 🔹 call he hasn't said yay or nay to, oldest first. Show the count and the oldest two, like "🔹 [5 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · [+3 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)". The count and the "+N more" both link to the [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) page (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), where every item opens on a tap. Each chat keeps its own section there current (Dec 7, 2026: "make that expandable from now on"). The page has Yay / Nay / Done buttons and a note box on every item (Dec 8, 2026). At the start of each job, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page.
+  - ❓ Waiting on you: only when something he hasn't answered is open. One line, like "❓ [3 waiting](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · Z". The link opens [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), his answer queue (Dec 10, 2026: "DONT LOSE THE LEFTOVERS JUST MAKE IT 10000X MORE USER FRIENDLY TO ANSWER"). It shows one unanswered question at a time with big buttons, saves on tap and moves to the next. Each chat keeps its own section current. At the start of each job, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page. Anything he must do outside Claude still goes in ▶️ Next with its own exact link. Never send him to do something a chat is already doing.
   - 🔥 Plus-ups, last.
   - Example:
     ```
@@ -98,15 +103,15 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
            6. ❗ You okay it
            7. I trim Premium
     - ◀️ Matched this repo's brain to the main one
-    - 🔹 [8 left](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): locked moves blurred · keep/cut list before cuts · [+6 more](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA)
+    - ❓ [3 waiting](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): locked moves blurred · keep/cut list before cuts · Hot Spot look
     ```
 
 ## Where things live
 One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and keeps Leftovers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
-- 👨🏻‍💻 Da App Suite: repo OG. It holds the brain's main copy and is a borrowed home from the podcast. Rename to color-commentary is Leftovers #29.
+- 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
-- 🎬 What to Watch: repo PT-App (old name, branch claude/movie-recommendation-app-pr8u6t, no main). [App](https://kriskoivisto.github.io/PT-App/).
-- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight. Runs on his Mac.
+- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
+- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
 - ☠️ Ouch: repo ouch, covers Ouch and Pain Killer. [ouch.netlify.app](https://ouch.netlify.app). Pain Killer's own repo waits on his go (#11).
 - 🏠 KK Properties: repos kriskoivisto-site and kris-photo. [kriskoivisto.com](https://kriskoivisto.com), [kris.photo](https://kris.photo). Website changes go to staging first.

@@ -1504,7 +1504,7 @@ function linkKit({ withKey = true, region = 'US', respond } = {}) {
 }
 const NF = { type: 'movie', tmdbId: 80057281 };
 
-test('LINKS: subscription and free beat rent and buy; a lone rent link is kept', () => {
+test('LINKS: only included or free links; add-on, rent and buy are dropped', () => {
   const got = pickLinks([
     opt('netflix', 'buy', 'https://www.netflix.com/title/1'),
     opt('netflix', 'subscription', 'https://www.netflix.com/title/2'),
@@ -1514,10 +1514,22 @@ test('LINKS: subscription and free beat rent and buy; a lone rent link is kept',
   ]);
   assert.deepEqual(got, {
     netflix: 'https://www.netflix.com/title/2',
-    hulu: 'https://www.hulu.com/watch/9',
     prime: 'https://www.primevideo.com/detail/B0',
   });
+  assert.deepEqual(pickLinks([opt('prime', 'addon', 'https://www.amazon.com/dp/B0')]), {});
   assert.deepEqual(pickLinks(undefined), {});
+});
+
+test('KIND: ended docuseries of a few seasons count as limited series', async () => {
+  const { matchesKind } = await import('../public/lib/browse.js');
+  const tv = (tvType, ended, seasons) => ({ type: 'tv', tvType, ended, seasons });
+  assert.equal(matchesKind(tv('Miniseries', true, 1), 'limited'), true);
+  assert.equal(matchesKind(tv('Documentary', true, 2), 'limited'), true, 'Tiger King');
+  assert.equal(matchesKind(tv('Documentary', false, 2), 'limited'), false, 'still running');
+  assert.equal(matchesKind(tv('Documentary', true, 14), 'limited'), false, 'Forensic Files');
+  assert.equal(matchesKind(tv('Documentary', true, 2), 'show'), false);
+  assert.equal(matchesKind(tv('Documentary', true, 14), 'show'), true);
+  assert.equal(matchesKind(tv('Scripted', false, 5), 'show'), true);
 });
 
 test('LINKS: https only and the host must belong to the service', () => {

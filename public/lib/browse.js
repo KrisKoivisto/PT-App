@@ -209,12 +209,18 @@ const KIND_QUERY = {
   all: [['movie', {}], ['tv', {}]],
   movie: [['movie', {}]],
   show: [['tv', { with_type: '0|1|3|4|5|6' }]],
-  limited: [['tv', { with_type: '2' }]],
+  // TMDB files many docuseries (Tiger King, Making a Murderer, The Jinx) as
+  // Documentary, not Miniseries, so ended documentaries are asked for too.
+  limited: [['tv', { with_type: '2' }], ['tv', { with_type: '0', with_status: '3|4' }]],
 };
+// A limited series: a Miniseries, or a documentary series that has ended
+// after a few seasons (Forensic Files, 14 seasons, is a show).
+export const isLimited = (item) => item.tvType === 'Miniseries'
+  || (item.tvType === 'Documentary' && item.ended === true && (item.seasons ?? 99) <= 3);
 export function matchesKind(item, kind = 'all') {
   if (kind === 'movie') return item.type === 'movie';
-  if (kind === 'show') return item.type === 'tv' && item.tvType !== 'Miniseries';
-  if (kind === 'limited') return item.type === 'tv' && item.tvType === 'Miniseries';
+  if (kind === 'show') return item.type === 'tv' && !isLimited(item);
+  if (kind === 'limited') return item.type === 'tv' && isLimited(item);
   return true;
 }
 
@@ -247,7 +253,7 @@ export async function browse(tmdb, profile, { category, sub = null, page = 1 }) 
   // already marked (seen, bookmarked or passed).
   const found = [...byKey.values()].sort((a, b) => b.rank - a.rank);
   const seen = seenSet([...profile.ratings, ...profile.watchlist, ...(profile.maybe ?? []), ...(profile.passed ?? [])]);
-  const items = (await detail(tmdb, profile, found)).filter((i) => !isSeen(seen, i));
+  const items = (await detail(tmdb, profile, found)).filter((i) => !isSeen(seen, i) && matchesKind(i, profile.kind));
   return { items, page, totalPages, category: cat.name, sub: subcat?.name ?? null };
 }
 

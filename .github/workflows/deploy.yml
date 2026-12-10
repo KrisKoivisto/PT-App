@@ -4,7 +4,7 @@ name: Deploy app
 # Settings > Pages > Source: GitHub Actions.
 on:
   push:
-    branches: [claude/movie-recommendation-app-pr8u6t, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
