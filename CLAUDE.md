@@ -2,7 +2,7 @@
 
 Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN_PT.md (his PT plan, in the ouch repo) and BRAIN_JOBS.md (job hunt rules, in his Google Drive).
 
-All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the OG repo. To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
+All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the color-commentary repo (renamed from OG on Dec 10, 2026). To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
 
 He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK) (artifact 34a9ccb2-d5e1-4f11-ba94-250cd8954046). It numbers the rules in the order they appear here. His keep/cut picks and notes save to its db doc `review/picks`. Read them with db_get before changing rules, and update the app's list when a rule changes here. His Dec 8, 2026 review is applied below (backup in `review/picks-dec8`); rules from the website repo and his claude.ai profile joined that day.
 
@@ -104,7 +104,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 
 ## Where things live
 One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and keeps Leftovers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
-- 👨🏻‍💻 Da App Suite: repo OG. It holds the brain's main copy and is a borrowed home from the podcast. Rename to color-commentary is Leftovers #29.
+- 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
 - 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
 - Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
