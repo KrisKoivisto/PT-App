@@ -36,8 +36,7 @@
       "mcp__Gmail__trash_message",
       "mcp__Gmail__trash_thread",
       "mcp__Google_Drive__share_file",
-      "mcp__Google_Drive__trash_file",
-      "mcp__claude-code-remote__delete_trigger"
+      "mcp__Google_Drive__trash_file"
     ]
   }
 }
