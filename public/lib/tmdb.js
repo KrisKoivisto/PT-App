@@ -123,13 +123,14 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
         overview: d.overview, poster_path: d.poster_path, backdrop_path: d.backdrop_path, genres: d.genres,
         runtime: d.runtime, episode_run_time: d.episode_run_time, number_of_seasons: d.number_of_seasons,
         vote_average: d.vote_average, vote_count: d.vote_count, popularity: d.popularity, type: d.type,
+        in_production: d.in_production,
         external_ids: { imdb_id: d.external_ids?.imdb_id ?? null },
         // Movies send keywords.keywords, TV sends keywords.results.
         keywords: (d.keywords?.keywords ?? d.keywords?.results ?? []).map((k) => ({ id: k.id, name: k.name })),
         'watch/providers': { results: { [region]: d['watch/providers']?.results?.[region] } },
         // TV: each season's number and premiere date, for "new season" checks.
         seasons: d.seasons ? d.seasons.map((s) => ({ n: s.season_number, date: s.air_date || null })) : undefined,
-      }, `#${region}#5`),
+      }, `#${region}#6`),
 
     async providerList(region) {
       const [m, t] = await Promise.all([

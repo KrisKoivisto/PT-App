@@ -6,8 +6,15 @@ import { GENERIC, moodFactor, isMood, isCommon, idf } from './similar.js';
 import { scoreOf } from './mine.js';
 
 const MIN_VOTES = { movie: 50, tv: 15 };
+// Titles from the past year haven't had time to collect votes; a lower bar lets them in.
+const RECENT_VOTES = { movie: 20, tv: 5 };
+// New titles carry few TMDB tags (often 1 to 5, against 15+ for older ones), so
+// asking them to share two story tags shuts nearly all of them out.
+const SPARSE_TAGS = 6;
 const TYPES = { all: ['movie', 'tv'], movie: ['movie'], show: ['tv'], limited: ['tv'] };
-const TV_TYPE = { show: { with_type: '0|1|3|4|5|6' }, limited: { with_type: '2' } };
+// Limited asks for ended documentaries too (see isLimited in browse.js), in their own call so
+// long-running docs don't crowd out the top 20; matchesKind sorts out the rest after.
+const TV_TYPE = { show: [{ with_type: '0|1|3|4|5|6' }], limited: [{ with_type: '2' }, { with_type: '0', with_status: '3|4' }] };
 const REAL = [33722, 9672]; // true crime, based on true story
 const isReal = (x) => (x.keywords ?? []).some((k) => REAL.includes(k.id));
 const isDoc = (x) => (x.genres ?? []).some((g) => (g.name ?? g) === 'Documentary');
@@ -56,12 +63,14 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
 
   const view = cleanView(profile.view);
   const types = TYPES[profile.kind] ?? TYPES.all;
-  const paramsFor = (t, extra) => ({
+  const setsFor = (t) => (t === 'tv' && TV_TYPE[profile.kind]) || [{}];
+  const queries = types.flatMap((t) => setsFor(t).map((set) => [t, set]));
+  const paramsFor = (t, extra, set = {}) => ({
     ...discoverParams(view, t, profile), // your services, rating, release filters and country
-    ...(TV_TYPE[profile.kind] && t === 'tv' ? TV_TYPE[profile.kind] : {}),
+    ...set,
     ...extra,
     sort_by: 'vote_count.desc',
-    'vote_count.gte': Math.max(MIN_VOTES[t], view.rating ? 50 : 0),
+    'vote_count.gte': Math.max(view.released === 'year' ? RECENT_VOTES[t] : MIN_VOTES[t], view.rating ? 50 : 0),
   });
 
   // 1. Every story tag of what you liked: candidates, and how rare the tag is.
@@ -74,8 +83,8 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
   };
   const tagList = [...new Map(liked.flatMap((t, n) => t.story.slice(0, n < 3 ? 18 : 8)).map((k) => [k.id, k])).values()];
   const total = new Map();
-  await pool(tagList.flatMap((k) => types.map((t) => [k, t])), 8, async ([k, t]) => {
-    const r = await tmdb.discover(t, paramsFor(t, { with_keywords: String(k.id) }));
+  await pool(tagList.flatMap((k) => queries.map(([t, set]) => [k, t, set])), 8, async ([k, t, set]) => {
+    const r = await tmdb.discover(t, paramsFor(t, { with_keywords: String(k.id) }, set));
     total.set(k.id, (total.get(k.id) ?? 0) + (r?.total_results ?? 0));
     for (const x of (r?.results ?? []).slice(0, 20)) add(t, x, [k.id]);
   });
@@ -95,8 +104,8 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
       });
     }
   }
-  await pool(pairs.flatMap((p) => types.map((t) => [p, t])), 8, async ([p, t]) => {
-    const r = await tmdb.discover(t, paramsFor(t, { with_keywords: p.join(',') }));
+  await pool(pairs.flatMap((p) => queries.map(([t, set]) => [p, t, set])), 8, async ([p, t, set]) => {
+    const r = await tmdb.discover(t, paramsFor(t, { with_keywords: p.join(',') }, set));
     for (const x of r?.results ?? []) add(t, x, p);
   });
 
@@ -133,8 +142,11 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     const w = (k) => rar(k.id) * moodFactor(k) * (t.central.get(k.id) ?? 0.5);
     // Two story tags in common, and one of them has to be specific: "true
     // crime" plus "detective" is half of TMDB, "true crime" plus "nurse" isn't.
-    const specific = story.filter((k) => !isCommon(k) && !REAL.includes(k.id));
-    if (story.length < 2 || !specific.length || story.reduce((sum, k) => sum + w(k), 0) < 0.8) return 0;
+    // A sparsely tagged title (usually a new one) only has to share one specific story tag,
+    // and for two real cases "true crime" itself counts: it's often all TMDB has on it yet.
+    const sparse = (i.keywords?.length ?? 0) < SPARSE_TAGS;
+    const specific = story.filter((k) => !isCommon(k) && (!REAL.includes(k.id) || (sparse && t.real && isReal(i))));
+    if (story.length < (sparse ? 1 : 2) || !specific.length || story.reduce((sum, k) => sum + w(k), 0) < (sparse ? 0.5 : 0.8)) return 0;
     const sameGenre = (i.genres ?? []).filter((g) => t.genres.has(g)).length;
     let v = (shared.reduce((sum, k) => sum + w(k), 0) + 0.25 * sameGenre) / (1 + (i.keywords?.length ?? 0) / 60);
     // A doc about the same kind of case counts; otherwise the genre has to match.
