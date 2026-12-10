@@ -74,8 +74,10 @@ export function pickLinks(options) {
     const id = o?.service?.id;
     const url = safeLink(id, o?.link);
     if (!url) continue;
-    const rank = o.type === 'subscription' || o.type === 'free' ? 0 : 1;
-    if (!best[id] || rank < best[id].rank) best[id] = { rank, url };
+    // Only what the plan already includes (or free). An add-on, rental or
+    // purchase link opens a page asking for more money, so it's left out.
+    if (o.type !== 'subscription' && o.type !== 'free') continue;
+    if (!best[id]) best[id] = { rank: 0, url };
   }
   return Object.fromEntries(Object.entries(best).map(([id, v]) => [id, v.url]));
 }

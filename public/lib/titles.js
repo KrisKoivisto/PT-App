@@ -23,6 +23,7 @@ export function shape(type, d, region) {
     lastSeason: lastAired(d.seasons), // newest season that's out: { n, date }
     // TMDB's TV type: Scripted, Miniseries, Documentary, Reality...
     tvType: type === 'tv' ? d.type ?? null : null,
+    ended: type === 'tv' ? d.in_production === false : null,
     keywords: d.keywords ?? [],
     voteAverage: d.vote_average,
     voteCount: d.vote_count,

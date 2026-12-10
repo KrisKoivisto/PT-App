@@ -105,7 +105,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and keeps Leftovers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
 - 👨🏻‍💻 Da App Suite: repo OG. It holds the brain's main copy and is a borrowed home from the podcast. Rename to color-commentary is Leftovers #29.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
-- 🎬 What to Watch: repo PT-App (old name, branch claude/movie-recommendation-app-pr8u6t, no main). [App](https://kriskoivisto.github.io/PT-App/).
+- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
 - Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight. Runs on his Mac.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
 - ☠️ Ouch: repo ouch, covers Ouch and Pain Killer. [ouch.netlify.app](https://ouch.netlify.app). Pain Killer's own repo waits on his go (#11).

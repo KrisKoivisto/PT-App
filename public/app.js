@@ -202,7 +202,11 @@ function newsButtons(m) {
 function tile(it) {
   const m = it.mine ?? {};
   const news = it.news && m.newSeason;
-  const where = services(it);
+  // Only your services on the poster (the details sheet lists the rest). If none of yours has it,
+  // the services you're filtering by, so a filtered result still says where it is.
+  const all = services(it);
+  const mine = all.filter((p) => p.yours);
+  const where = status.services.length || status.serviceBrands.length ? (mine.length ? mine : all.filter((p) => p.picked)) : all;
   const sub = it.role || [it.year, kindLabel(it)].filter(Boolean).join(' · ');
   return `<div class="tile${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}"${it.role ? ` data-role="${esc(it.role)}"` : ''}${it.news ? ' data-news="1"' : ''}>
     <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
@@ -211,7 +215,7 @@ function tile(it) {
       <span class="stamps"><span class="kindrow"><span class="kind">${kindLabel(it)}</span></span>${where.length
         ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
-        : `<span class="stamp none">${it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
+        : `<span class="stamp none">${all.length ? 'Not on yours' : it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
     </button>
     <div class="quick">${news ? newsButtons(m) : quickButtons(m, 'data-quick')}</div>
     <span class="t">${esc(it.title)}</span>
@@ -1485,7 +1489,7 @@ function topUp() {
 const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
 const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Tap ✓, bookmark or ✕ and the poster moves off this screen.';
 const legend = () => (status.services.length
-  ? 'Faded logo = a service you don\'t have. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it.'
+  ? 'Logos = your services it\'s on. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
