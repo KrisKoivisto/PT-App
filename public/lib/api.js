@@ -1,6 +1,6 @@
 import { createTmdb, pool } from './tmdb.js';
 import { shape, matchServices, brand, seenSet, isSeen } from './titles.js';
-import { browse, comingSoon, listed, search, detail, CATEGORIES, subsOf, KINDS, matchesKind } from './browse.js';
+import { browse, comingSoon, listed, topPicks, search, detail, CATEGORIES, subsOf, KINDS, matchesKind } from './browse.js';
 import { lastAired, newSeason, ONGOING } from './seasons.js';
 import { moreLikeThis } from './similar.js';
 import { forYou } from './foryou.js';
@@ -158,6 +158,15 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
     async listed(entries, p = {}) {
       const r = await listed(needKey(), profile, entries, { page: Math.max(1, Number(p.page) || 1) });
       return done({ ...r, items: annotate(profile, r.items) });
+    },
+
+    // Each service's top 10 (see leaving.js), as full items. Respects Type and
+    // the services filter of Sort & filter, not Released or Rating, and keeps
+    // titles already on your list.
+    async topOnServices(entries) {
+      const r = await topPicks(needKey(), profile, Array.isArray(entries) ? entries : []);
+      const view = { ...cleanView(profile.view), rating: 0, released: 'any' };
+      return done({ ...r, items: applyView(annotate(profile, r.items), view, profile, { sort: false }) });
     },
 
     async search(q) {
