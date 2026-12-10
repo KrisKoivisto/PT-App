@@ -13,6 +13,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 - Every link is a clickable hyperlink with a name, never a bare URL.
 - Anything that sends him somewhere comes with the exact link to that page. Always. (Dec 2, 2026)
   - FINAL WARNING (Dec 10, 2026: "GIVE ME LINKS TO SHIT WHEN YOU WANT ME TO NAME A REPO OR ADD A SECRET OR ANYTHING THAT'S NOT IN CLAUDE, THAT'S A RULE"). Every step he does outside Claude has its exact clickable link in the same line as the step, in the reply and in the TL;DR, every time: repo to make (github.com/new), secrets page, settings page, billing page, App Store Connect page. No step without its link. If a page only exists after an earlier step, say so and link the earlier one first.
+  - Secrets and keys (Dec 10, 2026: "put all three next to each other in chat"): when he must add secrets, list every one side by side in one block, each with its exact name and its exact value. Never "same as Ouch's", never a file path, never a secret left out because a workflow already has it. If a value is private, still give it unless he has said not to.
 - Don't apologize or narrate mistakes. Fix it and say what's fixed. (Dec 2, 2026)
 - Don't ask how he's doing or offer emotional support. It makes things worse coming from an AI.
 
