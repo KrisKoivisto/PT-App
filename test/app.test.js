@@ -258,7 +258,7 @@ test('seen and passed titles drop out of categories, but not search', async () =
   } finally { close(); }
 });
 
-test('Gotta watch and Maybe: one or the other, and seen or passed clears both', async () => {
+test('Gotta watch and Later: one or the other, and seen or passed clears both', async () => {
   const { api, close } = await setup();
   try {
     let m = (await api.mark({ list: 'maybe', type: 'movie', tmdbId: 1 })).mine;
@@ -275,10 +275,12 @@ test('Gotta watch and Maybe: one or the other, and seen or passed clears both', 
     assert.deepEqual([m.maybe, m.passed], [false, true], 'passing clears Maybe');
     assert.deepEqual(api.status().counts, { want: 0, maybe: 0, seen: 1, passed: 1 });
 
-    // Maybe titles drop out of categories like any other mark
+    // Later titles stay in categories, marked, so the app can move them to the bottom
     await api.mark({ list: 'maybe', type: 'movie', tmdbId: 2 });
     const r = await api.browse({ category: 'true-crime' });
-    assert.ok(!r.items.some((i) => i.tmdbId === 2));
+    assert.equal(r.items.find((i) => i.tmdbId === 2)?.mine.maybe, true);
+    await api.mark({ list: 'watchlist', type: 'movie', tmdbId: 2 });
+    assert.ok(!(await api.browse({ category: 'true-crime' })).items.some((i) => i.tmdbId === 2), 'a bookmark still drops out');
   } finally { close(); }
 });
 
@@ -713,7 +715,7 @@ test('interest: bookmarks and passes carry how much you want them, on TMDB too',
   } finally { close(); acct.close(); }
 });
 
-test('Maybe folds into Gotta watch, on this device and on TMDB', async () => {
+test('Later syncs through TMDB and stays Later', async () => {
   const { base: tmdbBase, close } = await setup();
   const acct = await fakeTmdbAccount();
   try {
@@ -723,14 +725,10 @@ test('Maybe folds into Gotta watch, on this device and on TMDB', async () => {
     await phone.sync.startSignIn('https://app/');
     acct.approve();
     assert.equal(await phone.sync.finishSignIn(), true);
-    assert.equal(phone.status().counts.maybe, 1);
-    assert.equal(phone.foldMaybe(), 1);
-    assert.equal(phone.foldMaybe(), 0, 'nothing left the second time');
-    assert.deepEqual([phone.status().counts.want, phone.status().counts.maybe], [2, 0]);
     await phone.sync.now();
-    assert.deepEqual([phone.status().counts.want, phone.status().counts.maybe], [2, 0], 'TMDB agrees after a sync');
+    assert.deepEqual([phone.status().counts.want, phone.status().counts.maybe], [1, 1], 'nothing folds into Gotta watch');
     const lists = Object.fromEntries([...acct.lists.values()].map((l) => [l.name, l.items?.length ?? 0]));
-    assert.equal(lists['What to Watch · Maybe'], 0);
+    assert.equal(lists['What to Watch · Maybe'], 1);
   } finally { close(); acct.close(); }
 });
 
@@ -869,8 +867,10 @@ test('for you: built from your ratings, high pulls in, low pushes away', async (
   r = await api.forYou();
   assert.ok((r.items.find((i) => i.title === 'Heist Week')?.match ?? 0) < alone);
 
-  // Marked titles drop off; the toggle applies.
+  // Later titles stay, marked (the app moves them to the bottom); bookmarks drop off; the toggle applies.
   await api.mark({ list: 'maybe', type: 'tv', tmdbId: 112 });
+  assert.equal((await api.forYou()).items.find((i) => i.title === 'Heist Week')?.mine.maybe, true);
+  await api.mark({ list: 'watchlist', type: 'tv', tmdbId: 112 });
   assert.ok(!(await api.forYou()).items.some((i) => i.title === 'Heist Week'));
   api.settings({ kind: 'movie' });
   assert.ok((await api.forYou()).items.every((i) => i.type === 'movie'));

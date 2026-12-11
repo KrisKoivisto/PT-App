@@ -9,7 +9,9 @@ import { createSync, encodeSeen, encodeInterest, REMOTE_OF } from './sync.js';
 import { REACTIONS, annotate, reactionOfScore, scoreOf } from './mine.js';
 
 export const defaultProfile = () => ({ newDefaults: true, region: 'US', kind: 'all', view: defaultView(), services: [], serviceBrands: [], ratings: [], watchlist: [], maybe: [], passed: [] });
-// watchlist = "Gotta watch", maybe = "Maybe" (the two bookmarks).
+// watchlist = "Gotta watch", maybe = "Later" (put off: not yes, not no; it
+// sinks to the bottom of Find). The old Maybe bookmark's storage, so it
+// already syncs, backs up and moves to the iPhone app.
 const LISTS = ['ratings', 'watchlist', 'maybe', 'passed'];
 // Marking a title on one list takes it off these.
 const DROPS = {
@@ -334,20 +336,6 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
       save();
       if (sync?.signedIn) sync.queue({ kind: 'add', list: REMOTE_OF[list], item: e, comment: encodeInterest(e) ?? '{}' });
       return { ok: true, interest: e.interest ?? null };
-    },
-
-    // Maybe is gone (Dec 8, 2026): anything still on it moves to Gotta watch, on TMDB too.
-    foldMaybe() {
-      if (!profile.maybe.length) return 0;
-      const moved = profile.maybe;
-      const has = (i) => profile.watchlist.some((w) => (w.tmdbId === i.tmdbId && w.type === i.type) || (i.imdbId && w.imdbId === i.imdbId));
-      for (const i of moved) {
-        if (!has(i)) profile.watchlist.push(i);
-        queueMark('watchlist', profile.watchlist.find((w) => w.tmdbId === i.tmdbId && w.type === i.type) ?? i);
-      }
-      profile.maybe = [];
-      save();
-      return moved.length;
     },
 
     unmark({ list, type, tmdbId, imdbId }) {

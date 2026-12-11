@@ -117,7 +117,8 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
   for (const t of liked) for (const k of t.tags) pullOf.set(k.id, (pullOf.get(k.id) ?? 0) + t.s / 10);
   const okGenre = (c) => liked.some((t) => c.genreIds.some((g) => t.gateIds.includes(g)));
   const pre = (c) => [...c.hits].reduce((sum, h) => sum + rar(h) * (pullOf.get(h) ?? 0), 0) * (1 + 0.5 * (c.hits.size - 1)) * (okGenre(c) ? 1 : 0.3);
-  const skip = seenSet([...profile.ratings, ...profile.watchlist, ...(profile.maybe ?? []), ...(profile.passed ?? [])]);
+  // Later titles (profile.maybe) stay in; the app moves them to the bottom.
+  const skip = seenSet([...profile.ratings, ...profile.watchlist, ...(profile.passed ?? [])]);
   const shortlist = [...cands.values()].filter((c) => !isSeen(skip, { type: c.type, tmdbId: c.id })).sort((a, b) => pre(b) - pre(a)).slice(0, 72);
   let items = (await detail(tmdb, profile, shortlist)).filter((i) => !isSeen(skip, i) && matchesKind(i, profile.kind));
   items = applyView(items, view, profile, { sort: false });
