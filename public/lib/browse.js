@@ -82,7 +82,7 @@ export const SUBS = {
     topic('heist', 'Heists', [10051, 15363]), topic('mob', 'Mob & mafia', [10391, 10291, 3149]), topic('drugs', 'Drugs & cartels', [10175, 2231]),
     topic('detective', 'Detectives', [703, 15167]), topic('serial', 'Serial killers', [10714]), topic('court', 'Courtroom', [33519, 11038]),
     topic('con', 'Con artists', [10453, 3202]), topic('hitmen', 'Hitmen', [2708]), topic('prison', 'Prison', [378]),
-    topic('cops', 'Dirty cops', [11734]), topic('noir', 'Noir', [207268, 9807]),
+    topic('cops', 'Dirty cops', [11734, 381803, 267608, 11719, 367736, 166491, 223165, 11723, 10978, 11730, 292178]), topic('noir', 'Noir', [207268, 9807]),
   ],
   documentary: [
     topic('truecrime', 'True crime', [33722]), topic('nature', 'Nature & animals', [18330, 9902, 18165]), topic('music', 'Music', [283297, 4048, 11700]),
