@@ -52,7 +52,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
   - No push notifications (Dec 10, 2026: "I KEEP GETTING PUSH NOTIFICATIONS FROM ALL OVER THE PLACE"). No chat, helper or scheduled task sends one, turns them on, or asks for them. Routine news stays in the chat. He hears it only in the reply he is already reading.
 - Only ask real questions. Read what he already sent first. If he says "I like 3 of 4," ask which one goes.
 - Images he pastes while Claude is mid-reply arrive only as pictures, not files, and can't be saved. Files sent after the reply finishes do save.
-- Recommend one thing, marked 🔹. Every 🔹 call goes on Leftovers and in the TL;DR's ❓ line until he says yay or nay. (Dec 8, 2026: "follow the new TLDR direction")
+- Recommend one thing, marked 🔹. Every 🔹 call stays in the TL;DR's ❓ list, written out, until he says yay or nay. (Dec 8, 2026: "follow the new TLDR direction")
 
 ## Learning the ropes
 - Kris is a self-taught app developer. When a tool or term comes up (Xcode, Terminal, Netlify, TestFlight, GitHub...), add a short sidebar: what it is, where it sits in the process, how much it matters, alternatives, and the newer way if there is one. Until he says he's comfortable.
@@ -89,7 +89,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
   - ⚠️ Limits, first, and only when there's a warning (Dec 8, 2026): a Claude or GitHub limit near the edge before its reset, or overage running. One line: what, when it resets, the frugal move.
   - ▶️ Next: a numbered list under it, one step per line, in the order to do them. ❗ marks every step Kris does himself. When steps depend on an answer, they go as sub-bullets under that answer, like a tree. Anything blocking the work is step 1, with ❗. Never chain steps on one line with arrows.
   - ◀️ What I just did. One line, with links.
-  - ❓ Waiting on you: only when something he hasn't answered is open. One line, like "❓ [3 waiting](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): X · Y · Z". The link opens [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b), his answer queue (Dec 10, 2026: "DONT LOSE THE LEFTOVERS JUST MAKE IT 10000X MORE USER FRIENDLY TO ANSWER"). It shows one unanswered question at a time with big buttons, saves on tap and moves to the next. Each chat keeps its own section current. At the start of each job, read his answers with db_list (collection `answers`), act on your own items, pass the rest to their chat with send_message, and take answered items off the page. Anything he must do outside Claude still goes in ▶️ Next with its own exact link. Never send him to do something a chat is already doing.
+  - ❓ Waiting on you: only when something he hasn't answered is open. Write every question out right there, numbered, each answerable in one word (yay, nay, a number), with your 🔹 pick (Dec 11, 2026: "send me to leftovers and its empty, just write it out instead"). Never send him to Leftovers to answer: it is the backup record only (Dec 10, 2026: "DONT LOSE THE LEFTOVERS"). Each chat still keeps its own section of [Leftovers](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA) (artifact 896eceec-9c03-4da3-9a61-e1e16c7b4a1b) current, reads his answers there with db_list (collection `answers`) at the start of each job, acts on its own items, passes the rest to their chat with send_message, and takes answered items off the page. Anything he must do outside Claude still goes in ▶️ Next with its own exact link. Never send him to do something a chat is already doing.
   - 🔥 Plus-ups, last.
   - Example:
     ```
@@ -104,7 +104,9 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
            6. ❗ You okay it
            7. I trim Premium
     - ◀️ Matched this repo's brain to the main one
-    - ❓ [3 waiting](https://claude.ai/artifact/HyJkUs7ZMPmZrHekQWVbaA): locked moves blurred · keep/cut list before cuts · Hot Spot look
+    - ❓ Waiting on you
+      1. Blur the locked moves? 🔹 yay
+      2. Keep/cut list before any cuts? 🔹 yay
     ```
 
 ## Where things live
