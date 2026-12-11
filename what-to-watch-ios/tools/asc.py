@@ -212,12 +212,15 @@ def beta(bundle):
     elif not g['attributes'].get('publicLinkEnabled'):
         g = call('PATCH', 'betaGroups/' + g['id'], {'data': {'type': 'betaGroups', 'id': g['id'], 'attributes': {'publicLinkEnabled': True}}})['data']
 
+    # Right after an upload Apple doesn't list the new build for a while, so wait for that exact one.
+    want = os.environ.get('EXPECT_BUILD', '').strip()
     b = None
-    for _ in range(40):  # a fresh upload takes a few minutes to finish processing
+    for _ in range(80):  # a fresh upload takes 10 to 30 minutes to finish processing
         b = _one('builds?' + urllib.parse.urlencode({'filter[app]': app_id, 'sort': '-uploadedDate', 'limit': 1}))
-        if b and b['attributes'].get('processingState') == 'VALID': break
-        print('Newest build is', b and b['attributes'].get('processingState'), '- waiting'); time.sleep(30)
-    if not b or b['attributes'].get('processingState') != 'VALID':
+        ok = b and b['attributes'].get('processingState') == 'VALID' and (not want or b['attributes'].get('version') == want)
+        if ok: break
+        print('Newest build is', b and b['attributes'].get('version'), b and b['attributes'].get('processingState'), '- waiting for', want or 'a processed one'); time.sleep(30)
+    if not ok:
         _summary('### ⚠️ No processed build yet. Run this again in a few minutes.'); raise SystemExit(2)
     bid, ver = b['id'], b['attributes'].get('version')
     if b['attributes'].get('usesNonExemptEncryption') is None:
