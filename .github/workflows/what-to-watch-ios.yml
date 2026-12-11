@@ -125,3 +125,10 @@ jobs:
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+  # Then the friends link gets this build (same steps as the friends workflow, on a cheaper Linux runner).
+  friends:
+    needs: build
+    uses: ./.github/workflows/what-to-watch-beta.yml
+    with:
+      build: ${{ github.run_number }}
+    secrets: inherit

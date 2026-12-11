@@ -1,11 +1,15 @@
 name: What to Watch friends link (TestFlight public link)
 # Opens the newest TestFlight build to friends: an external group "Friends" with a public link, sent to Apple's beta review.
-# Runs on its own after every successful TestFlight upload, so friends get each new build.
+# The TestFlight workflow calls this as its last job, so friends get each new build.
 # Apple reviews the first external build (about a day); later builds usually go straight through.
 on:
-  workflow_run:
-    workflows: ["What to Watch iPhone + iPad app to TestFlight"]
-    types: [completed]
+  workflow_call:
+    inputs:
+      build:
+        description: Build number to wait for
+        type: string
+        required: false
+        default: ''
   workflow_dispatch:
     inputs:
       contact_email:
@@ -24,7 +28,6 @@ permissions:
   contents: read
 jobs:
   beta:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -52,5 +55,5 @@ jobs:
           BETA_CONTACT_EMAIL: ${{ inputs.contact_email }}
           BETA_CONTACT_PHONE: ${{ inputs.contact_phone }}
           BETA_PRIVACY_URL: https://what-to-watch-kk.netlify.app/privacy.html
-          EXPECT_BUILD: ${{ github.event.workflow_run.run_number || inputs.build }}
+          EXPECT_BUILD: ${{ inputs.build }}
         run: python3 tools/asc.py beta "$BUNDLE_ID"

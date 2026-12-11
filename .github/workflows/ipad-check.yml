@@ -55,6 +55,18 @@ jobs:
           for U in "$PHONE" "$PAD"; do xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b; done
           for U in "$PHONE" "$PAD"; do xcrun simctl status_bar "$U" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true; done
           mkdir -p "$RUNNER_TEMP/shots"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: what-to-watch-ios/package-lock.json
+      - name: Bundle the web pages into the app (same as the TestFlight build)
+        working-directory: what-to-watch-ios
+        run: |
+          rm -rf www && mkdir www && cp -R ../public/. www/ && rm -f www/sw.js
+          npm ci
+          npx cap sync ios
+          test -f ios/App/App/public/index.html
       - name: Build and check the app
         run: |
           # Load the app's packages first, then build for any simulator. Asking for one exact simulator while Xcode is
