@@ -97,7 +97,7 @@
       <button id="browse-settings" class="link-btn" hidden>Open Settings</button>
       <button id="more" class="more" hidden>Show more</button>
       <div id="later" hidden>
-        <h2 class="shelf">Later <span class="shelf-note">you put these off</span></h2>
+        <h2 class="shelf">Dunno <span class="shelf-note">not sure yet</span></h2>
         <div id="later-grid" class="wall" data-clear></div>
       </div>
     </div>
@@ -148,9 +148,9 @@
       <p class="msg">Just want to look around first? <a href="?demo">Try it with sample data</a>.</p>
     </div>
 
-    <div class="card">
+    <div class="card" id="services-card">
       <h3>Your streaming services</h3>
-      <p>Tick what you pay for. Those get a green ring on every poster.</p>
+      <p>Tick what you pay for. Posters show only these, so you know what's already paid for.</p>
       <label class="row">Country <select id="region"></select></label>
       <div id="providers" class="providers"></div>
       <p id="settings-msg" class="msg"></p>
@@ -177,6 +177,12 @@
       <p><b>iPhone:</b> in Safari, tap Share, then <b>Add to Home Screen</b>.<br>
         <b>Android:</b> in Chrome, tap ⋮, then <b>Add to Home screen</b>.</p>
       <p class="msg">On iPhone this also stops Safari from clearing your list if you go a while without opening it.</p>
+    </div>
+
+    <div class="card">
+      <h3>How it works</h3>
+      <p>Swipes, the four marks, and why rating helps.</p>
+      <button id="guide-open" class="link-btn">Show the guide</button>
     </div>
 
     <div class="card" id="backup-card">
@@ -237,6 +243,17 @@
     <p id="ask-text"></p>
     <div id="ask-btns" class="ask-btns"></div>
     <button class="link-btn ask-cancel" data-ask-cancel>Cancel</button>
+  </div>
+</div>
+
+<div id="guide" class="guide" hidden>
+  <div class="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div id="guide-body"></div>
+    <div id="guide-dots" class="guide-dots" aria-hidden="true"></div>
+    <div class="guide-foot">
+      <button id="guide-off" class="link-btn">Don't show again</button>
+      <button id="guide-next" class="guide-next">Next</button>
+    </div>
   </div>
 </div>
 
