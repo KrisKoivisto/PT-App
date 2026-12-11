@@ -171,9 +171,12 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
 
   // Real matches only: still ahead after the push back, and close to the best.
   const best = Math.max(0, ...scored.map((x) => x.match));
+  // Among real matches, what people are watching now ranks a little higher: TMDB popularity 100
+  // is about +20%, 2 is about +5%. It only orders; it never lets a weak match in.
+  const hot = (x) => x.match * (1 + 0.1 * Math.log10(1 + (x.popularity ?? 0)));
   const list = scored
     .filter((x) => x.match > 0 && x.match >= best * 0.35)
-    .sort((a, b) => b.match - a.match)
+    .sort((a, b) => hot(b) - hot(a))
     .slice(0, limit);
   return { items: list };
 }

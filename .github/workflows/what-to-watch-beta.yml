@@ -1,0 +1,44 @@
+name: What to Watch friends link (TestFlight public link)
+# Opens the newest TestFlight build to friends: an external group "Friends" with a public link, sent to Apple's beta review.
+# Run it after an upload. Apple reviews the first external build (about a day); later builds usually go straight through.
+on:
+  workflow_dispatch:
+    inputs:
+      contact_email:
+        description: Contact email for Apple's beta reviewer and tester feedback
+        required: true
+      contact_phone:
+        description: Contact phone for Apple's beta reviewer (optional)
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: what-to-watch-ios
+    env:
+      BUNDLE_ID: com.kriskoivisto.whattowatch
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY" ]; then echo "::error::ASC secrets missing"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          echo "ASC_KEY_ID=$ASC_KEY_ID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID=$ASC_ISSUER_ID" >> "$GITHUB_ENV"
+          python3 -m pip install --quiet pyjwt cryptography
+      - name: Friends group, public link, beta review
+        env:
+          BETA_CONTACT_EMAIL: ${{ inputs.contact_email }}
+          BETA_CONTACT_PHONE: ${{ inputs.contact_phone }}
+          BETA_PRIVACY_URL: https://what-to-watch-kk.netlify.app/privacy.html
+        run: python3 tools/asc.py beta "$BUNDLE_ID"
