@@ -98,8 +98,12 @@ def cap(bundle, ctype):
     bid = found[0]['id']
     have = [c['attributes'].get('capabilityType') for c in call('GET', 'bundleIds/%s/bundleIdCapabilities' % bid)['data']]
     if ctype in have: print(ctype, 'already on'); return
-    call('POST', 'bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': ctype},
-         'relationships': {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}}}})
+    attrs = {'capabilityType': ctype}
+    if ctype == 'ICLOUD':  # Apple wants the iCloud flavor named; key-value storage is part of either
+        attrs['settings'] = [{'key': 'ICLOUD_VERSION', 'options': [{'key': 'XCODE_6'}]}]
+    rel = {'bundleId': {'data': {'type': 'bundleIds', 'id': bid}}}
+    if call('POST', 'bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': attrs, 'relationships': rel}}, soft=True) is None:
+        call('POST', 'bundleIdCapabilities', {'data': {'type': 'bundleIdCapabilities', 'attributes': {'capabilityType': ctype}, 'relationships': rel}})
     print(ctype, 'turned on')
 
 def _app_id(bundle):
