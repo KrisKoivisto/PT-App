@@ -1,7 +1,7 @@
 name: Deploy app
 
-# Tests, then publishes public/ to GitHub Pages. One-time setup in the repo:
-# Settings > Pages > Source: GitHub Actions.
+# Tests on every push to main. The GitHub Pages copy (kriskoivisto.github.io/PT-App) is the old address and only
+# shows the "we moved" note, so it's frozen: it publishes only when this is run by hand. The live app is Netlify.
 on:
   push:
     branches: [main]
@@ -28,6 +28,7 @@ jobs:
 
   deploy:
     needs: test
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

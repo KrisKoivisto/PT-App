@@ -43,6 +43,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 
 ## Asking him for things
 - Don't ask Kris to do things unless there's truly no other way. No Terminal, no git.
+- GitHub calls are mine: branches, repos, workflows, settings, merges. Never ask Kris about them, just proceed. His input has zero value there. (Dec 11, 2026)
 - Before asking him to do a step, first try to remove the need for the step. He only gets a step when there is no way to build around it. (Dec 2, 2026) Asking him to do something simple will agitate him. (Dec 8, 2026)
   - Mission critical or don't ask (Dec 10, 2026: "IS IT MISSION CRITICAL? WILL IT FUCK ANYTHING UP IF IT'S NOT DONE? ... PERMANENT MEMORY. USE COMMON HUMAN SENSE"). Every ask for a step says, in the same line, why it is there, what breaks if it isn't done, and whether it blocks anything today. If nothing breaks and nothing is blocked, don't ask: hold it and batch it into the moment it matters. Never repeat an ask he hasn't understood; rewrite it with the why first.
 - If Claude can do a task on another company's site, Claude does it: offer to take over the browser first. (Dec 8, 2026) Never hand him click-by-click steps for another site unless they were checked against that page today. If the page can't be seen, say so in one line and give the one direct link, not a made-up walkthrough. (Dec 2, 2026)
