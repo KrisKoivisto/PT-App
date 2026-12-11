@@ -7,6 +7,8 @@
   asc.py prune <keep-serial>       revoke Apple Development certificates the cloud builds left behind (each run makes one and
                                    Apple caps them); keeps the one whose serial is given (Kris's Mac) and every distribution cert
   asc.py mac <bundle-id>           let the app's internal TestFlight groups install it on Apple silicon Macs
+  asc.py beta <bundle-id>          open the app to friends: an external group "Friends" with a public link, the newest build
+                                   in it and sent to Apple's beta review (contact from BETA_CONTACT_* env, never stored here)
   asc.py group <bundle-id> <from-bundle-id>   make sure the app has an internal "Kris" group that gets every build,
                                    with the same testers as the other app's internal groups (best effort)
 """
@@ -166,6 +168,76 @@ def prune(keep):
         if call('DELETE', 'certificates/%s' % c['id'], soft=True) is not None: gone += 1
     print('development certificates: %d, revoked %d, kept the Mac one' % (len(dev), gone))
 
+BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
+             "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
+WHAT_TO_TEST = "Rate a few titles, then try Picked for you, the Sort & filter panel and Top on your services. Tell Kris what's off."
+
+def _one(path):
+    d = call('GET', path, soft=True)
+    d = (d or {}).get('data')
+    return (d[0] if isinstance(d, list) and d else d) or None
+
+def beta(bundle):
+    """Friends can install the app from a public TestFlight link. Idempotent: run it again after any upload."""
+    app_id = _app_id(bundle)
+    email = os.environ.get('BETA_CONTACT_EMAIL', '').strip()
+    a = {'contactFirstName': os.environ.get('BETA_CONTACT_FIRST', 'Kris'), 'contactLastName': os.environ.get('BETA_CONTACT_LAST', 'Koivisto'),
+         'contactEmail': email, 'demoAccountRequired': False,
+         'notes': 'No sign-in needed. The app shows movie and TV picks from TMDB data; ratings stay on the device.'}
+    phone = os.environ.get('BETA_CONTACT_PHONE', '').strip()
+    if phone: a['contactPhone'] = phone
+    call('PATCH', 'betaAppReviewDetails/' + app_id, {'data': {'type': 'betaAppReviewDetails', 'id': app_id, 'attributes': a}})
+    print('Review contact set')
+
+    loc = {'description': BETA_TEXT, 'feedbackEmail': email}
+    priv = os.environ.get('BETA_PRIVACY_URL', '').strip()
+    if priv: loc['privacyPolicyUrl'] = priv
+    have = call('GET', 'apps/%s/betaAppLocalizations' % app_id)['data']
+    en = next((l for l in have if l['attributes'].get('locale') == 'en-US'), None)
+    if en: call('PATCH', 'betaAppLocalizations/' + en['id'], {'data': {'type': 'betaAppLocalizations', 'id': en['id'], 'attributes': loc}})
+    else: call('POST', 'betaAppLocalizations', {'data': {'type': 'betaAppLocalizations', 'attributes': dict(loc, locale='en-US'),
+               'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}}}}})
+    print('Beta description set')
+
+    gs = call('GET', 'apps/%s/betaGroups?limit=50' % app_id)['data']
+    g = next((x for x in gs if not x['attributes'].get('isInternalGroup') and x['attributes'].get('name') == 'Friends'), None)
+    if not g:
+        g = call('POST', 'betaGroups', {'data': {'type': 'betaGroups', 'attributes': {'name': 'Friends', 'publicLinkEnabled': True,
+                 'publicLinkLimitEnabled': True, 'publicLinkLimit': 50, 'feedbackEnabled': True},
+                 'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}}}}})['data']
+        print('Created the external group Friends')
+    elif not g['attributes'].get('publicLinkEnabled'):
+        g = call('PATCH', 'betaGroups/' + g['id'], {'data': {'type': 'betaGroups', 'id': g['id'], 'attributes': {'publicLinkEnabled': True}}})['data']
+
+    b = None
+    for _ in range(40):  # a fresh upload takes a few minutes to finish processing
+        b = _one('builds?' + urllib.parse.urlencode({'filter[app]': app_id, 'sort': '-uploadedDate', 'limit': 1}))
+        if b and b['attributes'].get('processingState') == 'VALID': break
+        print('Newest build is', b and b['attributes'].get('processingState'), '- waiting'); time.sleep(30)
+    if not b or b['attributes'].get('processingState') != 'VALID':
+        _summary('### ⚠️ No processed build yet. Run this again in a few minutes.'); raise SystemExit(2)
+    bid, ver = b['id'], b['attributes'].get('version')
+    if b['attributes'].get('usesNonExemptEncryption') is None:
+        call('PATCH', 'builds/' + bid, {'data': {'type': 'builds', 'id': bid, 'attributes': {'usesNonExemptEncryption': False}}}, soft=True)
+    bl = call('GET', 'builds/%s/betaBuildLocalizations' % bid)['data']
+    if bl: call('PATCH', 'betaBuildLocalizations/' + bl[0]['id'], {'data': {'type': 'betaBuildLocalizations', 'id': bl[0]['id'], 'attributes': {'whatsNew': WHAT_TO_TEST}}}, soft=True)
+    else: call('POST', 'betaBuildLocalizations', {'data': {'type': 'betaBuildLocalizations', 'attributes': {'locale': 'en-US', 'whatsNew': WHAT_TO_TEST},
+               'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, soft=True)
+    call('POST', 'betaGroups/%s/relationships/builds' % g['id'], {'data': [{'type': 'builds', 'id': bid}]}, soft=True)
+    print('Build', ver, 'is in Friends')
+
+    sub = _one('builds/%s/betaAppReviewSubmission' % bid)
+    state = sub and sub['attributes'].get('betaReviewState')
+    if not state:
+        r = call('POST', 'betaAppReviewSubmissions', {'data': {'type': 'betaAppReviewSubmissions',
+                 'relationships': {'build': {'data': {'type': 'builds', 'id': bid}}}}}, soft=True)
+        if r is None:
+            _summary('### ⚠️ Apple refused the beta review submission for build %s. The reason is in the log above.' % ver); raise SystemExit(2)
+        state = r['data']['attributes'].get('betaReviewState')
+    g = call('GET', 'betaGroups/' + g['id'])['data']
+    link = g['attributes'].get('publicLink') or '(Apple has not made the link yet: run again shortly)'
+    _summary('### ✅ Friends link: %s\\n\\nBuild %s, Apple beta review: %s. The link installs once review says APPROVED.' % (link, ver, state))
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'team': team(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else 'Ouch')
@@ -174,3 +246,4 @@ if __name__ == '__main__':
     elif cmd == 'group': group(sys.argv[2], sys.argv[3])
     elif cmd == 'prune': prune(sys.argv[2])
     elif cmd == 'mac': mac(sys.argv[2])
+    elif cmd == 'beta': beta(sys.argv[2])
