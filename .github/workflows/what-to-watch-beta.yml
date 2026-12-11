@@ -1,12 +1,17 @@
 name: What to Watch friends link (TestFlight public link)
 # Opens the newest TestFlight build to friends: an external group "Friends" with a public link, sent to Apple's beta review.
-# Run it after an upload. Apple reviews the first external build (about a day); later builds usually go straight through.
+# Runs on its own after every successful TestFlight upload, so friends get each new build.
+# Apple reviews the first external build (about a day); later builds usually go straight through.
 on:
+  workflow_run:
+    workflows: ["What to Watch iPhone + iPad app to TestFlight"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       contact_email:
-        description: Contact email for Apple's beta reviewer and tester feedback
-        required: true
+        description: Contact email for Apple's beta reviewer and tester feedback (blank keeps the one Apple has)
+        required: false
+        default: ''
       contact_phone:
         description: Contact phone for Apple's beta reviewer (optional)
         required: false
@@ -15,6 +20,7 @@ permissions:
   contents: read
 jobs:
   beta:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     defaults:
       run:

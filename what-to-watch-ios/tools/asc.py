@@ -170,7 +170,7 @@ def prune(keep):
 
 BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
-WHAT_TO_TEST = "Rate a few titles, then try Picked for you, the Sort & filter panel and Top on your services. Tell Kris what's off."
+WHAT_TO_TEST = "New: the clock button (Later) puts a title off without a yes or no; it drops to the bottom. Rate a few titles, then try Picked for you, Sort & filter and Top on your services. Tell Kris what's off."
 
 def _one(path):
     d = call('GET', path, soft=True)
@@ -186,10 +186,13 @@ def beta(bundle):
          'notes': 'No sign-in needed. The app shows movie and TV picks from TMDB data; ratings stay on the device.'}
     phone = os.environ.get('BETA_CONTACT_PHONE', '').strip()
     if phone: a['contactPhone'] = phone
-    call('PATCH', 'betaAppReviewDetails/' + app_id, {'data': {'type': 'betaAppReviewDetails', 'id': app_id, 'attributes': a}})
-    print('Review contact set')
+    # Run after every upload with no contact given: Apple keeps the contact saved the first time.
+    if email:
+        call('PATCH', 'betaAppReviewDetails/' + app_id, {'data': {'type': 'betaAppReviewDetails', 'id': app_id, 'attributes': a}})
+        print('Review contact set')
 
-    loc = {'description': BETA_TEXT, 'feedbackEmail': email}
+    loc = {'description': BETA_TEXT}
+    if email: loc['feedbackEmail'] = email
     priv = os.environ.get('BETA_PRIVACY_URL', '').strip()
     if priv: loc['privacyPolicyUrl'] = priv
     have = call('GET', 'apps/%s/betaAppLocalizations' % app_id)['data']
