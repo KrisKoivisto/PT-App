@@ -8,6 +8,7 @@ import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
+import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
 import { SORTS, RATINGS, RELEASED, defaultView, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
@@ -55,7 +56,19 @@ const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" v
 const BUNDLED = inBundledApp();
 if (BUNDLED && !window.WTW_DEMO) await carryOver({ ls: safeStorage(), read: readLegacy }).catch(() => {});
 const DEMO = !!window.WTW_DEMO || new URLSearchParams(location.search).has('demo');
-const store = DEMO ? browserStore(safeStorage(), 'wtw.demo.') : browserStore();
+// In the iPhone and iPad app the list is also kept in iCloud, under the device's Apple ID (see lib/cloud.js):
+// a newer copy there (another device, or this one before a reinstall) comes in before anything loads.
+const CLOUD = BUNDLED && !DEMO && cloudReady();
+const inTime = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, false))]);
+if (CLOUD) await inTime(pullCloud(browserStore(), safeStorage()), 3000).catch(() => {});
+const store = DEMO ? browserStore(safeStorage(), 'wtw.demo.') : CLOUD ? withCloud(browserStore(), safeStorage()) : browserStore();
+if (CLOUD) {
+  // Leaving the app sends what changed right away; coming back takes anything newer from your other device.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return store.flushCloud();
+    if (await inTime(pullCloud(browserStore(), safeStorage()), 3000).catch(() => false)) location.reload();
+  });
+}
 if (DEMO && !store.loadKey()) {
   store.saveKey('sample');
   store.saveProfile({ services: [8, 15], serviceBrands: ['netflix', 'hulu'] }); // so the rings show
@@ -1797,7 +1810,8 @@ function ago(t) {
 function renderSync() {
   const s = api.sync.status();
   $('#sync-card').hidden = !s.available;
-  $('#sync-nudge').hidden = !s.available || s.signedIn;
+  $('#icloud-note').hidden = !CLOUD;
+  $('#sync-nudge').hidden = !s.available || s.signedIn || CLOUD; // in the app the list is already in iCloud
   if (!s.available) return;
   let html;
   if (s.signedIn) {

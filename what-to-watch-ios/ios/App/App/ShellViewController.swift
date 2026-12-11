@@ -10,6 +10,9 @@ class ShellViewController: CAPBridgeViewController {
         webView?.isOpaque = false
         // The page asks for the list the website-version of the app kept (see LegacyStorage and public/lib/carryover.js).
         webView?.configuration.userContentController.addScriptMessageHandler(LegacyStorage(), contentWorld: .page, name: "wtwLegacy")
+        // The list in iCloud, under the person's own Apple ID (see CloudStore and public/lib/cloud.js).
+        webView?.configuration.userContentController.addScriptMessageHandler(CloudStore(), contentWorld: .page, name: "wtwCloud")
+        NSUbiquitousKeyValueStore.default.synchronize()
         setBackdrop(UIColor(named: "Screen") ?? .black)
         watchWindowControls()
     }
@@ -142,4 +145,28 @@ final class LegacyStorage: NSObject, WKScriptMessageHandlerWithReply, WKNavigati
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { handlers[ObjectIdentifier(webView)]?.1(nil) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { handlers[ObjectIdentifier(webView)]?.1(nil) }
+}
+
+/// The list in iCloud key-value storage: it follows the Apple ID the phone or iPad is signed in with, so a new
+/// phone, a reinstall or an iPad gets it back with no account to make. Not signed in to iCloud: it stays local.
+/// The page calls webkit.messageHandlers.wtwCloud.postMessage({op:'get'}) and gets back the saved string (or nil),
+/// or postMessage({op:'set', value:String}) to save it.
+final class CloudStore: NSObject, WKScriptMessageHandlerWithReply {
+    static let key = "profile"
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let kv = NSUbiquitousKeyValueStore.default
+        guard let body = message.body as? [String: Any], let op = body["op"] as? String else { replyHandler(nil, "bad message"); return }
+        switch op {
+        case "get":
+            kv.synchronize()
+            replyHandler(kv.string(forKey: CloudStore.key), nil)
+        case "set":
+            guard let value = body["value"] as? String else { replyHandler(nil, "no value"); return }
+            kv.set(value, forKey: CloudStore.key)
+            replyHandler(kv.synchronize(), nil)
+        default:
+            replyHandler(nil, "unknown op")
+        }
+    }
 }
