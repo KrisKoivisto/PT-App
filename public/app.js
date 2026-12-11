@@ -42,6 +42,8 @@ const PATHS = {
   back: '<path d="m15 5-7 7 7 7"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  // a clock: "Later"
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 };
 const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
 
@@ -176,13 +178,15 @@ function repaintTags() {
 }
 
 // --- poster tiles --------------------------------------------------------------
-// The three one-tap marks on every poster, also at the top of the detail screen.
-// On a poster the same marks are gestures too: swipe right to bookmark, left to pass, press and hold for seen.
+// The four one-tap marks on every poster, also at the top of the detail screen.
+// On a poster three are gestures too: swipe right to bookmark, left to pass, press and hold for seen.
+// Later (the clock) has no gesture: it sends the title to the bottom of Find and to the Later tab.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
     ['seen', 'Seen it', 'Seen', 'check', seen],
     ['want', 'Gotta watch', 'Gotta watch', 'bookmark', !!m.want],
+    ['later', 'Later', 'Later', 'clock', !!m.maybe],
     ['pass', 'Pass', 'Passed', 'x', !!m.passed],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic, on && ic === 'bookmark')}<span>${on ? onLabel : label}</span></button>`).join('');
@@ -566,6 +570,12 @@ async function act(key, what, extra = {}) {
       api.unmark({ ...ref, list: 'watchlist' });
       mine = { ...m, want: false };
     } else mine = (await api.mark({ ...ref, list: 'watchlist' })).mine;
+  } else if (what === 'later') {
+    // Stored on the old "maybe" list (it syncs and backs up already).
+    if (m.maybe) {
+      api.unmark({ ...ref, list: 'maybe' });
+      mine = { ...m, maybe: false };
+    } else mine = (await api.mark({ ...ref, list: 'maybe' })).mine;
   } else if (what === 'pass') {
     if (m.passed) {
       api.unmark({ ...ref, list: 'passed' });
@@ -592,7 +602,7 @@ async function act(key, what, extra = {}) {
   return { prev: m, next: mine };
 }
 
-const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Gotta watch.', pass: 'Passed.' };
+const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Gotta watch.', later: 'Later: moved to the bottom.', pass: 'Passed.' };
 
 // The number on a bookmarked or passed title, from a poster or the detail screen:
 // ASAP or Sometime for a bookmark (see WHEN), -10 to 10 for a pass.
@@ -621,18 +631,24 @@ async function quick(key, what, from, finger = null) {
   const done = await act(key, what);
   if (!done) return;
   const { prev, next } = done;
-  const marked = next.reaction || next.want || next.passed;
-  const belongs = { want: next.want, seen: !!next.reaction, passed: next.passed }[listShow];
+  const marked = next.reaction || next.want || next.passed || next.maybe;
+  const belongs = { want: next.want, seen: !!next.reaction, passed: next.passed, maybe: next.maybe }[listShow];
+  // Later on a Find poster: it drops to the Later shelf at the bottom (already there, it stays).
+  const later = what === 'later' && next.maybe;
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
-    (el.closest('[data-clear]') && marked) || (el.closest('#list-grid') && !belongs));
-  if (!leaving.length) return;
+    (el.closest('[data-clear]') && marked && !(later && el.closest('#later-grid'))) || (el.closest('#list-grid') && !belongs));
+  if (!leaving.length) {
+    if (what === 'later') toast(next.maybe ? DONE_MSG.later : 'Off Later.', () => restore(key, prev));
+    return;
+  }
   const host = wall && ((what === 'seen' && next.reaction) || (what === 'want' && next.want) || (what === 'pass' && next.passed))
     ? leaving.find((el) => el.parentElement === wall) : null;
   const score = host ? await askFirst(host, what, finger) : null;
   const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news, row: el.classList.contains('lrow') }));
   leaving.forEach(removeTile);
+  const sunk = later && spots.some((s) => s.wall.id === 'browse-grid') ? toLater(key, spots.find((s) => s.wall.id === 'browse-grid').role) : null;
   topUp();
-  let msg = marked ? DONE_MSG[what] : 'Removed.';
+  let msg = marked ? DONE_MSG[what] : what === 'later' ? 'Off Later.' : 'Removed.';
   if (score != null) {
     try {
       if (what === 'seen') {
@@ -646,9 +662,21 @@ async function quick(key, what, from, finger = null) {
   }
   toast(msg, async () => {
     await restore(key, prev);
+    // restore redraws the tile, so find the Later copy again
+    if (sunk) document.querySelectorAll(`#later-grid .tile[data-key="${key}"]`).forEach((el) => el.remove());
+    showLater();
     putBack(key, spots);
   });
 }
+
+// The Later shelf at the bottom of Find: titles you put off, out of the way but not gone.
+function toLater(key, role) {
+  if ($(`#later-grid .tile[data-key="${key}"]`)) return null;
+  $('#later-grid').insertAdjacentHTML('afterbegin', tile({ ...items.get(key), role }));
+  showLater();
+  return $(`#later-grid .tile[data-key="${key}"]`);
+}
+const showLater = () => { $('#later').hidden = !$('#later-grid .tile:not(.leaving)'); };
 
 // Two seconds to rate, right on the poster you just marked. It stays solid for
 // the first second, then fades out; touch it and it goes solid and waits while
@@ -793,6 +821,7 @@ function removeTile(el) {
     // The new-seasons row goes away once you've dealt with all of them.
     $('#news').hidden = !$('#news-grid .tile');
     $('#picks-label').hidden = $('#news').hidden || !$('#browse-grid .tile');
+    showLater();
     countGroups();
   };
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return gone();
@@ -813,6 +842,7 @@ async function restore(key, prev) {
   const interest = prev.interest ?? undefined;
   if (prev.want) mine = (await api.mark({ ...ref, list: 'watchlist', interest })).mine;
   if (prev.passed) mine = (await api.mark({ ...ref, list: 'passed', interest })).mine;
+  if (prev.maybe) mine = (await api.mark({ ...ref, list: 'maybe' })).mine;
   const back = { ...it, mine };
   items.set(key, back);
   updateTiles(back);
@@ -827,7 +857,7 @@ document.addEventListener('click', async (e) => {
   const r = e.target.closest('#sheet-body [data-reason]');
   try {
     if (q) return await quick(q.closest('.tile').dataset.key, q.dataset.quick, q.closest('.tile'));
-    if (a) return await (['seen', 'want', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
+    if (a) return await (['seen', 'want', 'later', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
     if (e.target.closest('#sheet-body [data-interest-clear]')) return setInterest(stack.at(-1).key, null);
     // ASAP / Sometime on the detail screen: tap one to set it, tap the lit one to clear it.
     const w = e.target.closest('#sheet-body [data-when]');
@@ -1439,6 +1469,8 @@ async function loadBrowse(append = false) {
     browseState.shown = new Set();
     $('#browse-grid').innerHTML = '';
     $('#news-grid').innerHTML = ''; // or marking a poster in another category brings these back (removeTile)
+    $('#later-grid').innerHTML = '';
+    $('#later').hidden = true;
     $('#news').hidden = true;
     $('#picks-label').hidden = true;
   }
@@ -1483,7 +1515,12 @@ async function loadBrowse(append = false) {
       for (const i of list) browseState.shown.add(keyOf(i));
     }
     browseState.totalPages = r.totalPages;
+    // Titles you put off (Later) go to the shelf at the very bottom, below Show more.
+    const later = list.filter((i) => i.mine?.maybe && !$(`#later-grid .tile[data-key="${keyOf(i)}"]`));
+    list = list.filter((i) => !i.mine?.maybe);
     renderWall('#browse-grid', list, append);
+    if (later.length) renderWall('#later-grid', later, true);
+    showLater();
     const empty = one === 'top' ? (activeFilters(status.view) ? 'Nothing in your services’ top 10s matches your sort & filter. Loosen the services, or tap Reset in there.'
         : status.kind !== 'all' ? `No ${KIND_LABEL[status.kind].toLowerCase()} in your services’ top 10s. Set Type to All in Sort & filter.` : 'Nothing in your services’ top 10s right now.')
       : one === 'leaving' ? 'Nothing on your services is leaving in the next 30 days.'
@@ -1514,7 +1551,7 @@ function topUp() {
 const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
 const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Tap ✓, bookmark or ✕ and the poster moves off this screen.';
 const legend = () => (status.services.length
-  ? 'Logos = your services it\'s on. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it.'
+  ? 'Logos = your services it\'s on. Tap ✓, bookmark or ✕ and the poster moves off this screen. After ✓ or ✕, slide to rate it. The clock = Later: it drops to the bottom.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
@@ -1568,10 +1605,12 @@ $('#search-form').addEventListener('submit', (e) => {
 $('#more').addEventListener('click', () => { browseState.page++; loadBrowse(true); });
 
 // --- my list ----------------------------------------------------------------------
-const LIST_TABS = { want: 'Gotta watch', seen: 'Seen', passed: 'Passed' };
+// 'maybe' is the Later list (the old Maybe list's storage).
+const LIST_TABS = { want: 'Gotta watch', maybe: 'Later', seen: 'Seen', passed: 'Passed' };
 const LIST_EMPTY = {
   want: 'Nothing here yet. Swipe a poster right, or tap its bookmark.',
   seen: "Nothing marked seen yet. Press and hold a poster you've watched, or tap its ✓.",
+  maybe: 'Nothing put off. Tap the clock on a poster when you\'re not sure yet.',
   passed: 'Nothing passed yet. Swipe a poster left, or tap its ✕.',
 };
 // Seen sorts by your rating and Passed by your interest. Gotta watch goes in
@@ -1580,6 +1619,7 @@ const SORT_LABELS = {
   seen: ['Your rating, high to low', 'Your rating, low to high'],
   want: ['ASAP first', 'Sometime first'],
   passed: ['Most interest first', 'Least interest first'],
+  maybe: ['Newest first', 'Oldest first'],
 };
 let listShow = 'want';
 
@@ -1600,7 +1640,8 @@ function renderListTabs() {
   $('#list-sort option[value="high"]').textContent = hi;
   $('#list-sort option[value="low"]').textContent = lo;
   $('#list-sort').setAttribute('aria-label', `Sort ${LIST_TABS[listShow]}`);
-  $('#list-sort-wrap').hidden = false;
+  $('#list-sort-wrap').hidden = listShow === 'maybe'; // Later is newest first, nothing to sort by
+
 }
 
 async function loadList() {
@@ -1612,7 +1653,7 @@ async function loadList() {
     if (req !== listReq) return;
     const sort = $('#list-sort').value;
     let groups = null;
-    if (listShow === 'want' && sort !== 'recent') {
+    if (listShow === 'maybe') { /* newest first, as it comes */ } else if (listShow === 'want' && sort !== 'recent') {
       // No pick goes last either way; inside a group the newest bookmark is first.
       groups = (sort === 'low' ? ['sometime', 'asap', null] : ['asap', 'sometime', null])
         .map((w) => ({ name: w ? WHEN_LABEL[w] : 'No pick', rows: list.filter((i) => whenOf(i.mine?.interest) === w) }))
@@ -1700,10 +1741,9 @@ $('#move-copy').addEventListener('click', async () => {
 async function pasteList(text) {
   try {
     const r = api.importData(text);
-    foldMaybe();
     moveFlags.setItem('wtw.moved', '1');
     refresh();
-    const parts = [[r.ratings, 'seen'], [r.watchlist + r.maybe, 'gotta watch'], [r.passed, 'passed']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
+    const parts = [[r.ratings, 'seen'], [r.watchlist, 'gotta watch'], [r.maybe, 'later'], [r.passed, 'passed']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`);
     toast(parts.length ? `Moved your list: ${parts.join(', ')}.` : 'Moved your settings. The list was empty.');
     providerChoices = [];
     await loadProviders();
@@ -1814,14 +1854,8 @@ async function syncNow() {
   try { if (await api.sync.now()) afterSync(); } catch (e) { syncFailed(e); }
 }
 
-// Maybe is gone (Dec 8, 2026): anything still on it moves to Gotta watch, on TMDB too.
-function foldMaybe() {
-  if (api.foldMaybe()) pushSoon();
-}
-
 // Show what came in from the other device.
 function afterSync() {
-  foldMaybe();
   refresh();
   providerChoices = [];
   loadProviders();
@@ -2014,7 +2048,6 @@ if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, acto
 
 // A reload keeps the page's place in history; start clean on Find.
 try { if (history.state) history.replaceState(null, ''); } catch {}
-foldMaybe();
 refresh();
 loadCategories();
 loadLogos();
