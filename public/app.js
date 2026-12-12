@@ -1215,6 +1215,15 @@ function renderFilterBar() {
   renderLogos();
 }
 
+// Is anything narrowing Find: a streaming filter, a year, a rating, a type?
+const narrowed = () => status.view.where !== 'any' || status.view.released !== 'any' || status.view.rating > 0 || status.kind !== 'all';
+$('#browse-widen').addEventListener('click', () => {
+  api.settings({ kind: 'all', view: { ...status.view, where: 'any', picks: [], released: 'any', rating: 0 } });
+  refresh();
+  renderLogos();
+  rerunFind();
+});
+
 function rerunFind() {
   if (browseState.cats.length) loadBrowse();
   else if (lastQuery) runSearch(lastQuery);
@@ -1427,25 +1436,12 @@ function openCategories(cats, sub = null) {
   searchReq++;
   browseState.cats = cats;
   browseState.sub = cats.length === 1 ? sub : null;
-  // Remembered on this device, so Find opens on what you last had.
-  try { store.saveLocal('find.cats', { cats, sub: browseState.sub }); } catch {}
   $('#q').value = '';
   $('#search-results').hidden = true;
   $('#browse-results').hidden = false;
   renderChips();
   loadBrowse();
 }
-// What was open last time, if it's still a real choice; else the default.
-function savedCats() {
-  let saved = null;
-  try { saved = store.loadLocal('find.cats'); } catch {}
-  const known = pickerList().map((c) => c.key);
-  const cats = Array.isArray(saved?.cats) ? [...new Set(saved.cats)].filter((k) => known.includes(k)) : [];
-  const ok = cats.length && cats.length === saved.cats.length && (cats.length === 1 || !cats.some((k) => SOLO.includes(k)));
-  if (!ok) return { cats: defaultCats(), sub: null };
-  return { cats, sub: cats.length === 1 && subsByCat[cats[0]]?.some((x) => x.key === saved.sub) ? saved.sub : null };
-}
-
 // Each load gets a number; when a newer one has started (you tapped another
 // category before this one finished), its results are thrown away.
 let browseReq = 0;
@@ -1512,6 +1508,7 @@ async function loadBrowse(append = false) {
   }
   $('#more').hidden = true;
   $('#browse-settings').hidden = true;
+  $('#browse-widen').hidden = true;
   show('#browse-msg', 'Loading…');
   try {
     // "Picked for you" is new seasons of your shows, then picks from your
@@ -1566,8 +1563,13 @@ async function loadBrowse(append = false) {
       : one === 'foryou' ? 'No strong matches yet. Rate a few more things you liked and this fills in.' : 'Nothing here yet. Try another category.';
     show('#browse-msg', $('#browse-grid').children.length ? (one === 'coming' ? SOON_LEGEND : one === 'leaving' ? LEAVING_LEGEND : one === 'top' ? topNote || legend() : legend()) : (one === 'top' && topNote ? `${empty} ${topNote}` : empty));
     $('#more').hidden = browseState.page >= browseState.totalPages;
+    // Nothing came back while a filter is narrowing it: one tap to look at everything.
+    $('#browse-widen').hidden = !!$('#browse-grid').children.length || !narrowed();
   } catch (e) {
-    if (req === browseReq) show('#browse-msg', e.message, true);
+    if (req === browseReq) {
+      show('#browse-msg', e.message, true);
+      $('#browse-widen').hidden = !narrowed();
+    }
   } finally {
     if (req === browseReq) browseState.loading = false;
   }
@@ -2184,7 +2186,12 @@ loadProviders();
 if (!DEMO) leaving.refresh().then(leaveDone, () => {}); // in the background; tags appear when it lands
 if (!status.hasKey) openView('settings');
 // Open on your own picks once you've rated something; until then there's nothing to base them on.
-else { const o = savedCats(); openCategories(o.cats, o.sub); }
+else {
+  // Opens fresh every time: Picked for you once you've rated something, else True crime, with the big
+  // services on. It used to remember the last category and a one-logo tap, which could open on nothing.
+  if (status.view.where === 'pick') { api.settings({ view: { ...status.view, picks: defaultView().picks } }); refresh(); renderLogos(); }
+  openCategories(defaultCats());
+}
 setTimeout(() => $('#tvon')?.remove(), 1700);
 
 // A home screen app can sit in memory for days without reloading, which kept
