@@ -84,6 +84,7 @@
         <div id="topic-grid" class="wall" data-clear></div>
       </div>
       <p id="search-msg" class="msg"></p>
+      <button id="search-retry" class="link-btn" hidden>Try again</button>
     </div>
 
     <div id="browse-results">
@@ -96,6 +97,7 @@
       <p id="browse-msg" class="msg">Search for anything, or pick a category.</p>
       <button id="browse-settings" class="link-btn" hidden>Open Settings</button>
       <button id="browse-widen" class="link-btn" hidden>Show everything (all services, any year)</button>
+      <button id="browse-retry" class="link-btn" hidden>Try again</button>
       <button id="more" class="more" hidden>Show more</button>
       <div id="later" hidden>
         <h2 class="shelf">Not sure <span class="shelf-note">put off for later</span></h2>
@@ -119,6 +121,7 @@
     </label>
     <div id="list-grid" class="rows"></div>
     <p id="list-msg" class="msg"></p>
+    <button id="list-retry" class="link-btn" hidden>Try again</button>
   </section>
 
   <section id="settings" hidden>
@@ -259,6 +262,7 @@
   </div>
 </div>
 
+<div id="ptr" class="ptr" role="status" aria-live="polite" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
 <script src="app.js" type="module"></script>
 </body>

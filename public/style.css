@@ -663,3 +663,10 @@ body { overflow-x: clip; }
 .guide-foot .link-btn { color: #9a9a9a; font-size: .88rem; }
 .guide-next { padding: 11px 26px; border: 0; border-radius: 10px; background: #fff; color: #111; font-weight: 800; font-size: 1rem; }
 @media (prefers-reduced-motion: reduce) { .gd-poster, .gd-poster b, .gd-track b { animation: none !important; } .gd-poster b { opacity: 1; } }
+
+/* Pull down to refresh: a small dark pill that follows the drag, then says Refreshing */
+.ptr { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; z-index: 60; transform: translate(-50%, 0); padding: 10px 16px 9px;
+  border-radius: 999px; background: var(--fg); color: #fff; font: 800 .74rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase;
+  pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: nowrap; }
+.ptr.busy { transform: translate(-50%, 36px); }
+#browse-widen, #browse-retry, #search-retry, #list-retry { display: block; margin: 4px 0 12px; }
