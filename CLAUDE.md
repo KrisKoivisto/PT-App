@@ -112,6 +112,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 
 ## Where things live
 One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and routes his answers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
+- One place he looks (Dec 12, 2026: "I want to open the app and see latest results of everything that's been worked on right in front of me... visuals and checkpoints of production calendar on everything"): the status board and production calendar at the top of [Launch Kits](https://claude.ai/artifact/BxLEaDtGYDbXTfDTWw9ZNY). After every real result (a build, a merge, a deploy), a chat writes its own project row with ArtifactData: collection `status`, doc id = its project id. Read `status/_schema` first; it has the fields. Latest result, a visual if it has one, checkpoints with real dates. A `yourCall` is only for a decision he alone can make. He never scrolls chats for a status.
 - Focus order (Dec 12, 2026: "Tech Neck was my original idea, so steer me back that way if I get distracted"): 1 Tech Neck, the flagship, furthest out, needs the most help. 2 Pain Killer, then Ouch (Dec 12: "Dont deprioritize Pain Killer, treat it as a prerequisite to Ouch"). 3 My Garage (his yay, Dec 12). 4 What to Watch. Then Jobs, his own job-hunt tool, not a product. When he drifts to another app, say so in one line and hand him the next Tech Neck step. If the order should change, give the evidence and let him call it.
 - Pain Killer is his private testing ground and never goes live. He uses it every day. It is the prerequisite step to Ouch, so it never drops to the bottom: features that survive his keep/cut go to Ouch, the public launch with a free tier and Premium. Never put Pain Killer through a store checklist. The Ouch Premium keep/cut is done (63 picks, Dec 11: 45 keep, 18 cut): never ask him about it again. (Dec 12, 2026)
 - 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
@@ -126,7 +127,7 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Sui
 - 🏷️ My Garage: repos stockroom (the screens) and sole-index (the price engine). [My Garage](https://garage-kk.netlify.app), [Sole Index](https://sole-index-app.netlify.app).
 - Parked, no chat: repo dame. [dame.kriskoivisto.com](https://dame.kriskoivisto.com).
 - Names that don't match yet (fix pending): PT-App vs What to Watch, Tech-Neck-Check vs Tech Neck, stockroom vs My Garage.
-- Tools: [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK), [Glossary](https://claude.ai/artifact/T6uBJUY7w5qNrbUbgMM8iu), [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb).
+- Tools: [Launch Kits](https://claude.ai/artifact/BxLEaDtGYDbXTfDTWw9ZNY) (status board), [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK), [Glossary](https://claude.ai/artifact/T6uBJUY7w5qNrbUbgMM8iu), [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb).
 
 ## This project only
 
