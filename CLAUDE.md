@@ -110,12 +110,15 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 
 ## Where things live
 One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Suite: it holds these rules, watches limits and routes his answers. It doesn't build. Chat links and ids are on the [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb). Messaging a chat wakes it and costs usage, so only do it when something has to move.
+- Focus order (Dec 12, 2026: "Tech Neck was my original idea, so steer me back that way if I get distracted"): 1 Tech Neck, the flagship, furthest out, needs the most help. 2 Ouch. 3 What to Watch. 4 My Garage. Then Jobs, his own job-hunt tool, not a product. Pain Killer last. When he drifts to another app, say so in one line and hand him the next Tech Neck step. If the order should change, give the evidence and let him call it.
+- Pain Killer is his private testing ground and never goes live. He uses it every day. Features that survive his keep/cut go to Ouch, the public launch with a free tier and Premium. Never treat Pain Killer as something to launch or put through a store checklist. (Dec 12, 2026)
 - 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
 - 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
-- Tech Neck: repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
+- Tech Neck (flagship): repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
-- ☠️ Ouch: repo ouch, covers Ouch and Pain Killer. [ouch.netlify.app](https://ouch.netlify.app). Pain Killer's own repo waits on his go (#11).
+- ☠️ Ouch: repo ouch. The public launch, free and Premium. [ouch.netlify.app](https://ouch.netlify.app).
+- 🦁 Pain Killer: repo pain-killer. His private testing ground, never live.
 - 🏠 KK Properties: repos kriskoivisto-site and kris-photo. [kriskoivisto.com](https://kriskoivisto.com), [kris.photo](https://kris.photo). Website changes go to staging first.
 - 💼 LLC (Mac chat): Instagram and LinkedIn pages. The one extra chat, because it needs Chrome on his Mac.
 - 🏷️ My Garage: repos stockroom (the screens) and sole-index (the price engine). [My Garage](https://garage-kk.netlify.app), [Sole Index](https://sole-index-app.netlify.app).
