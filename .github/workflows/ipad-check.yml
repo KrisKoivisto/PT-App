@@ -1,12 +1,9 @@
 name: iPhone + iPad check
 # Builds Have You Seen... for the simulators on a rented Mac, checks it is a real iPhone + iPad app (not an iPhone app
 # scaled up), opens it on an iPhone and an iPad and saves screenshots. No Apple account, nothing is uploaded.
-# Runs by hand, or by itself when a claude/ branch changes the app shell.
+# Runs by hand only (Dec 12, 2026): auto-runs on every claude/ push used about half of the monthly Actions minutes. Press it once per batch of changes.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['what-to-watch-ios/**', '.github/workflows/ipad-check.yml']
 permissions:
   contents: read
 concurrency:
