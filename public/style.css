@@ -1,5 +1,5 @@
 /* Light and plain: an off-white page, black type, real service logos, and
-   one touch of red (the Gotta watch bookmark, same as the app icon). Posters
+   one touch of red (the Watch later clock, same as the app icon). Posters
    carry the color. Nothing is cut off: titles and names wrap instead. */
 :root {
   --bg: #f7f6f2;
@@ -224,7 +224,11 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
   background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
   touch-action: none; user-select: none; -webkit-user-select: none; cursor: ew-resize;
 }
-.tile:not(.lrow) .qrate { bottom: auto; }
+.tile:not(.lrow) .qrate { bottom: auto; justify-content: flex-start; padding-top: 18px; }
+/* On a poster the number sits at the very top, so the thumb that's sliding never covers it. */
+.tile:not(.lrow) .qr-val { font-size: 2.8rem; }
+.tile:not(.lrow) .qr-val.none { font-size: 1.1rem; }
+.tile:not(.lrow) .qr-track { margin-top: auto; }
 .tile.rating .quick { visibility: hidden; }
 .qr-clock { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--fg); transform-origin: left; animation: qr-drain linear forwards var(--win, 2000ms); }
 .qrate.held .qr-clock { visibility: hidden; }
@@ -256,6 +260,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
   font: 800 1.15rem/1 var(--display); letter-spacing: .05em; text-transform: uppercase;
 }
 .qw-btn.asap { background: var(--fg); color: #fff; }
+.qw-btn.unsure { border-style: dashed; border-color: var(--muted); color: var(--soft); font-size: .95rem; }
 .qw-btn:active { transform: scale(.97); }
 .qw-skip { flex: none; height: 30px; display: grid; place-items: center; font-size: .72rem; color: var(--muted); }
 .lrow .qwhen { gap: 6px 10px; padding: 8px 12px; }
@@ -272,8 +277,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .q.seen.on .i { stroke-width: 2.4; }
 .q.want.on { background: var(--want); color: #fff; }
 .q.pass.on { background: var(--fg); color: #fff; }
-.q.later.on { background: var(--maybe); color: #fff; }
-.quick.big { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
+.quick.big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .quick.big .q {
   width: auto; height: auto; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 2px 10px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: .78rem; font-weight: 500;
@@ -283,7 +287,6 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .quick.big .q.seen.on { background: var(--yours); border-color: var(--yours); }
 .quick.big .q.want.on { background: var(--want); border-color: var(--want); color: #fff; }
 .quick.big .q.pass.on { background: var(--fg); border-color: var(--fg); }
-.quick.big .q.later.on { background: var(--maybe); border-color: var(--maybe); }
 .shelf-note { font: 400 .82rem/1 var(--body, inherit); color: var(--muted); margin-left: 6px; }
 #later { margin-top: 26px; }
 
@@ -318,9 +321,10 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .row-score.none { font: 500 .8rem/1.2 var(--body); color: var(--muted); }
 .row-score.int { font-size: 1.25rem; color: var(--soft); } /* how much you want it */
 .row-score.int.neg { color: var(--faint); }
-/* Gotta watch: ASAP is a solid block, Sometime an outlined one */
+/* Watch later: ASAP is a solid block, Rainy day an outlined one, Not sure a dashed one */
 .row-score.when { margin-left: 6px; padding: 6px 7px 5px; border: 2px solid var(--fg); font: 800 .68rem/1 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--fg); }
 .row-score.when.asap { background: var(--fg); color: #fff; }
+.row-score.when.unsure { border-style: dashed; border-color: var(--maybe); color: var(--maybe); }
 .rows .group { display: flex; align-items: baseline; gap: 7px; margin: 22px 0 0; padding-bottom: 7px; border-bottom: 2px solid var(--fg); font: 800 .78rem/1 var(--display); letter-spacing: .1em; text-transform: uppercase; }
 .rows .group:first-child { margin-top: 12px; }
 .rows .group .count { font-weight: 600; letter-spacing: 0; }
@@ -466,9 +470,10 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .rate-range.unset::-webkit-slider-thumb { border-color: var(--faint); }
 .rate-ends { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); }
 .hint { margin: 8px 0 0; font-size: .8rem; color: var(--muted); }
-/* ASAP / Sometime for a bookmarked title: the lit one is your pick */
-.when-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.when-pick button { padding: 15px 4px 14px; border: 2px solid var(--fg); border-radius: 3px; background: var(--surface); color: var(--fg); font: 800 1rem/1 var(--display); letter-spacing: .06em; text-transform: uppercase; }
+/* ASAP / Rainy day / Not sure for a Watch later title: the lit one is your pick */
+.when-pick { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+.when-pick button { padding: 15px 4px 14px; border: 2px solid var(--fg); border-radius: 3px; background: var(--surface); color: var(--fg); font: 800 .9rem/1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.when-pick button.unsure { border-style: dashed; }
 .when-pick button.on { background: var(--fg); color: #fff; }
 .season-note { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--fg); }
 .season-note p { margin: 0 0 10px; }
@@ -632,11 +637,11 @@ body { overflow-x: clip; }
 @keyframes gd-right { 0%, 15% { transform: none; } 45%, 60% { transform: translateX(14px) rotate(6deg); } 85%, 100% { transform: none; } }
 @keyframes gd-hold { 0%, 15% { transform: none; } 40%, 65% { transform: scale(.9); } 85%, 100% { transform: none; } }
 @keyframes gd-stamp { 0%, 30% { opacity: 0; } 45%, 65% { opacity: 1; } 80%, 100% { opacity: 0; } }
-.gd-marks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 18px 0 8px; }
+.gd-marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 18px 0 8px; }
 .gd-mark { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px 8px; border-radius: 10px; background: #1e1e1e; }
 .gd-mark .i { width: 22px; height: 22px; }
 .gd-mark small { font-size: .72rem; color: #cfcfcf; }
-.gd-mark.pass .i { color: #fff; } .gd-mark.later .i { color: var(--maybe); } .gd-mark.want .i { color: #ff4d55; } .gd-mark.seen .i { color: #2eca76; }
+.gd-mark.pass .i { color: #fff; } .gd-mark.want .i { color: #ff4d55; } .gd-mark.seen .i { color: #2eca76; }
 .gd-note { margin: 6px 0 0; font-size: .88rem; color: #bdbdbd; text-align: center; }
 .gd-note b { color: var(--maybe); }
 .gd-rate { margin: 6px 0 16px; }
