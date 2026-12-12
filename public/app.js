@@ -113,6 +113,8 @@ function show(id, msg, isErr) {
     $('#key-card').hidden = false;
     msg = "TMDB stopped accepting this app's key. Open Settings to paste a new one.";
   }
+  // The browser's own wording for "no connection" ("Failed to fetch", Safari's "Load failed") says nothing useful.
+  if (isErr && /^(failed to fetch|load failed|networkerror)/i.test(msg)) msg = "Couldn't reach TMDB. Check your connection, then tap Try again.";
   const el = $(id);
   el.textContent = msg;
   el.className = 'msg' + (isErr ? ' err' : '');
@@ -1224,6 +1226,10 @@ $('#browse-widen').addEventListener('click', () => {
   rerunFind();
 });
 
+$('#browse-retry').addEventListener('click', () => loadBrowse());
+$('#search-retry').addEventListener('click', () => { if (lastQuery) runSearch(lastQuery); });
+$('#list-retry').addEventListener('click', () => loadList());
+
 function rerunFind() {
   if (browseState.cats.length) loadBrowse();
   else if (lastQuery) runSearch(lastQuery);
@@ -1509,6 +1515,7 @@ async function loadBrowse(append = false) {
   $('#more').hidden = true;
   $('#browse-settings').hidden = true;
   $('#browse-widen').hidden = true;
+  $('#browse-retry').hidden = true;
   show('#browse-msg', 'Loading…');
   try {
     // "Picked for you" is new seasons of your shows, then picks from your
@@ -1568,7 +1575,7 @@ async function loadBrowse(append = false) {
   } catch (e) {
     if (req === browseReq) {
       show('#browse-msg', e.message, true);
-      $('#browse-widen').hidden = !narrowed();
+      $('#browse-retry').hidden = false;
     }
   } finally {
     if (req === browseReq) browseState.loading = false;
@@ -1600,6 +1607,7 @@ async function runSearch(q) {
   $('#search-results').hidden = false;
   for (const id of ['#search-grid', '#topic-grid', '#people', '#suggest']) $(id).innerHTML = '';
   for (const id of ['#topic', '#people-block', '#titles-label']) $(id).hidden = true;
+  $('#search-retry').hidden = true;
   show('#search-msg', 'Searching…');
   const req = ++searchReq;
   browseReq++; // a category still loading must not land on top of these results
@@ -1626,7 +1634,7 @@ async function runSearch(q) {
     const why = activeFilters(status.view) ? (status.kind !== 'all' ? 'with Type on All and no filters' : 'without your filters') : 'with Type on All';
     const hidden = r.hiddenByKind ? ` ${r.hiddenByKind} more match${r.hiddenByKind === 1 ? 'es' : ''} ${why}.` : '';
     show('#search-msg', (n ? legend() : r.suggestions.length ? 'No titles matched, but try the category above.' : 'Nothing matched. Try fewer words, or someone in the cast.') + hidden);
-  } catch (e) { if (req === searchReq) show('#search-msg', e.message, true); }
+  } catch (e) { if (req === searchReq) { show('#search-msg', e.message, true); $('#search-retry').hidden = false; } }
 }
 
 $('#suggest').addEventListener('click', (e) => {
@@ -1641,6 +1649,69 @@ $('#search-form').addEventListener('submit', (e) => {
   runSearch(q);
 });
 $('#more').addEventListener('click', () => { browseState.page++; loadBrowse(true); });
+
+// --- pull down to refresh -----------------------------------------------------------
+// At the very top of Find or My list, drag down and let go: the lists load again from TMDB. It
+// sits alongside the poster gestures: it only starts from a downward drag that begins while the page
+// is at the top, never from the left edge (that is Back), and it gives way to a swipe or hold on a poster.
+const PULL = 80;
+let pull = null;
+const ptr = $('#ptr');
+const canPull = () => stack.length === 0 && !$('.panel:not([hidden])') && $('#ask').hidden && (view === 'find' || view === 'list') && window.scrollY <= 0;
+function showPull(dy) {
+  const d = Math.min(dy, PULL * 1.4);
+  ptr.hidden = false;
+  ptr.classList.remove('busy');
+  ptr.textContent = dy >= PULL ? 'Let go to refresh' : 'Pull to refresh';
+  ptr.style.opacity = String(Math.min(1, d / PULL));
+  ptr.style.transform = `translate(-50%, ${Math.round(d * 0.5)}px)`;
+}
+function hidePull() {
+  ptr.hidden = true;
+  ptr.classList.remove('busy');
+  ptr.style.opacity = '';
+  ptr.style.transform = '';
+}
+async function pullRefresh() {
+  ptr.hidden = false;
+  ptr.classList.add('busy');
+  ptr.style.opacity = '';
+  ptr.style.transform = '';
+  ptr.textContent = 'Refreshing…';
+  try {
+    api.refreshLists();
+    if (view === 'list') await loadList();
+    else if (browseState.cats.length) await loadBrowse();
+    else if (lastQuery) await runSearch(lastQuery);
+  } catch (err) { toast(err.message); }
+  hidePull();
+}
+document.addEventListener('touchstart', (e) => {
+  pull = e.touches.length === 1 && e.touches[0].clientX > EDGE && canPull() ? { x0: e.touches[0].clientX, y0: e.touches[0].clientY, dy: 0, on: false } : null;
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!pull) return;
+  if (e.touches.length !== 1 || window.scrollY > 0) { pull = null; hidePull(); return; }
+  const dy = e.touches[0].clientY - pull.y0;
+  const dx = e.touches[0].clientX - pull.x0;
+  if (!pull.on) {
+    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { pull = null; return; } // a sideways swipe: not ours
+    if (dy < -10) { pull = null; return; } // scrolling down the page
+    if (dy < 14) return;
+    if (gest && (gest.dir === 'x' || gest.fired)) { pull = null; return; } // a poster is being swiped or held
+    pull.on = true;
+  }
+  pull.dy = dy;
+  showPull(dy);
+}, { passive: true });
+const endPull = () => {
+  const p = pull;
+  pull = null;
+  if (!p?.on) return;
+  if (p.dy >= PULL) pullRefresh(); else hidePull();
+};
+document.addEventListener('touchend', endPull);
+document.addEventListener('touchcancel', () => { pull = null; hidePull(); });
 
 // --- my list ----------------------------------------------------------------------
 // Watch later is two lists underneath: the watchlist (ASAP, Rainy day) and the maybe list (Not sure).
@@ -1681,6 +1752,7 @@ function renderListTabs() {
 }
 
 async function loadList() {
+  $('#list-retry').hidden = true;
   renderListTabs();
   if (!$('#list-grid').children.length) show('#list-msg', 'Loading…');
   const req = ++listReq;
@@ -1714,7 +1786,7 @@ async function loadList() {
     show('#list-msg', listShow === 'later' && status.services.length
       ? `${streaming} of ${list.length} streaming on your services now.`
       : '');
-  } catch (e) { show('#list-msg', e.message, true); }
+  } catch (e) { show('#list-msg', e.message, true); $('#list-retry').hidden = false; }
 }
 $('#list-sort').addEventListener('change', () => loadList());
 $('#list-tabs').addEventListener('click', (e) => {

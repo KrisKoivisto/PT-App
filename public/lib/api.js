@@ -97,6 +97,14 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
 
     providers: async (region = profile.region) => done(await needKey().providerList(region.toUpperCase())),
 
+    // Pull-to-refresh: forget the saved list answers (categories, search, More like this) so the next load asks
+    // TMDB again. Title details stay cached, so it's quick.
+    refreshLists() {
+      for (const k of Object.keys(cache.data)) if (/^\/(discover|search)\/|\/recommendations\?/.test(k)) delete cache.data[k];
+      cache.save?.();
+      return { ok: true };
+    },
+
     settings(body) {
       if (typeof body.region === 'string' && /^[A-Za-z]{2}$/.test(body.region)) profile.region = body.region.toUpperCase();
       if (KINDS.includes(body.kind)) profile.kind = body.kind;

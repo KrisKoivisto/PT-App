@@ -291,6 +291,18 @@ test('lists saved by older versions still count as seen', () => {
   assert.deepEqual(api.status().counts, { want: 0, maybe: 0, seen: 2, passed: 0 });
 });
 
+test('pull-to-refresh forgets saved list answers but keeps title details', () => {
+  const store = memStore('k');
+  const api = createApi({ store, base: 'http://127.0.0.1:1' });
+  const hit = { t: Date.now(), v: {} };
+  store.cache.data = {
+    '/discover/movie?page=1': hit, '/search/multi?query=heat': hit, '/movie/603/recommendations?page=1': hit,
+    '/movie/603?append=x': hit, '/genre/movie/list?': hit, '/watch/providers/movie?': hit,
+  };
+  api.refreshLists();
+  assert.deepEqual(Object.keys(store.cache.data).sort(), ['/genre/movie/list?', '/movie/603?append=x', '/watch/providers/movie?']);
+});
+
 test('built-in key works with nothing saved, so no setup is needed', async () => {
   const { api, store, close } = await setup(null, 'built-in');
   try {
