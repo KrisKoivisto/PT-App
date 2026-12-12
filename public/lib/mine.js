@@ -19,7 +19,7 @@ export const reactionOf = (rating) =>
 // bookmarks hold any number): 6 and up is ASAP, any other whole number is
 // Sometime, and no number is no pick.
 export const WHEN = { asap: 10, sometime: 3 };
-export const WHEN_LABEL = { asap: 'ASAP', sometime: 'Rainy day' };
+export const WHEN_LABEL = { asap: 'ASAP', sometime: 'Rainy day', unsure: 'Not sure' };
 export const whenOf = (interest) => (!Number.isInteger(interest) ? null : interest >= 6 ? 'asap' : 'sometime');
 
 const keys = (i) => [i.imdbId, i.tmdbId && `${i.type}:${i.tmdbId}`].filter(Boolean);

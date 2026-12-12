@@ -174,7 +174,7 @@ def prune(keep):
 
 BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
-WHAT_TO_TEST = "New: the clock button (Later) puts a title off without a yes or no; it drops to the bottom. Rate a few titles, then try Picked for you, Sort & filter and Top on your services. Tell Kris what's off."
+WHAT_TO_TEST = "New: one clock button, Watch later. Tap it or press and hold a poster, then pick ASAP, Rainy day or Not sure (Not sure drops to the bottom). The rating number now sits at the top of the poster, you get 4 seconds to slide it, and Undo stays 10 seconds. Tell Kris what's off."
 
 def _one(path):
     d = call('GET', path, soft=True)
