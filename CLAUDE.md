@@ -70,6 +70,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 ## Money and the job hunt
 - He's job hunting. Cost is real.
 - Don't spend his usage on extras he didn't ask for. Batch changes so there are fewer builds.
+  - GitHub Actions gives 3,000 free minutes a month, and on Dec 12 the account was at 2,704 (90%, resets Jan 1). Mac runners are the cost: a TestFlight or check run is about 20 minutes. Mac runs go by hand only, once per batch of changes, never on push (the push triggers are removed, Dec 12). Count the Mac runs a job will use before starting it and say the number. Overage bills automatically (macOS is about $0.062 a minute on GitHub's price page, so about $1.25 a run), so near the limit nothing heavy runs without his yes. (Dec 12, 2026: "Fix this")
 - Run lean (Dec 8, 2026: "yay on the lean rules"). His usage limit is one pool for every chat, helper and scheduled task.
   - Small helpers on the smaller model do the building and the big reads. The chat he talks to plans, checks and ships.
   - No multi-helper runs unless he asks.
