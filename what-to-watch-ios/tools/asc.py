@@ -174,7 +174,7 @@ def prune(keep):
 
 BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
-WHAT_TO_TEST = "New: Reset in Sort & filter now clears everything (sort, services, rating, year, type), and Sort has an All option. Search shows a title even when it's outside your services, and the poster gets a flag: $ rent or buy, + costs extra (add-on channel or YouTube TV), NOT YOURS (another service), FREE. Tell Kris what's off."
+WHAT_TO_TEST = "New: once you tick your streaming services in Settings, Find opens on only those. Until you do, a quiet card in Find reminds you now and then (Later or Stop asking hides it). Tell Kris what's off."
 
 def _one(path):
     d = call('GET', path, soft=True)
