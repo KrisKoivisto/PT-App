@@ -1655,7 +1655,8 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   assert.match(out, /og:url" content="https:\/\/what-to-watch-kk\.netlify\.app\/t\/movie\/155"/);
   assert.match(out, /★ 8\.5/);
   assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
-  assert.match(out, /href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"><img src="[^"]*icon-192\.png" alt=""><span>Get the app/);
+  assert.match(out, /<a class="getapp" href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp">Get the app<\/a>/);
+  assert.ok(out.indexOf('class="getapp"') < out.indexOf('<h1>'), 'Get the app sits at the top');
   assert.ok(!/Use it on the web/.test(out), 'no web option');
   assert.ok(out.match(/og:description" content="([^"]*)"/)[1].replace(/&\w+;|&#\d+;/g, 'x').length <= 210, 'the description is trimmed');
   // No backdrop: a poster, and a small card.
@@ -1701,7 +1702,9 @@ test('SHARE: the sharer\'s name, exact links and service tiles', async () => {
     ['Netflix', 'https://www.netflix.com/title/123', true], ['Hulu', 'https://www.hulu.com/movie/x', true], ['Tubi TV', 'https://tmdb.test/watch', false],
   ]);
   assert.match(page(null, { type: 'movie', id: 1, tiles }), /class="svc exact" href="https:\/\/www\.netflix\.com\/title\/123"/);
-  assert.match(page(null, { type: 'movie', id: 1, tiles }), /One tap to watch/);
+  assert.match(page(null, { type: 'movie', id: 1, tiles }), /<h2 class="one">▶ One tap to watch<\/h2>/);
+  assert.match(page(null, { type: 'movie', id: 1, tiles }), /<i class="play"><\/i>/);
+  assert.ok(!/rent or buy|rent\/buy/i.test(page(null, { type: 'movie', id: 1, tiles, more: 'https://x.test' })), 'never rent or buy');
   assert.ok(!/One tap to watch/.test(page(null, { type: 'movie', id: 1, tiles: tiles.filter((t) => !t.exact) })), 'the banner only shows when a tile really opens the service');
   // Popular services first, one-tap ones ahead of the rest, live-TV bundles dropped, missing logos filled in.
   const list = ['fuboTV', 'Tubi TV', 'Peacock Premium', 'Hulu', 'YouTube TV', 'Netflix', 'Disney Plus', 'Amazon Prime Video'].map((n) => ({ provider_name: n, logo_path: `/${n}.jpg` }));
@@ -1710,7 +1713,7 @@ test('SHARE: the sharer\'s name, exact links and service tiles', async () => {
   const hulu = tilesFor({ link: 'x', list: [] }, { hulu: 'https://www.hulu.com/movie/x' }, { hulu: '/hulu.jpg' });
   assert.equal(hulu[0].logo, '/hulu.jpg');
   assert.deepEqual(tilesFor({ link: 'x', list: [{ provider_name: 'fuboTV', logo_path: '/f.jpg' }] }, {}), [], 'live TV alone gets no tile');
-  assert.match(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' }), /Where to watch, rent or buy ›/);
+  assert.match(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' }), /Every way to watch ›/);
 });
 
 test('your name for shared links: saved, trimmed, and \'\' means skipped', () => {
