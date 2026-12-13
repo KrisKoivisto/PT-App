@@ -9,6 +9,8 @@
   asc.py mac <bundle-id>           let the app's internal TestFlight groups install it on Apple silicon Macs
   asc.py beta <bundle-id>          open the app to friends: an external group "Friends" with a public link, the newest build
                                    in it and sent to Apple's beta review (contact from BETA_CONTACT_* env, never stored here)
+  asc.py store <bundle-id>         fill the App Store listing (text, screenshots, build, review notes) for the editable version and
+                                   print what is still missing. Never sends it to review. Idempotent.
   asc.py group <bundle-id> <from-bundle-id>   make sure the app has an internal "Kris" group that gets every build,
                                    with the same testers as the other app's internal groups (best effort)
 """
@@ -248,6 +250,149 @@ def beta(bundle):
     link = g['attributes'].get('publicLink') or '(Apple has not made the link yet: run again shortly)'
     _summary('### ✅ Friends link: %s\\n\\nBuild %s, Apple beta review: %s. The link installs once review says APPROVED.' % (link, ver, state))
 
+# ---------------------------------------------------------------------------------------------------------------------
+# The App Store listing. Text and pictures live in what-to-watch-ios/store (listing.md is the human copy; this is the same words).
+LISTING = {
+    'name': 'Have You Seen...',
+    'subtitle': 'Find what to watch tonight',
+    'description': (
+        "Tick the streaming services you have. Have You Seen... shows you only what you can watch right now, and flags what costs extra.\n\n"
+        "- Find: browse by kind (true crime, sci-fi, comedy and more), or search a title, an actor, or what it's about.\n"
+        "- Your services: pick the ones you pay for and everything else steps back.\n"
+        "- Know the cost: every poster says FREE, + (needs an add-on channel) or NOT YOURS.\n"
+        "- Sort & filter: type, sort, rating and year, with one tap to reset.\n"
+        "- Your list: Watch later, Seen it, Passed. It stays on your device and in your own iCloud, so a new phone or an iPad gets it back. No account.\n"
+        "- Share a title: your friend gets a page that says what you think they'll like and where it streams, with one tap to open it.\n"
+        "- Leaving soon and Top lists: add a free Movie of the Night key (optional) and see what's about to leave your services and what each one is pushing right now.\n\n"
+        "No accounts, no ads, no trackers.\n\n"
+        "Movie and TV info from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch from JustWatch. "
+        "Streaming availability by Movie of the Night."),
+    'promotionalText': 'Tick the services you have and see only what you can watch. Share a title and your friend gets one tap to it.',
+    'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
+    'supportUrl': 'https://what-to-watch-kk.netlify.app/support.html',
+    'privacyPolicyUrl': 'https://what-to-watch-kk.netlify.app/privacy.html',
+    'whatsNew': 'First release.',
+    'copyright': '2026 Kris Koivisto',
+}
+REVIEW_NOTES = ("No sign-in is needed. Movie and TV data comes from TMDB; the user's list, ratings and settings are stored on the device and in their own iCloud "
+                "(key-value storage), and the Share button opens the iOS share sheet with a link to a page for that title. Optional: a free Movie of the Night "
+                "key in Settings turns on Leaving soon, Top lists and one-tap links.")
+SHOTS = {'APP_IPHONE_67': 'iphone-6.9', 'APP_IPAD_PRO_3GEN_129': 'ipad-13'}
+EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'}
+
+def _state(v):
+    a = v['attributes']
+    return a.get('appVersionState') or a.get('appStoreState')
+
+def _put_asset(path, ops):
+    import urllib.request as ur
+    data = open(path, 'rb').read()
+    for op in ops:
+        chunk = data[op['offset']:op['offset'] + op['length']]
+        req = ur.Request(op['url'], method=op['method'], data=chunk, headers={h['name']: h['value'] for h in op.get('requestHeaders', [])})
+        with ur.urlopen(req, timeout=120) as r: r.read()
+
+def _screens(loc_id, here):
+    import glob, hashlib
+    sets = call('GET', 'appStoreVersionLocalizations/%s/appScreenshotSets?limit=50' % loc_id)['data']
+    for dtype, prefix in SHOTS.items():
+        files = sorted(glob.glob(os.path.join(here, 'store', 'screenshots', prefix + '-*.png')))
+        if not files: print('No pictures for', dtype); continue
+        st = next((x for x in sets if x['attributes'].get('screenshotDisplayType') == dtype), None)
+        if not st:
+            r = call('POST', 'appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': dtype},
+                     'relationships': {'appStoreVersionLocalization': {'data': {'type': 'appStoreVersionLocalizations', 'id': loc_id}}}}}, soft=True)
+            if r is None: _summary('- ⚠️ Could not make the %s screenshot set' % dtype); continue
+            st = r['data']
+        have = call('GET', 'appScreenshotSets/%s/appScreenshots?limit=20' % st['id'])['data']
+        names = {h['attributes'].get('fileName') for h in have}
+        if all(os.path.basename(f) in names for f in files): print(dtype, 'already has its', len(files), 'pictures'); continue
+        for h in have:  # replace the lot so the order is right
+            call('DELETE', 'appScreenshots/' + h['id'], soft=True)
+        for f in files:
+            size = os.path.getsize(f)
+            r = call('POST', 'appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': size},
+                     'relationships': {'appScreenshotSet': {'data': {'type': 'appScreenshotSets', 'id': st['id']}}}}}, soft=True)
+            if r is None: _summary('- ⚠️ Apple refused %s for %s' % (os.path.basename(f), dtype)); break
+            sid = r['data']['id']
+            _put_asset(f, r['data']['attributes']['uploadOperations'])
+            md5 = hashlib.md5(open(f, 'rb').read()).hexdigest()
+            call('PATCH', 'appScreenshots/' + sid, {'data': {'type': 'appScreenshots', 'id': sid, 'attributes': {'uploaded': True, 'sourceFileChecksum': md5}}})
+            print('Uploaded', os.path.basename(f), 'as', dtype)
+
+def store(bundle):
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+    app_id = _app_id(bundle)
+    missing = []
+    vs = call('GET', 'apps/%s/appStoreVersions?limit=20' % app_id)['data']
+    print('Versions:', [(v['attributes'].get('versionString'), _state(v)) for v in vs])
+    v = next((x for x in vs if _state(x) in EDITABLE and x['attributes'].get('platform') == 'IOS'), None)
+    if not v:
+        v = call('POST', 'appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': os.environ.get('STORE_VERSION', '1.0'),
+                 'copyright': LISTING['copyright'], 'releaseType': 'AFTER_APPROVAL'}, 'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}}}}})['data']
+        print('Made version', v['attributes'].get('versionString'))
+    vid = v['id']
+    call('PATCH', 'appStoreVersions/' + vid, {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': LISTING['copyright'], 'releaseType': 'AFTER_APPROVAL'}}}, soft=True)
+
+    loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl', 'whatsNew')}
+    locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
+    en = next((l for l in locs if l['attributes'].get('locale') == 'en-US'), None)
+    if en:
+        call('PATCH', 'appStoreVersionLocalizations/' + en['id'], {'data': {'type': 'appStoreVersionLocalizations', 'id': en['id'], 'attributes': loc}})
+    else:
+        en = call('POST', 'appStoreVersionLocalizations', {'data': {'type': 'appStoreVersionLocalizations', 'attributes': dict(loc, locale='en-US'),
+                 'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})['data']
+    print('Listing text set')
+    _screens(en['id'], here)
+
+    # App info: name, subtitle, privacy URL, category.
+    infos = call('GET', 'apps/%s/appInfos' % app_id)['data']
+    info = next((i for i in infos if (i['attributes'].get('appStoreState') or i['attributes'].get('state')) in EDITABLE), infos[0] if infos else None)
+    if info:
+        il = call('GET', 'appInfos/%s/appInfoLocalizations' % info['id'])['data']
+        ien = next((l for l in il if l['attributes'].get('locale') == 'en-US'), None)
+        a = {'name': LISTING['name'], 'subtitle': LISTING['subtitle'], 'privacyPolicyUrl': LISTING['privacyPolicyUrl']}
+        if ien: call('PATCH', 'appInfoLocalizations/' + ien['id'], {'data': {'type': 'appInfoLocalizations', 'id': ien['id'], 'attributes': a}}, soft=True)
+        else: call('POST', 'appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(a, locale='en-US'),
+                   'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': info['id']}}}}}, soft=True)
+        call('PATCH', 'appInfos/' + info['id'], {'data': {'type': 'appInfos', 'id': info['id'], 'relationships': {'primaryCategory': {'data': {'type': 'appCategories', 'id': 'ENTERTAINMENT'}}}}}, soft=True)
+        print('App info set (name, subtitle, privacy URL, category Entertainment)')
+        age = _one('appInfos/%s/ageRatingDeclaration' % info['id'])
+        if age: print('Age rating answers now:', json.dumps(age['attributes'], sort_keys=True))
+        else: missing.append('age rating')
+    else:
+        missing.append('app info')
+
+    # Build.
+    b = _one('builds?' + urllib.parse.urlencode({'filter[app]': app_id, 'sort': '-uploadedDate', 'limit': 1}))
+    if b and b['attributes'].get('processingState') == 'VALID':
+        call('PATCH', 'appStoreVersions/%s/relationships/build' % vid, {'data': {'type': 'builds', 'id': b['id']}})
+        print('Build', b['attributes'].get('version'), 'attached')
+    else: missing.append('a processed build')
+
+    # Notes for the reviewer. The contact (name, phone, email) is typed in App Store Connect, never kept here.
+    rd = _one('appStoreVersions/%s/appStoreReviewDetail' % vid)
+    a = {'notes': REVIEW_NOTES, 'demoAccountRequired': False}
+    if rd: call('PATCH', 'appStoreReviewDetails/' + rd['id'], {'data': {'type': 'appStoreReviewDetails', 'id': rd['id'], 'attributes': a}}, soft=True)
+    else:
+        rd = (call('POST', 'appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': a,
+              'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}, soft=True) or {}).get('data')
+    rd = _one('appStoreVersions/%s/appStoreReviewDetail' % vid)
+    if not rd or not all((rd['attributes'].get(k) or '').strip() for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')):
+        missing.append('App Review contact (name, phone, email)')
+
+    price = _one('apps/%s/appPriceSchedule' % app_id)
+    if not price: missing.append('price (Free)')
+    shots = {}
+    locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
+    for st in call('GET', 'appStoreVersionLocalizations/%s/appScreenshotSets?limit=50' % locs[0]['id'])['data']:
+        shots[st['attributes'].get('screenshotDisplayType')] = len(call('GET', 'appScreenshotSets/%s/appScreenshots?limit=20' % st['id'])['data'])
+    print('Screenshots in place:', shots)
+    if shots.get('APP_IPHONE_67', 0) < 1: missing.append('iPhone screenshots')
+    if shots.get('APP_IPAD_PRO_3GEN_129', 0) < 1: missing.append('iPad screenshots')
+    missing.append('App Privacy answers (App Store Connect only)')
+    _summary('### Store listing filled in for version %s.\n\nStill missing: %s' % (v['attributes'].get('versionString'), '; '.join(missing)))
+
 if __name__ == '__main__':
     cmd = sys.argv[1]
     if cmd == 'team': team(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else 'Ouch')
@@ -257,3 +402,4 @@ if __name__ == '__main__':
     elif cmd == 'prune': prune(sys.argv[2])
     elif cmd == 'mac': mac(sys.argv[2])
     elif cmd == 'beta': beta(sys.argv[2])
+    elif cmd == 'store': store(sys.argv[2])
