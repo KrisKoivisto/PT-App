@@ -123,12 +123,15 @@ input[type=checkbox] { accent-color: var(--fg); }
 .logo-btn.off { filter: grayscale(1); opacity: .32; }
 
 /* The category is the heading; tap it for the full list */
-.cat-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 14px; margin-top: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.cat-btn, .sub-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; text-align: left; }
-.cat-btn { font: 700 1.6rem/1.15 var(--display); letter-spacing: -.02em; }
-.cat-btn .i { width: 22px; height: 22px; stroke-width: 2.2; margin-top: 3px; }
-.sub-btn { font-size: .95rem; color: var(--muted); }
-.sub-btn .i { width: 16px; height: 16px; }
+.cat-head { margin-top: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.cat-eyebrow { margin: 0 0 6px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cat-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+/* Both are buttons that open a list, so they look like buttons: an outline and a chevron. */
+.cat-btn, .sub-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 8px 16px; border: 1.5px solid var(--fg); border-radius: 12px; background: var(--surface); text-align: left; max-width: 100%; }
+.cat-btn { font: 700 1.25rem/1.15 var(--display); letter-spacing: -.02em; }
+.cat-btn .i { width: 20px; height: 20px; stroke-width: 2.4; flex: none; }
+.sub-btn { font-size: .95rem; font-weight: 600; border-color: var(--line); color: var(--soft); }
+.sub-btn .i { width: 16px; height: 16px; flex: none; }
 
 .scroll { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * var(--gl)); margin-right: calc(-1 * var(--gr)); padding-left: var(--gl); padding-right: var(--gr); }
 .scroll::-webkit-scrollbar { display: none; }
