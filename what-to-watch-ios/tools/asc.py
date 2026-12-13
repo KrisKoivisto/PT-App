@@ -277,6 +277,15 @@ LISTING = {
 REVIEW_NOTES = ("No sign-in is needed. Movie and TV data comes from TMDB; the user's list, ratings and settings are stored on the device and in their own iCloud "
                 "(key-value storage), and the Share button opens the iOS share sheet with a link to a page for that title. Optional: a free Movie of the Night "
                 "key in Settings turns on Leaving soon, Top lists and one-tap links.")
+# Honest answers for a catalog of movie and TV posters, plots and where-to-watch (adult titles are filtered out at TMDB).
+MILD = 'INFREQUENT_OR_MILD'
+AGE = {'advertising': False, 'gambling': False, 'healthOrWellnessTopics': False, 'lootBox': False, 'messagingAndChat': False,
+       'parentalControls': False, 'ageAssurance': False, 'socialMedia': False, 'sharedLocation': False, 'datingAndRelationships': False,
+       'unrestrictedWebAccess': False, 'userGeneratedContent': False,
+       'contests': 'NONE', 'gamblingSimulated': 'NONE', 'medicalOrTreatmentInformation': 'NONE', 'profanityOrCrudeHumor': 'NONE',
+       'sexualContentGraphicAndNudity': 'NONE', 'violenceRealisticProlongedGraphicOrSadistic': 'NONE',
+       'alcoholTobaccoOrDrugUseOrReferences': MILD, 'gunsOrOtherWeapons': MILD, 'horrorOrFearThemes': MILD, 'matureOrSuggestiveThemes': MILD,
+       'sexualContentOrNudity': MILD, 'violenceCartoonOrFantasy': MILD, 'violenceRealistic': MILD}
 SHOTS = {'APP_IPHONE_67': 'iphone-6.9', 'APP_IPAD_PRO_3GEN_129': 'ipad-13'}
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'}
 
@@ -358,7 +367,10 @@ def store(bundle):
         call('PATCH', 'appInfos/' + info['id'], {'data': {'type': 'appInfos', 'id': info['id'], 'relationships': {'primaryCategory': {'data': {'type': 'appCategories', 'id': 'ENTERTAINMENT'}}}}}, soft=True)
         print('App info set (name, subtitle, privacy URL, category Entertainment)')
         age = _one('appInfos/%s/ageRatingDeclaration' % info['id'])
-        if age: print('Age rating answers now:', json.dumps(age['attributes'], sort_keys=True))
+        if age:
+            r = call('PATCH', 'ageRatingDeclarations/' + age['id'], {'data': {'type': 'ageRatingDeclarations', 'id': age['id'], 'attributes': AGE}}, soft=True)
+            if r is None: missing.append('age rating (Apple refused the answers, see log)')
+            else: print('Age rating answers set:', json.dumps({k: v for k, v in r['data']['attributes'].items() if v not in (None, False, 'NONE')}, sort_keys=True))
         else: missing.append('age rating')
     else:
         missing.append('app info')
