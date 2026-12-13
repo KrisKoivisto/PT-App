@@ -9,6 +9,7 @@ import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
 import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
+import { SINCE } from './lib/taste.js';
 import { SORTS, RATINGS, RELEASED, defaultView, openView as openViewDefaults, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
@@ -269,6 +270,63 @@ async function shareTitle(it) {
 }
 
 $('#my-name').addEventListener('change', () => { api.settings({ name: $('#my-name').value }); refresh(); $('#my-name').value = status.name ?? ''; });
+
+// --- your taste (Settings) -----------------------------------------------------
+// A minimum year, favorite genres and kinds, favorite actors. Picked for you
+// starts from these, before any ratings, and leans on them after.
+const initials = (n) => n.split(' ').map((w) => w[0]).join('').slice(0, 2);
+const faceOf = (a) => (a.profile ? `<img src="${img('w92', a.profile)}" alt="">` : `<i>${esc(initials(a.name))}</i>`);
+function setTaste(patch) {
+  api.settings({ taste: { ...status.taste, ...patch } });
+  refresh();
+}
+function renderTaste() {
+  const t = status.taste;
+  $('#taste-since').innerHTML = SINCE.map((y) => `<button data-since="${y}" class="${t.since === y ? 'on' : ''}" aria-pressed="${t.since === y}">${y ? `${y} on` : 'Any year'}</button>`).join('');
+  const { categories, subs } = api.categories();
+  $('#taste-genres').innerHTML = categories.map((c) => `<button data-genre="${c.key}" class="${t.genres.includes(c.key) ? 'on' : ''}" aria-pressed="${t.genres.includes(c.key)}">${esc(c.name)}</button>`).join('');
+  $('#taste-subs').innerHTML = categories.filter((c) => t.genres.includes(c.key) && subs[c.key]?.length).map((c) => `
+    <p class="taste-sub"><b>${esc(c.name)}</b>, especially:</p>
+    <div class="chips wrap">${subs[c.key].map((s) => { const on = t.subs.includes(`${c.key}:${s.key}`); return `<button data-sub="${c.key}:${s.key}" class="${on ? 'on' : ''}" aria-pressed="${on}">${esc(s.name)}</button>`; }).join('')}</div>`).join('');
+  $('#taste-actors').innerHTML = t.actors.length
+    ? t.actors.map((a) => `<button class="svc x" data-actor-off="${a.id}" aria-label="Remove ${esc(a.name)}">${faceOf(a)}${esc(a.name)}</button>`).join('')
+    : '';
+}
+const toggleIn = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+$('#taste-card').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const t = status.taste;
+  if (b.dataset.since !== undefined) setTaste({ since: Number(b.dataset.since) });
+  else if (b.dataset.genre) {
+    const genres = toggleIn(t.genres, b.dataset.genre);
+    setTaste({ genres, subs: t.subs.filter((s) => genres.includes(s.split(':')[0])) });
+  } else if (b.dataset.sub) setTaste({ subs: toggleIn(t.subs, b.dataset.sub) });
+  else if (b.dataset.actorOff) setTaste({ actors: t.actors.filter((a) => a.id !== Number(b.dataset.actorOff)) });
+  else if (b.dataset.actorAdd) {
+    const a = foundActors.find((x) => x.id === Number(b.dataset.actorAdd));
+    if (a && !t.actors.some((x) => x.id === a.id)) setTaste({ actors: [...t.actors, a] });
+    $('#taste-q').value = '';
+    $('#taste-found').innerHTML = '';
+  }
+});
+let foundActors = [];
+let tasteTimer;
+$('#taste-q').addEventListener('input', () => {
+  clearTimeout(tasteTimer);
+  const q = $('#taste-q').value.trim();
+  if (q.length < 2) { $('#taste-found').innerHTML = ''; return; }
+  tasteTimer = setTimeout(async () => {
+    try {
+      const r = await api.people(q);
+      if ($('#taste-q').value.trim() !== q) return;
+      foundActors = r.people.filter((p) => !status.taste.actors.some((a) => a.id === p.id));
+      $('#taste-found').innerHTML = foundActors.length
+        ? foundActors.map((p) => `<button class="svc" data-actor-add="${p.id}">${faceOf(p)}${esc(p.name)}</button>`).join('')
+        : '<span class="count">No one by that name.</span>';
+    } catch { $('#taste-found').innerHTML = ''; }
+  }, 300);
+});
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
@@ -1444,7 +1502,9 @@ const headingOf = (cats) => {
 };
 // Where it opens: your own picks once you've rated something; until then there's nothing to base them on.
 let filtersCleared = false; // the category sheet's Clear also reset the filters, so Done reloads
-const defaultCats = () => (status.counts.seen ? ['foryou'] : ['true-crime']);
+// Picked for you opens first once there's something to go on: a rating, or what you said you like.
+const hasTasteSet = () => status.taste.genres.length + status.taste.subs.length + status.taste.actors.length > 0;
+const defaultCats = () => (status.counts.seen || hasTasteSet() ? ['foryou'] : ['true-crime']);
 
 // The category is the heading; tap it for every category in one list. When
 // one category is picked and it has kinds (True crime has 17), a second
@@ -1546,7 +1606,7 @@ $('#catsheet').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#catsheet').hidden) applyCatSheet(); });
 $('#browse-settings').addEventListener('click', () => {
   openView('settings');
-  $('#leave-card')?.scrollIntoView({ block: 'start' });
+  $(`#${$('#browse-settings').dataset.to || 'leave-card'}`)?.scrollIntoView({ block: 'start' });
 });
 
 function openCategory(category, sub = null) { openCategories([category], sub); }
@@ -1627,6 +1687,7 @@ async function loadBrowse(append = false) {
   }
   $('#more').hidden = true;
   $('#browse-settings').hidden = true;
+  delete $('#browse-settings').dataset.to;
   $('#browse-widen').hidden = true;
   $('#browse-retry').hidden = true;
   show('#browse-msg', 'Loading…');
@@ -1657,10 +1718,13 @@ async function loadBrowse(append = false) {
       $('#picks-label').hidden = r.reason === 'no-likes' || !r.items.length;
     }
     if (r.reason === 'no-likes' && one === 'foryou') {
-      show('#browse-msg', "Rate a few things you've seen, above 0 for what you liked and below 0 for what you didn't, and suggestions built from your ratings show up here.");
+      show('#browse-msg', "Rate a few things you've seen, above 0 for what you liked and below 0 for what you didn't, and suggestions built from your ratings show up here. Or tell it what you like up front in Settings, under Your taste.");
+      $('#browse-settings').hidden = false;
+      $('#browse-settings').dataset.to = 'taste-card';
       return;
     }
-    let list = r.items.map((i) => (i.because ? { ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }
+    let list = r.items.map((i) => (i.because?.pref ? { ...i, role: i.because.pref }
+      : i.because ? { ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }
       : i.comesOn ? { ...i, role: `Out ${fmtShortDay(i.comesOn)}` } : i));
     // A later page of several categories can repeat a title an earlier one showed.
     if (cats.length > 1) {
@@ -1932,6 +1996,7 @@ function renderStatus() {
   $('#list-count').textContent = total || '';
   document.body.classList.toggle('has-services', status.services.length > 0);
   if (document.activeElement !== $('#my-name')) $('#my-name').value = status.name ?? '';
+  renderTaste();
 }
 
 function refresh() {
@@ -1972,7 +2037,7 @@ async function pasteList(text) {
     providerChoices = [];
     await loadProviders();
     loadLogos();
-    if (view === 'find') openCategory(r.ratings ? 'foryou' : 'true-crime');
+    if (view === 'find') openCategory(r.ratings || hasTasteSet() ? 'foryou' : 'true-crime');
   } catch {
     $('#paste-msg').hidden = false;
     show('#paste-msg', "That's not a list yet. On the old address, tap Copy my list first.", true);
