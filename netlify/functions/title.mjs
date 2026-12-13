@@ -31,9 +31,13 @@ export function exactLinks(params) {
   return out;
 }
 
-// Where it streams, as logo tiles: each opens the title on that service when the sharer's phone knew the exact link,
-// else the list of every way to watch (TMDB's page, from JustWatch).
-export function tilesFor(providers, links) {
+// Where it streams, as logo tiles. The big services come first, most popular first; live-TV bundles (fubo,
+// YouTube TV...) don't get a tile. A tile opens the title on that service when the sharer's phone knew
+// the exact link, else the list of every way to watch (TMDB's page, from JustWatch). `logos` fills in a service's logo
+// when TMDB's list for this title doesn't carry one, by service id.
+const ORDER = ['netflix', 'prime', 'disney', 'hbo', 'hulu', 'apple', 'peacock', 'paramount', 'starz', 'pbs'];
+const LIVE_TV = /fubo|youtube tv|sling|philo|directv|live tv|spectrum|vidgo/i;
+export function tilesFor(providers, links, logos = {}) {
   const seen = new Set();
   const tiles = [];
   for (const p of providers?.list ?? []) {
@@ -41,10 +45,14 @@ export function tilesFor(providers, links) {
     const key = id ?? brand(p.provider_name);
     if (seen.has(key)) continue;
     seen.add(key);
-    tiles.push({ name: NAMES[id] ?? p.provider_name.replace(/\s+(amazon channel|apple tv channel)$/i, ''), logo: p.logo_path, href: (id && links[id]) || providers.link || null, exact: !!(id && links[id]) });
+    tiles.push({ id, name: NAMES[id] ?? p.provider_name.replace(/\s+(amazon channel|apple tv channel)$/i, ''), logo: p.logo_path, live: !id && LIVE_TV.test(p.provider_name), href: (id && links[id]) || providers.link || null, exact: !!(id && links[id]) });
   }
-  for (const [id, href] of Object.entries(links)) if (!seen.has(id)) tiles.push({ name: NAMES[id] ?? id, logo: null, href, exact: true });
-  return tiles.slice(0, 6);
+  for (const [id, href] of Object.entries(links)) if (!seen.has(id)) tiles.push({ id, name: NAMES[id] ?? id, logo: null, live: false, href, exact: true });
+  for (const t of tiles) if (!t.logo && t.id) t.logo = logos[t.id] ?? null;
+  const rank = (t) => (t.id ? ORDER.indexOf(t.id) : ORDER.length + (t.live ? 1 : 0));
+  // One tap first, then the popular services in order; unknown ones keep TMDB's order.
+  const sorted = tiles.map((t, i) => ({ t, i })).sort((a, b) => Number(b.t.exact) - Number(a.t.exact) || rank(a.t) - rank(b.t) || a.i - b.i).map(({ t }) => t);
+  return sorted.filter((t) => !t.live).slice(0, 6);
 }
 
 // What a TMDB title record gives us, as the few fields the page needs.
@@ -66,7 +74,7 @@ export function shape(type, d) {
 
 // The whole page. `t` is shape()'s answer, or null when TMDB had nothing (the page still works, just plain).
 // `from` is the sharer's name, `tiles` where it streams (tilesFor).
-export function page(t, { type, id, from = '', tiles = [], region = 'US' }) {
+export function page(t, { type, id, from = '', tiles = [], region = 'US', more = null }) {
   const url = `${SITE}/t/${type}/${id}`;
   const who = cleanName(from);
   const name = t ? `${t.title}${t.year ? ` (${t.year})` : ''}` : 'Have You Seen...';
@@ -81,7 +89,8 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US' }) {
   const wide = t?.backdrop ? `${IMG}/w1280${t.backdrop}` : null;
   const image = wide ?? (t?.poster ? `${IMG}/w780${t.poster}` : `${SITE}/icon-512.png`);
   const card = wide ? 'summary_large_image' : 'summary';
-  const tile = (x) => `<a class="svc${x.exact ? ' exact' : ''}" href="${esc(x.href ?? '#')}"${x.href ? ' rel="noopener"' : ''}>${x.logo ? `<img src="${esc(`${IMG}/w92${x.logo}`)}" alt="">` : `<span class="nologo">${esc(x.name.slice(0, 2))}</span>`}<span>${esc(x.name)}</span>${x.exact ? '<em>Open</em>' : ''}</a>`;
+  const tile = (x) => `<a class="svc${x.exact ? ' exact' : ''}" href="${esc(x.href ?? '#')}"${x.href ? ' rel="noopener"' : ''}>${x.logo ? `<img src="${esc(`${IMG}/w92${x.logo}`)}" alt="">` : `<span class="nologo">${esc(x.name.slice(0, 2))}</span>`}<span>${esc(x.name)}</span>${x.exact ? '<em>▶ Watch</em>' : ''}</a>`;
+  const oneTap = tiles.some((x) => x.exact);
   return `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -120,11 +129,13 @@ h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transfor
 .svc{display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;color:#fff;text-decoration:none;font-size:.72rem;font-weight:600;text-align:center}
 .svc img,.nologo{width:60px;height:60px;border-radius:13px;display:grid;place-items:center;background:#222;font-weight:800}
 .svc.exact img,.svc.exact .nologo{box-shadow:0 0 0 2px #ffd400}
+.one{display:flex;flex-direction:column;gap:3px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#ffd400;color:#111}.one b{font:900 1.15rem/1.1 system-ui;letter-spacing:.02em;text-transform:uppercase}.one span{font-size:.82rem;font-weight:600}
 .svc em{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#111;background:#ffd400;border-radius:4px;padding:2px 5px;margin-top:-2px}
-.go{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
-.big{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 10px 14px;border-radius:16px;background:#1b1b1b;border:1.5px solid #333;color:#fff;text-decoration:none;font-weight:800;font-size:.9rem;text-align:center}
-.big img,.big svg{width:64px;height:64px;border-radius:15px}
-.big.app{border-color:#ffd400}
+.more{margin:-14px 0 24px}.more a{color:#ffd400;font-weight:700;font-size:.88rem}
+.go{margin-top:6px}
+.big{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:#1b1b1b;border:1.5px solid #333;color:#fff;text-decoration:none;font-weight:800;font-size:.9rem;text-align:center}
+.big img{width:52px;height:52px;border-radius:12px}
+.big.app{border-color:#ffd400}.big small{display:block;margin-top:2px;font-weight:600;font-size:.72rem;color:#999}
 .fine{margin-top:22px;color:#888;font-size:.78rem}
 </style></head>
 <body><div class="bg"></div><main>
@@ -135,10 +146,11 @@ ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w34
 ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;color:#999">TMDB</span></p>` : ''}
 </div></div>
 <p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>Have You Seen...</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
-${tiles.length ? `<h2>Streaming on · ${esc(region)}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
+${oneTap ? `<div class="one"><b>▶ One tap to watch</b><span>Opens it right in the streaming app. No searching.</span></div>` : ''}
+${tiles.length ? `${oneTap ? '' : `<h2>Streaming on · ${esc(region)}</h2>`}<div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
+${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">${tiles.length ? 'Every way to watch, rent or buy' : 'Where to watch, rent or buy'} ›</a></p>` : ''}
 <div class="go">
-<a class="big app" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a>
-<a class="big web" href="${esc(SITE)}/"><svg viewBox="0 0 64 64" fill="none" stroke="#ffd400" stroke-width="3.2" stroke-linecap="round"><circle cx="32" cy="32" r="22"/><ellipse cx="32" cy="32" rx="9" ry="22"/><path d="M10 32h44M13 20h38M13 44h38"/></svg>Use it on the web</a>
+<a class="big app" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt=""><span>Get the app<small>Free on iPhone</small></span></a>
 </div>
 <p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.</p>
 </main></body></html>`;
@@ -157,11 +169,15 @@ export default async (req) => {
   const links = exactLinks(u.searchParams);
   const key = process.env.TMDB_KEY || BUILT_IN_KEY;
   const get = async (path) => { try { const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${key}`); return r.ok ? await r.json() : null; } catch { return null; } };
-  const [d, w] = await Promise.all([get(`${type}/${id}?language=en-US`), get(`${type}/${id}/watch/providers`)]);
+  // A service's logo, for a tile whose service TMDB's list for this title doesn't mention (only asked for when there are exact links).
+  const logoList = async () => (Object.keys(links).length ? (await get(`watch/providers/${type}?watch_region=${region}`))?.results ?? [] : []);
+  const [d, w, all] = await Promise.all([get(`${type}/${id}?language=en-US`), get(`${type}/${id}/watch/providers`), logoList()]);
+  const logos = {};
+  for (const p of all) { const sid = serviceId(p.provider_name); if (sid && p.logo_path && !logos[sid]) logos[sid] = p.logo_path; }
   const t = shape(type, d);
   const here = w?.results?.[region];
   const providers = here && { link: here.link ?? null, list: [...(here.flatrate ?? []), ...(here.free ?? []), ...(here.ads ?? [])] };
-  return html(page(t, { type, id, from: u.searchParams.get('from') ?? '', tiles: tilesFor(providers, links), region }));
+  return html(page(t, { type, id, from: u.searchParams.get('from') ?? '', tiles: tilesFor(providers, links, logos), region, more: providers?.link ?? null }));
 };
 
 export const config = { path: '/t/:type/:id' };
