@@ -89,7 +89,10 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
   const wide = t?.backdrop ? `${IMG}/w1280${t.backdrop}` : null;
   const image = wide ?? (t?.poster ? `${IMG}/w780${t.poster}` : `${SITE}/icon-512.png`);
   const card = wide ? 'summary_large_image' : 'summary';
-  const tile = (x) => `<a class="svc${x.exact ? ' exact' : ''}" href="${esc(x.href ?? '#')}"${x.href ? ' rel="noopener"' : ''}>${x.logo ? `<img src="${esc(`${IMG}/w92${x.logo}`)}" alt="">` : `<span class="nologo">${esc(x.name.slice(0, 2))}</span>`}<span>${esc(x.name)}</span>${x.exact ? '<em>▶ Watch</em>' : ''}</a>`;
+  const tile = (x) => {
+    const logo = x.logo ? `<img src="${esc(`${IMG}/w92${x.logo}`)}" alt="">` : `<span class="nologo">${esc(x.name.slice(0, 2))}</span>`;
+    return `<a class="svc${x.exact ? ' exact' : ''}" href="${esc(x.href ?? '#')}"${x.href ? ' rel="noopener"' : ''}><span class="lg">${logo}${x.exact ? '<i class="play"></i>' : ''}</span><span>${esc(x.name)}</span></a>`;
+  };
   const oneTap = tiles.some((x) => x.exact);
   return `<!DOCTYPE html>
 <html lang="en"><head>
@@ -116,7 +119,8 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
 main{position:relative;max-width:560px;margin:0 auto;padding:22px 20px 40px}
 .top{display:flex;align-items:center;gap:12px;margin:0 0 24px}
 .top img{width:40px;height:40px;border-radius:9px;flex:none}
-.top p{margin:0;font-weight:800;font-size:1.05rem;line-height:1.2}.top b{color:#ffd400}
+.top p{margin:0;flex:1;min-width:0;font-weight:800;font-size:1.05rem;line-height:1.2}
+.getapp{flex:none;padding:8px 13px;border-radius:999px;background:#ffd400;color:#111;font:800 .78rem/1 system-ui;text-decoration:none;white-space:nowrap}.top b{color:#ffd400}
 .top small{display:block;margin-top:2px;font:700 .62rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
 .row{display:flex;gap:16px;align-items:flex-end}
 .poster{width:128px;flex:none;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.5);aspect-ratio:2/3;background:#222}
@@ -125,33 +129,26 @@ h1{margin:0;font:800 1.9rem/1.08 system-ui;letter-spacing:-.02em}
 .score{margin:6px 0 0;font-weight:700;color:#ffd400}
 p.about{margin:22px 0 24px;color:#ddd}
 h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
+.one{color:#ffd400}
 .svcs{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
 .svc{display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;color:#fff;text-decoration:none;font-size:.72rem;font-weight:600;text-align:center}
+.lg{position:relative;display:block;width:60px;height:60px}
 .svc img,.nologo{width:60px;height:60px;border-radius:13px;display:grid;place-items:center;background:#222;font-weight:800}
+.play{position:absolute;left:50%;top:50%;width:0;height:0;margin:-13px 0 0 -8px;border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent rgba(255,255,255,.62);filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
 .svc.exact img,.svc.exact .nologo{box-shadow:0 0 0 2px #ffd400}
-.one{display:flex;flex-direction:column;gap:3px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#ffd400;color:#111}.one b{font:900 1.15rem/1.1 system-ui;letter-spacing:.02em;text-transform:uppercase}.one span{font-size:.82rem;font-weight:600}
-.svc em{font-style:normal;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#111;background:#ffd400;border-radius:4px;padding:2px 5px;margin-top:-2px}
 .more{margin:-14px 0 24px}.more a{color:#ffd400;font-weight:700;font-size:.88rem}
-.go{margin-top:6px}
-.big{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:#1b1b1b;border:1.5px solid #333;color:#fff;text-decoration:none;font-weight:800;font-size:.9rem;text-align:center}
-.big img{width:52px;height:52px;border-radius:12px}
-.big.app{border-color:#ffd400}.big small{display:block;margin-top:2px;font-weight:600;font-size:.72rem;color:#999}
 .fine{margin-top:22px;color:#888;font-size:.78rem}
 </style></head>
 <body><div class="bg"></div><main>
-<div class="top"><img src="${SITE}/icon-192.png" alt=""><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p></div>
+<div class="top"><img src="${SITE}/icon-192.png" alt=""><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}">Get the app</a></div>
 ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w342${t.poster}`)}" alt="">` : ''}<div>
 <h1>${esc(t.title)}</h1>
 <p class="meta">${esc([t.year, line].filter(Boolean).join(' · '))}</p>
 ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;color:#999">TMDB</span></p>` : ''}
 </div></div>
 <p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>Have You Seen...</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
-${oneTap ? `<div class="one"><b>▶ One tap to watch</b><span>Opens it right in the streaming app. No searching.</span></div>` : ''}
-${tiles.length ? `${oneTap ? '' : `<h2>Streaming on · ${esc(region)}</h2>`}<div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
-${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">${tiles.length ? 'Every way to watch, rent or buy' : 'Where to watch, rent or buy'} ›</a></p>` : ''}
-<div class="go">
-<a class="big app" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt=""><span>Get the app<small>Free on iPhone</small></span></a>
-</div>
+${tiles.length ? `<h2${oneTap ? ' class="one"' : ''}>${oneTap ? '▶ One tap to watch' : `Streaming on · ${esc(region)}`}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
+${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">Every way to watch ›</a></p>` : ''}
 <p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.</p>
 </main></body></html>`;
 }
