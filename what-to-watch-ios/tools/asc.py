@@ -386,10 +386,7 @@ def store(bundle):
     rd = _one('appStoreVersions/%s/appStoreReviewDetail' % vid)
     a = {'notes': REVIEW_NOTES, 'demoAccountRequired': False}
     if rd: call('PATCH', 'appStoreReviewDetails/' + rd['id'], {'data': {'type': 'appStoreReviewDetails', 'id': rd['id'], 'attributes': a}}, soft=True)
-    else:
-        rd = (call('POST', 'appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': a,
-              'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}}, soft=True) or {}).get('data')
-    rd = _one('appStoreVersions/%s/appStoreReviewDetail' % vid)
+    # (Apple won't make the record without the contact, so until it is typed in App Store Connect the notes wait.)
     if not rd or not all((rd['attributes'].get(k) or '').strip() for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')):
         missing.append('App Review contact (name, phone, email)')
 
@@ -404,6 +401,28 @@ def store(bundle):
     if shots.get('APP_IPAD_PRO_3GEN_129', 0) < 1: missing.append('iPad screenshots')
     missing.append('App Privacy answers (App Store Connect only)')
     _summary('### Store listing filled in for version %s.\n\nStill missing: %s' % (v['attributes'].get('versionString'), '; '.join(missing)))
+    if os.environ.get('SUBMIT', '').lower() == 'yes':
+        left = [m for m in missing if not m.startswith('App Privacy')]
+        if left:
+            _summary('### Not submitted: %s' % '; '.join(left)); raise SystemExit(2)
+        submit(app_id, vid)
+
+def submit(app_id, vid):
+    """Send the version to App Review. Only runs when asked (SUBMIT=yes). Apple's own checks (like the App Privacy answers) can still refuse it."""
+    subs = call('GET', 'apps/%s/reviewSubmissions?limit=20' % app_id)['data']
+    sub = next((x for x in subs if x['attributes'].get('state') == 'READY_FOR_REVIEW'), None)
+    if not sub:
+        sub = call('POST', 'reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'},
+                   'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}}}}})['data']
+    items = call('GET', 'reviewSubmissions/%s/items?limit=20' % sub['id'])['data']
+    if not items:
+        call('POST', 'reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {
+            'reviewSubmission': {'data': {'type': 'reviewSubmissions', 'id': sub['id']}},
+            'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}}}}})
+    r = call('PATCH', 'reviewSubmissions/' + sub['id'], {'data': {'type': 'reviewSubmissions', 'id': sub['id'], 'attributes': {'submitted': True}}}, soft=True)
+    if r is None:
+        _summary('### Apple did not accept the submission. The reason is in the log.'); raise SystemExit(2)
+    _summary('### Submitted to App Review. State: %s' % r['data']['attributes'].get('state'))
 
 if __name__ == '__main__':
     cmd = sys.argv[1]

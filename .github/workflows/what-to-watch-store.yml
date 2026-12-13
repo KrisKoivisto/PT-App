@@ -3,6 +3,11 @@ name: What to Watch App Store listing
 # It never sends anything to Apple's review. Run by hand; it is a few seconds on a Linux runner, not a Mac run.
 on:
   workflow_dispatch:
+    inputs:
+      submit:
+        description: Type yes to also send the version to Apple's App Review (leave blank to only fill the listing)
+        required: false
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -30,4 +35,6 @@ jobs:
           echo "ASC_ISSUER_ID=$ASC_ISSUER_ID" >> "$GITHUB_ENV"
           python3 -m pip install --quiet pyjwt cryptography
       - name: Fill in the listing
+        env:
+          SUBMIT: ${{ inputs.submit }}
         run: python3 tools/asc.py store "$BUNDLE_ID"
