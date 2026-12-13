@@ -43,6 +43,8 @@ const PATHS = {
   back: '<path d="m15 5-7 7 7 7"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  // the iOS share glyph: a box with an arrow leaving the top
+  share: '<path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M7 10.5H6a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1"/>',
   // a clock: Watch later (ASAP, Rainy day, or Not sure)
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
 };
@@ -207,6 +209,20 @@ function repaintTags() {
   if (!block) return;
   block.querySelector('.leaves')?.remove();
   block.querySelector('.rent, .all-ways, .source')?.insertAdjacentHTML('beforebegin', leavesLine(it));
+}
+
+// Share a title: the phone's share sheet with a link to its page on the website. That page carries the
+// poster, title and a line about it, so Messages and the rest show a proper preview, and it has a Get the app button.
+// With no share sheet (a browser on a computer) the link is copied instead.
+const SHARE_BASE = 'https://what-to-watch-kk.netlify.app';
+async function shareTitle(it) {
+  if (!it?.tmdbId) return;
+  const url = `${SHARE_BASE}/t/${it.type === 'tv' ? 'tv' : 'movie'}/${it.tmdbId}`;
+  const text = `Have you seen ${it.title}${it.year ? ` (${it.year})` : ''}?`;
+  try {
+    if (navigator.share) { await navigator.share({ title: it.title, text, url }); return; }
+  } catch (err) { if (err?.name === 'AbortError') return; } // closing the sheet isn't a failure
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied.'); } catch { toast(url); }
 }
 
 // --- poster tiles --------------------------------------------------------------
@@ -437,6 +453,7 @@ function titleView(view) {
         <h2>${esc(it.title)}</h2>
         <p class="meta">${esc(meta)}</p>
         ${it.voteCount >= 50 ? `<p class="score">${icon('star', true)} ${it.voteAverage.toFixed(1)} <span>TMDB</span></p>` : ''}
+        <button type="button" class="share-btn" data-share aria-label="Share ${esc(it.title)}">${icon('share')}<span>Share</span></button>
       </div>
     </div>
 
@@ -911,6 +928,7 @@ document.addEventListener('click', async (e) => {
   try {
     if (q) return await quick(q.closest('.tile').dataset.key, q.dataset.quick, q.closest('.tile'));
     if (a) return await (['seen', 'want', 'later', 'pass'].includes(a.dataset.act) ? quick : act)(stack.at(-1).key, a.dataset.act);
+    if (e.target.closest('#sheet-body [data-share]')) return shareTitle(items.get(stack.at(-1).key));
     if (e.target.closest('#sheet-body [data-interest-clear]')) return setInterest(stack.at(-1).key, null);
     // ASAP / Rainy day / Not sure on the detail screen: tap one to set it, tap the lit one to clear it.
     const w = e.target.closest('#sheet-body [data-when]');

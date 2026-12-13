@@ -683,3 +683,8 @@ body { overflow-x: clip; }
 .svc-nudge-btns { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
 .svc-nudge button { font: inherit; font-weight: 700; color: var(--fg); padding: 7px 12px; border-radius: 8px; border: 1px solid var(--fg); background: var(--surface); }
 .svc-nudge .link-btn { border: 0; background: none; padding: 7px 0; font-weight: 500; color: var(--muted); text-decoration: underline; }
+
+/* Share, under the title on the detail screen. */
+.share-btn { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 11px; border-radius: 999px; border: 1.5px solid var(--fg); background: var(--surface); color: var(--fg); font: 800 .8rem/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
+.share-btn .i { width: 17px; height: 17px; }
+.share-btn:active { transform: scale(.96); }
