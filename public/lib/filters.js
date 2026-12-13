@@ -1,4 +1,5 @@
 import { brand } from './titles.js';
+import { sinceDate } from './taste.js';
 
 // Sort and filter choices for Find. Categories turn them into TMDB discover
 // parameters; search and More like this apply them to results already loaded.
@@ -113,6 +114,9 @@ export function discoverParams(view, type, profile, now = new Date()) {
     if (range.gte) p[`${date}.gte`] = range.gte;
     if (range.lte) p[`${date}.lte`] = range.lte;
   }
+  // "Nothing before 2000" (Settings > Your taste): a floor on when it first came out.
+  const since = sinceDate(profile?.taste, view.released);
+  if (since && !(p[`${date}.gte`] >= since)) p[`${date}.gte`] = since;
 
   const svc = wantedServices(view, profile);
   if (svc?.ids.length) {
@@ -139,7 +143,9 @@ export function rankOf(sort) {
 export function applyView(items, view, profile, { sort = true, now = new Date() } = {}) {
   const svc = wantedServices(view, profile);
   const range = dateRange(view.released, now);
+  const since = sinceDate(profile?.taste, view.released);
   const out = items.filter((i) => {
+    if (since && !((i.releaseDate ?? '') >= since)) return false;
     if (svc) {
       const on = [...(i.stream ?? []), ...(i.free ?? [])];
       if (!on.some((p) => svc.ids.includes(p.id) || svc.brands.includes(brand(p.name)))) return false;

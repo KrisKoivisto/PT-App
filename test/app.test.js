@@ -1799,3 +1799,81 @@ test('your name for shared links: saved, trimmed, and \'\' means skipped', () =>
   api.settings({ region: 'US' });
   assert.equal(api.status().name, '', 'other settings leave it alone');
 });
+
+test('TASTE: what you tell it up front is cleaned, kept, synced and backed up', async () => {
+  const { cleanTaste, hasTaste, sinceDate, emptyTaste } = await import('../public/lib/taste.js');
+  assert.deepEqual(cleanTaste(null), emptyTaste());
+  const t = cleanTaste({ since: 2000, genres: ['crime', 'crime', 'x y', 5], subs: ['crime:heist', 'bad'], actors: [{ id: 902, name: '  Marcus <b>Bell ', profile: '/p.jpg' }, { id: 902, name: 'Dup' }, { id: 'x', name: 'No' }, { id: 3, name: '' }] });
+  assert.deepEqual(t, { since: 2000, genres: ['crime'], subs: ['crime:heist'], actors: [{ id: 902, name: 'Marcus b Bell', profile: '/p.jpg' }] });
+  assert.equal(cleanTaste({ since: 1999 }).since, 0, 'only the offered years');
+  assert.equal(hasTaste({ since: 2000 }), false, 'a year alone is a filter, not a taste to start from');
+  assert.equal(hasTaste(t), true);
+  assert.equal(sinceDate({ since: 2000 }, 'any'), '2000-01-01');
+  assert.equal(sinceDate({ since: 2000 }, 'classic'), null, 'asking for Before 2000 wins');
+
+  const store = memStore('sample');
+  const api = createApi({ store, fetchImpl: demoFetch });
+  assert.deepEqual(api.status().taste, emptyTaste());
+  api.settings({ taste: { since: 2010, genres: ['crime'], actors: [{ id: 902, name: 'Marcus Bell' }] } });
+  assert.equal(api.status().taste.since, 2010);
+  assert.equal(store.saved.profile.taste.actors[0].name, 'Marcus Bell');
+  const again = createApi({ store, fetchImpl: demoFetch });
+  assert.deepEqual(again.status().taste.genres, ['crime']);
+  const back = createApi({ store: memStore('sample'), fetchImpl: demoFetch });
+  back.importData(api.exportData());
+  assert.equal(back.status().taste.since, 2010);
+
+  assert.deepEqual((await api.people('a')).people, [], 'two letters at least');
+  const found = (await api.people('Marcus')).people;
+  assert.deepEqual(found.map((p) => p.name), ['Marcus Bell']);
+});
+
+test('TASTE: "nothing before 2000" is a floor on everything', () => {
+  const profile = { taste: { since: 2000 }, region: 'US', services: [] };
+  const open = openView();
+  assert.equal(discoverParams(open, 'movie', profile)['primary_release_date.gte'], '2000-01-01');
+  assert.equal(discoverParams(open, 'tv', profile)['first_air_date.gte'], '2000-01-01');
+  // A narrower range already past the floor stays as it is.
+  assert.ok(discoverParams({ ...open, released: 'five' }, 'movie', profile)['primary_release_date.gte'] > '2000-01-01');
+  assert.equal(discoverParams({ ...open, released: 'classic' }, 'movie', profile)['primary_release_date.gte'], undefined);
+  assert.equal(discoverParams(open, 'movie', { region: 'US', services: [] })['primary_release_date.gte'], undefined);
+  const items = [{ title: 'Old', releaseDate: '1994-03-01' }, { title: 'New', releaseDate: '2003-01-01' }, { title: 'None' }];
+  assert.deepEqual(applyView(items, open, profile, { sort: false }).map((i) => i.title), ['New']);
+  assert.equal(applyView(items, open, { region: 'US', services: [] }, { sort: false }).length, 3);
+});
+
+test('TASTE: Picked for you starts from your taste, and your ratings still lead', async () => {
+  const api = createApi({ store: memStore('sample'), fetchImpl: demoFetch });
+  assert.equal((await api.forYou()).reason, 'no-likes');
+
+  // Cold start: favorite actor only.
+  api.settings({ taste: { actors: [{ id: 902, name: 'Marcus Bell' }] } });
+  let r = await api.forYou();
+  assert.equal(r.reason, undefined);
+  assert.ok(r.items.length > 0);
+  assert.ok(r.items.every((i) => i.because.pref === 'With Marcus Bell'));
+  assert.ok(r.items.some((i) => i.title === 'The Man Who Sold the Bridge'), 'his film is in');
+
+  // A genre kind (Crime > Heists): heist titles come first and say why.
+  api.settings({ taste: { genres: ['crime'], subs: ['crime:heist'] } });
+  r = await api.forYou();
+  assert.ok(r.items.length > 0);
+  const heists = r.items.filter((i) => i.because.pref === 'Crime › Heists').map((i) => i.title);
+  assert.ok(heists.includes('Heist Week') || heists.includes('The Vault Under Fifth Street'));
+  assert.ok(r.items.every((i) => i.type !== undefined && !i.mine?.reaction));
+
+  // The year floor applies to all of it.
+  api.settings({ taste: { since: 2020, genres: ['crime'] } });
+  r = await api.forYou();
+  assert.ok(r.items.length > 0);
+  assert.ok(r.items.every((i) => i.releaseDate >= '2020-01-01'));
+  assert.ok(!r.items.some((i) => i.title === 'Getaway Driver'), 'a 2019 film is out');
+
+  // With ratings, those still lead; taste adds its own picks beside them.
+  api.settings({ taste: { genres: [], subs: [], actors: [{ id: 902, name: 'Marcus Bell' }] } });
+  await api.mark({ list: 'ratings', type: 'movie', tmdbId: 101, score: 9 }); // bank heist doc
+  r = await api.forYou();
+  assert.equal(r.items[0].because.title, 'The Vault Under Fifth Street', 'your rating still ranks first');
+  assert.ok(r.items.some((i) => i.because.pref === 'With Marcus Bell'), 'and his work comes in alongside');
+  assert.ok(!r.items.some((i) => i.tmdbId === 101 && i.type === 'movie'), 'nothing you already rated');
+});

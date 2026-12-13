@@ -4,6 +4,8 @@ import { detail, matchesKind } from './browse.js';
 import { cleanView, applyView, discoverParams } from './filters.js';
 import { GENERIC, moodFactor, isMood, isCommon, idf } from './similar.js';
 import { scoreOf } from './mine.js';
+import { hasTaste } from './taste.js';
+import { tastePicks, tasteFit } from './tastepicks.js';
 
 const MIN_VOTES = { movie: 50, tv: 15 };
 // Titles from the past year haven't had time to collect votes; a lower bar lets them in.
@@ -32,7 +34,17 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     .filter((x) => x.s && x.r.tmdbId)
     .sort((a, b) => Math.abs(b.s) - Math.abs(a.s))
     .slice(0, 40);
-  if (!rated.some((x) => x.s > 0)) return { items: [], reason: 'no-likes' };
+  // What you told us you like (Settings > Your taste): favorite actors, genres and kinds.
+  const taste = hasTaste(profile.taste) ? tastePicks(tmdb, profile).catch(() => null) : null;
+  if (!rated.some((x) => x.s > 0)) {
+    // Nothing rated yet: your taste on its own is enough to start from.
+    const t = await taste;
+    if (!t?.items.length) return { items: [], reason: 'no-likes' };
+    const hotT = (x) => x.taste.score * (1 + 0.1 * Math.log10(1 + (x.popularity ?? 0)));
+    const items = t.items.sort((a, b) => hotT(b) - hotT(a)).slice(0, limit)
+      .map(({ taste: f, ...i }) => ({ ...i, match: f.score, because: { pref: f.pref } }));
+    return { items };
+  }
 
   // A pass you scored below 0 is a soft dislike: half its number (a -10 pass
   // counts like a -5 rating), the 15 lowest. It only ever pushes away; a
@@ -161,14 +173,28 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
   const genreWeight = new Map();
   for (const t of titles) for (const g of t.genres) genreWeight.set(g, (genreWeight.get(g) ?? 0) + t.s / 10);
 
+  const tp = await taste;
   const scored = items.map((i) => {
     const pulls = liked.map((t) => ({ t, v: (t.s / 10) * like(i, t) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
     if (!pulls.length) return null;
     const pull = pulls[0].v + 0.25 * pulls.slice(1).reduce((sum, x) => sum + x.v, 0);
     const push = disliked.reduce((sum, t) => sum + (-t.s / 10) * like(i, t), 0);
     const genrePush = 0.15 * (i.genres ?? []).reduce((sum, g) => sum + Math.min(0, genreWeight.get(g) ?? 0), 0);
-    return { ...i, match: pull - push + genrePush, because: { title: pulls[0].t.title, score: pulls[0].t.s } };
+    // Your taste lifts what already matches your ratings.
+    const base = pull - push + genrePush;
+    const lift = tp && base > 0 ? 1 + tasteFit(i, tp.taste, tp.cast).score : 1;
+    return { ...i, match: base * lift, because: { title: pulls[0].t.title, score: pulls[0].t.s } };
   }).filter(Boolean);
+
+  // And titles that fit your taste but share nothing with your ratings come in alongside.
+  if (tp) {
+    const have = new Set(scored.map((x) => `${x.type}:${x.tmdbId}`));
+    const top = Math.max(0, ...scored.map((x) => x.match)) || 1;
+    const extra = tp.items.filter((x) => !have.has(`${x.type}:${x.tmdbId}`) && x.taste.score > 0)
+      .sort((a, b) => b.taste.score - a.taste.score || (b.popularity ?? 0) - (a.popularity ?? 0))
+      .slice(0, Math.ceil(limit * 0.4));
+    for (const { taste: f, ...i } of extra) scored.push({ ...i, match: top * (0.45 + 0.5 * f.score), because: { pref: f.pref } });
+  }
 
   // Real matches only: still ahead after the push back, and close to the best.
   const best = Math.max(0, ...scored.map((x) => x.match));

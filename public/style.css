@@ -692,3 +692,15 @@ body { overflow-x: clip; }
 #name-input, #my-name { width: 100%; padding: 13px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 1rem; }
 #name-input { margin: 4px 0 14px; }
 .name-skip { display: block; margin: 12px auto 0; padding: 8px; }
+
+/* --- your taste (Settings) --- */
+.taste-h { margin: 16px 0 8px; font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+#taste-card .chips.wrap { gap: 8px; }
+#taste-card .chips button { padding: 7px 14px; border-radius: 999px; }
+#taste-card .chips .svc { padding: 4px 12px 4px 4px; }
+#taste-card .chips .svc.x::after { content: "\00d7"; margin-left: 4px; color: var(--muted); font-size: 1.05rem; line-height: 1; }
+#taste-card .chips .svc i { width: 22px; height: 22px; border-radius: 50%; background: var(--raised); display: inline-grid; place-items: center; flex: none; font-weight: 700; font-size: .56rem; line-height: 1; letter-spacing: -.02em; font-style: normal; color: var(--soft); }
+#taste-card .chips .svc img { border-radius: 50%; }
+.taste-sub { margin: 12px 0 0; font-size: .8rem; color: var(--soft); }
+.taste-sub b { color: var(--fg); }
+#taste-card #taste-q { width: 100%; margin: 10px 0 8px; box-sizing: border-box; }

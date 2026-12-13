@@ -4,11 +4,12 @@ import { browse, comingSoon, listed, topPicks, search, detail, CATEGORIES, subsO
 import { lastAired, newSeason, ONGOING } from './seasons.js';
 import { moreLikeThis } from './similar.js';
 import { forYou } from './foryou.js';
+import { cleanTaste, emptyTaste } from './taste.js';
 import { cleanView, defaultView, openView, applyView, unionItems } from './filters.js';
 import { createSync, encodeSeen, encodeInterest, REMOTE_OF } from './sync.js';
 import { REACTIONS, annotate, reactionOfScore, scoreOf } from './mine.js';
 
-export const defaultProfile = () => ({ newDefaults: true, region: 'US', kind: 'all', view: defaultView(), services: [], serviceBrands: [], ratings: [], watchlist: [], maybe: [], passed: [] });
+export const defaultProfile = () => ({ newDefaults: true, region: 'US', kind: 'all', view: defaultView(), services: [], serviceBrands: [], taste: emptyTaste(), ratings: [], watchlist: [], maybe: [], passed: [] });
 // watchlist = "Gotta watch", maybe = "Later" (put off: not yes, not no; it
 // sinks to the bottom of Find). The old Maybe bookmark's storage, so it
 // already syncs, backs up and moves to the iPhone app.
@@ -50,7 +51,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
   const sync = readToken && store.loadSync
     ? createSync({ readToken, base: syncBase, fetchImpl, store: { load: store.loadSync, save: store.saveSync } })
     : null;
-  const prefsOf = () => ({ region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, kind: profile.kind, view: profile.view });
+  const prefsOf = () => ({ region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, kind: profile.kind, view: profile.view, taste: profile.taste });
   const queuePrefs = () => sync?.signedIn && sync.queue({ kind: 'prefs', prefs: prefsOf() });
   // The remote side of marking a title: same moves as the local lists.
   function queueMark(list, item) {
@@ -74,6 +75,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
       if (Array.isArray(p.serviceBrands)) profile.serviceBrands = p.serviceBrands;
       if (KINDS.includes(p.kind)) profile.kind = p.kind;
       if (p.view) profile.view = cleanView(p.view);
+      if (p.taste) profile.taste = cleanTaste(p.taste);
     }
     save();
   }
@@ -92,8 +94,11 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
 
     status() {
       const counts = { want: profile.watchlist.length, maybe: profile.maybe.length, seen: profile.ratings.length, passed: profile.passed.length };
-      return { hasKey: !!tmdb, ownKey: !!store.loadKey(), kind: profile.kind, view: cleanView(profile.view), region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, name: typeof profile.name === 'string' ? profile.name : null, counts };
+      return { hasKey: !!tmdb, ownKey: !!store.loadKey(), kind: profile.kind, view: cleanView(profile.view), region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, name: typeof profile.name === 'string' ? profile.name : null, taste: cleanTaste(profile.taste), counts };
     },
+
+    // Favorite actors: people matching what you typed, with photos.
+    people: async (q) => done({ people: clean(q, 60).length < 2 ? [] : await needKey().searchPeople(clean(q, 60)) }),
 
     providers: async (region = profile.region) => done(await needKey().providerList(region.toUpperCase())),
 
@@ -111,6 +116,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
       // The name friends see on a shared link: '' means "asked, would rather not say".
       if (typeof body.name === 'string') profile.name = body.name.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
       if (body.view && typeof body.view === 'object') profile.view = cleanView(body.view);
+      if (body.taste && typeof body.taste === 'object') profile.taste = cleanTaste(body.taste);
       if (Array.isArray(body.services)) {
         profile.services = body.services.map(Number).filter(Number.isInteger);
         // Names too, so "Netflix Standard with Ads" counts when you ticked Netflix.
@@ -369,6 +375,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
         region: typeof p.region === 'string' ? p.region : 'US',
         services: Array.isArray(p.services) ? p.services : [],
         serviceBrands: Array.isArray(p.serviceBrands) ? p.serviceBrands : [],
+        taste: cleanTaste(p.taste),
         ratings: Array.isArray(p.ratings) ? p.ratings : [],
         watchlist: Array.isArray(p.watchlist) ? p.watchlist : [],
         maybe: Array.isArray(p.maybe) ? p.maybe : [],

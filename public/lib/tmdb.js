@@ -65,6 +65,13 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
       return { titles: out.slice(0, 16), people: people.slice(0, 8) };
     },
 
+    // Actors matching a name, best known first (for picking favorites).
+    async searchPeople(query) {
+      const r = await get('/search/person', { query, include_adult: 'false' });
+      return (r?.results ?? []).filter((x) => !x.known_for_department || x.known_for_department === 'Acting')
+        .slice(0, 6).map((x) => ({ id: x.id, name: x.name, profile: x.profile_path ?? null }));
+    },
+
     // Top-billed cast with photos. TV uses aggregate credits so long-running
     // shows list their regulars, not just the latest season.
     credits(type, id) {

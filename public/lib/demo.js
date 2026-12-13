@@ -204,6 +204,7 @@ function route(url) {
   }
   if (path === '/discover/movie' || path === '/discover/tv') return discover(path.split('/')[2], q);
   if (path === '/search/multi') return search(q.get('query') ?? '');
+  if (path === '/search/person') return { results: search(q.get('query') ?? '').results.filter((x) => x.media_type === 'person') };
   if (path === '/search/keyword') {
     const term = (q.get('query') ?? '').toLowerCase();
     return { results: Object.entries(KEYWORDS).filter(([, n]) => n.includes(term)).map(([id, name]) => ({ id: Number(id), name })) };
