@@ -334,7 +334,7 @@ def store(bundle):
     vid = v['id']
     call('PATCH', 'appStoreVersions/' + vid, {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': LISTING['copyright'], 'releaseType': 'AFTER_APPROVAL'}}}, soft=True)
 
-    loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl', 'whatsNew')}
+    loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl')}  # no whatsNew: a first release can't have one
     locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
     en = next((l for l in locs if l['attributes'].get('locale') == 'en-US'), None)
     if en:
