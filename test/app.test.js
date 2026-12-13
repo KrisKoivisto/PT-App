@@ -1643,3 +1643,36 @@ test('LINKS: out of lookups gives {} with no request, and a 429 flags the month'
   assert.deepEqual(await lim.leaving.linksFor(NF), {});
   assert.equal(lim.calls.length, 1);
 });
+
+test('SHARE: the page behind a shared title carries the preview tags, escaped', async () => {
+  const { page, shape, default: handler } = await import('../netlify/functions/title.mjs');
+  const d = { id: 155, title: 'Tom & "Jerry" <b>', release_date: '2008-07-16', overview: 'A very long line. '.repeat(40), poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 8.46, vote_count: 900, genres: [{ name: 'Action' }, { name: 'Crime' }] };
+  const out = page(shape('movie', d), { type: 'movie', id: 155 });
+  assert.match(out, /<meta property="og:title" content="Tom &amp; &quot;Jerry&quot; &lt;b&gt; \(2008\)">/);
+  assert.match(out, /<meta property="og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w1280\/b\.jpg">/);
+  assert.match(out, /name="twitter:card" content="summary_large_image"/);
+  assert.match(out, /og:url" content="https:\/\/what-to-watch-kk\.netlify\.app\/t\/movie\/155"/);
+  assert.match(out, /★ 8\.5/);
+  assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
+  assert.match(out, /href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp">Get the app/);
+  assert.ok(out.match(/og:description" content="([^"]*)"/)[1].length <= 210, 'the description is trimmed');
+  // No backdrop: a poster, and a small card.
+  const p = page(shape('tv', { ...d, backdrop_path: null }), { type: 'tv', id: 155 });
+  assert.match(p, /og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w780\/p\.jpg"/);
+  assert.match(p, /twitter:card" content="summary"/);
+  // TMDB has nothing: still a page, with the app's own icon.
+  assert.match(page(null, { type: 'movie', id: 9 }), /og:image" content="https:\/\/what-to-watch-kk\.netlify\.app\/icon-512\.png"/);
+  // The function: bad ids are 404, good ones ask TMDB once.
+  assert.equal((await handler(new Request('https://x.test/t/movie/abc'))).status, 404);
+  assert.equal((await handler(new Request('https://x.test/t/person/5'))).status, 404);
+  const real = globalThis.fetch; let asked = '';
+  globalThis.fetch = async (u) => { asked = String(u); return new Response(JSON.stringify(d), { status: 200 }); };
+  try {
+    const r = await handler(new Request('https://x.test/t/movie/155'));
+    assert.equal(r.status, 200);
+    assert.match(asked, /api\.themoviedb\.org\/3\/movie\/155\?/);
+    assert.match(await r.text(), /og:title/);
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    assert.equal((await handler(new Request('https://x.test/t/tv/155'))).status, 200, 'TMDB down still serves the plain page');
+  } finally { globalThis.fetch = real; }
+});
