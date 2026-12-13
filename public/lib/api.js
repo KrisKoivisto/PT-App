@@ -36,7 +36,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
   if (loaded && !loaded.newDefaults) {
     const v = cleanView(profile.view);
     const o = openView();
-    if (v.sort === o.sort && v.where === o.where && v.rating === o.rating && v.released === o.released) profile.view = defaultView();
+    if ((v.sort === o.sort || v.sort === 'popular') && v.where === o.where && v.rating === o.rating && v.released === o.released) profile.view = defaultView();
     profile.newDefaults = true;
   }
   const cache = store.cache;

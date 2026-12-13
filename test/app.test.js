@@ -5,7 +5,7 @@ import { createApi, browserStore } from '../public/lib/api.js';
 import { matchCategories, CATEGORIES } from '../public/lib/browse.js';
 import { demoFetch } from '../public/lib/demo.js';
 import { reasonsFor, kindOf } from '../public/lib/reasons.js';
-import { discoverParams, applyView, cleanView, describeView, activeFilters, openView, defaultView, unionItems, comingSoonParams, COMING_DAYS } from '../public/lib/filters.js';
+import { SORTS, discoverParams, applyView, cleanView, describeView, activeFilters, openView, defaultView, unionItems, comingSoonParams, COMING_DAYS } from '../public/lib/filters.js';
 import { createServer } from '../server.js';
 import { encodeSeen, decodeSeen, encodeInterest, decodeInterest } from '../public/lib/sync.js';
 import { createTmdb } from '../public/lib/tmdb.js';
@@ -1073,6 +1073,18 @@ test('new seasons of shows you have seen', async () => {
   await assert.rejects(api.mark({ list: 'ratings', type: 'tv', tmdbId: 112, reaction: 'seen', through: -1 }), /Bad season/);
 });
 
+test('a true reset: sort All and nothing filtered, so the badge reads 0', () => {
+  const v = openView();
+  assert.deepEqual([v.sort, v.where, v.picks.length, v.rating, v.released], ['all', 'any', 0, 0, 'any']);
+  assert.equal(activeFilters(v), 0);
+  assert.equal(describeView(v), '');
+  assert.equal(SORTS.all, 'All');
+  assert.equal(Object.keys(SORTS)[0], 'all');
+  assert.equal(activeFilters(defaultView()), 3);
+  assert.equal(discoverParams(v, 'movie', { region: 'US' }).sort_by, 'popularity.desc');
+  assert.equal(cleanView({ sort: 'all', where: 'any' }).sort, 'all');
+});
+
 test('the default: top rated, past year, on the big streaming services', async () => {
   const v = cleanView({});
   assert.deepEqual([v.sort, v.where, v.rating, v.released], ['top', 'pick', 0, 'year']);
@@ -1086,14 +1098,17 @@ test('the default: top rated, past year, on the big streaming services', async (
   // ...but only once: clear it after that and it stays cleared.
   api.settings({ view: openView() });
   api = mk();
-  assert.equal(api.status().view.sort, 'popular');
+  assert.equal(api.status().view.sort, 'all');
   // Someone who'd set their own filters keeps them.
   saved = { key: 'sample', profile: { view: { ...openView(), sort: 'newest' } } };
   assert.equal(mk().status().view.sort, 'newest');
-  // Searching a name finds it even when it's older than the date filter.
+  // Searching a name finds it even when it's older than the date filter, and even when
+  // it's on none of the services picked (the poster flags it instead).
   api = mk();
   api.settings({ view: { ...defaultView(), released: 'classic' } });
   assert.ok((await api.search('Vault')).items.some((i) => i.title === 'The Vault Under Fifth Street'));
+  api.settings({ view: { ...defaultView(), picks: [{ id: 999999, name: 'Nowhere' }] } });
+  assert.ok((await api.search('Vault')).items.some((i) => i.title === 'The Vault Under Fifth Street'), 'outside the picked services still shows');
   // "These services" with none picked means anywhere.
   assert.equal(cleanView({ where: 'pick', picks: [] }).where, 'any');
 });

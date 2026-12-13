@@ -9,7 +9,7 @@ import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
 import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
-import { SORTS, RATINGS, RELEASED, defaultView, describeView, activeFilters } from './lib/filters.js';
+import { SORTS, RATINGS, RELEASED, defaultView, openView as openViewDefaults, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
 const IMG = 'https://image.tmdb.org/t/p';
@@ -135,6 +135,23 @@ function services(it) {
     .sort((a, b) => Number(b.picked) - Number(a.picked) || Number(b.yours) - Number(a.yours));
 }
 
+// The flag at a poster's top-right corner, for a title that isn't on one of your services:
+//   FREE (free or ad-supported somewhere), + (only through an extra-cost add-on, like a Prime Video
+//   Channel or YouTube TV), NOT YOURS (streams, but on a service you don't have), $ (rent or buy only).
+// Nothing when it's on yours, or when it isn't anywhere (the "Not streaming" stamp says so).
+const ADDON = /channel$|youtube tv|fubo|sling|philo|directv|live tv/i;
+function flagOf(it) {
+  const all = services(it);
+  if (all.some((p) => p.yours)) return null;
+  const free = new Set((it.free ?? []).map((p) => p.id));
+  if (all.some((p) => free.has(p.id) && !ADDON.test(p.name))) return { t: 'FREE', cls: 'free', why: 'Free to watch' };
+  if (all.length && all.every((p) => ADDON.test(p.name))) return { t: '+', cls: 'addon', why: 'Costs extra: an add-on channel' };
+  if (all.length && (status.services.length || status.serviceBrands.length)) return { t: 'NOT YOURS', cls: 'other', why: 'On a service you don\u2019t have' };
+  if (!all.length && it.rentBuy?.length) return { t: '$', cls: 'cost', why: 'Rent or buy only' };
+  return null;
+}
+const flagHtml = (it) => { const f = flagOf(it); return f ? `<b class="flag ${f.cls}" title="${esc(f.why)}">${esc(f.t)}</b>` : ''; };
+
 // "HBO Max Amazon Channel" -> "HBO Max", "Disney Plus" -> "Disney+".
 const shortName = (p) => p.name
   .replace(/\s+(amazon channel|apple tv channel|roku premium channel)$/i, '')
@@ -228,13 +245,13 @@ function tile(it) {
   const where = status.services.length || status.serviceBrands.length ? (mine.length ? mine : all.filter((p) => p.picked)) : all;
   const sub = it.role || [it.year, kindLabel(it)].filter(Boolean).join(' · ');
   return `<div class="tile${m.passed ? ' passed' : ''}" data-key="${keyOf(it)}"${it.role ? ` data-role="${esc(it.role)}"` : ''}${it.news ? ' data-news="1"' : ''}>
-    <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch">
+    <button class="poster" data-open aria-label="${esc(it.title)}: details and where to watch${flagOf(it) ? `. ${flagOf(it).why}` : ''}">
       ${it.poster ? `<img loading="lazy" draggable="false" src="${img('w500', it.poster)}" alt="">` : `<span class="noposter">${esc(it.title)}</span>`}
-      ${tagStack(it)}
+      ${tagStack(it)}${flagHtml(it)}
       <span class="stamps"><span class="kindrow"><span class="kind">${kindLabel(it)}</span></span>${where.length
         ? where.slice(0, 3).map((p) => `<span class="stamp${p.yours ? ' yours' : ''}" title="${esc(shortName(p))}">${logoImg(p)}</span>`).join('')
           + (where.length > 3 ? `<span class="stamp more">+${where.length - 3}</span>` : '')
-        : `<span class="stamp none">${all.length ? 'Not on yours' : it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
+        : flagOf(it) ? '' : `<span class="stamp none">${all.length ? 'Not on yours' : it.rentBuy?.length ? 'Rent/buy' : 'Not streaming'}</span>`}</span>
     </button>
     <div class="quick">${news ? newsButtons(m) : quickButtons(m, 'data-quick')}</div>
     <span class="t">${esc(it.title)}</span>
@@ -1300,7 +1317,14 @@ $('#panel').addEventListener('click', (e) => {
     draft.where = draft.picks.length ? 'pick' : 'any';
   } else if (b.dataset.rating) draft.rating = Number(b.dataset.rating);
   else if (b.dataset.released) draft.released = b.dataset.released;
-  else if (b.id === 'panel-reset') { draft = defaultView(); draftKind = 'all'; }
+  else if (b.id === 'panel-reset') {
+    // A true reset: sort All, any service, any rating, any year, any type. It applies right away.
+    draft = openViewDefaults();
+    draftKind = 'all';
+    api.settings({ view: draft, kind: draftKind });
+    refresh();
+    rerunFind();
+  }
   else if (b.id === 'panel-done') {
     api.settings({ view: draft, kind: draftKind });
     refresh();
@@ -1337,6 +1361,7 @@ const headingOf = (cats) => {
   return !first ? 'Categories' : rest.length ? `${catName(first)} + ${rest.length} more` : catName(first);
 };
 // Where it opens: your own picks once you've rated something; until then there's nothing to base them on.
+let filtersCleared = false; // the category sheet's Clear also reset the filters, so Done reloads
 const defaultCats = () => (status.counts.seen ? ['foryou'] : ['true-crime']);
 
 // The category is the heading; tap it for every category in one list. When
@@ -1371,7 +1396,7 @@ function renderCatSheet() {
       }).join('');
     return;
   }
-  $('#catsheet-clear').hidden = !ticked.size;
+  $('#catsheet-clear').hidden = !ticked.size && !narrowed() && status.view.sort === 'all';
   $('#cat-list').innerHTML = pickerList().map((c) => {
     const on = ticked.has(c.key);
     const drill = c.key === 'true-crime' && subsByCat[c.key]?.length;
@@ -1405,7 +1430,8 @@ function applyCatSheet() {
   const picked = [...ticked].filter((k) => order.includes(k)).sort((x, y) => order.indexOf(x) - order.indexOf(y));
   closeCatSheet();
   const cats = picked.length ? picked : defaultCats();
-  if (sameCats(cats, browseState.cats)) return;
+  if (sameCats(cats, browseState.cats) && !filtersCleared) return;
+  filtersCleared = false;
   window.scrollTo(0, 0);
   openCategories(cats);
 }
@@ -1413,7 +1439,12 @@ $('#cat-btn').addEventListener('click', () => openCatSheet());
 $('#sub-btn').addEventListener('click', () => openCatSheet(browseState.cats[0]));
 $('#catsheet').addEventListener('click', (e) => {
   if (e.target.id === 'catsheet' || e.target.closest('#catsheet-done, #catsheet-apply')) return applyCatSheet();
-  if (e.target.closest('#catsheet-clear')) { ticked.clear(); return renderCatSheet(); }
+  if (e.target.closest('#catsheet-clear')) {
+    // Clear means everything: the ticked categories, and the sort, filters and type behind them.
+    ticked.clear();
+    if (narrowed() || status.view.sort !== 'all') { api.settings({ view: openViewDefaults(), kind: 'all' }); refresh(); filtersCleared = true; }
+    return renderCatSheet();
+  }
   if (e.target.closest('#catsheet-back')) { sheetCat = null; return renderCatSheet(); }
   const d = e.target.closest('[data-drill]');
   if (d) { sheetCat = d.dataset.drill; return renderCatSheet(); }
@@ -1596,7 +1627,7 @@ function topUp() {
 const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
 const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Swipe or tap a mark and the poster moves off this screen.';
 const legend = () => (status.services.length
-  ? 'Logos = your services it\'s on. Swipe left: pass. Swipe right: seen it. Hold: watch later.'
+  ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: pass. Swipe right: seen it. Hold: watch later.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
@@ -1631,7 +1662,7 @@ async function runSearch(q) {
       renderWall('#topic-grid', r.topic.items);
     }
     const n = r.items.length + (r.topic?.items.length ?? 0) + r.people.length;
-    const why = activeFilters(status.view) ? (status.kind !== 'all' ? 'with Type on All and no filters' : 'without your filters') : 'with Type on All';
+    const why = 'with Type on All';
     const hidden = r.hiddenByKind ? ` ${r.hiddenByKind} more match${r.hiddenByKind === 1 ? 'es' : ''} ${why}.` : '';
     show('#search-msg', (n ? legend() : r.suggestions.length ? 'No titles matched, but try the category above.' : 'Nothing matched. Try fewer words, or someone in the cast.') + hidden);
   } catch (e) { if (req === searchReq) { show('#search-msg', e.message, true); $('#search-retry').hidden = false; } }
