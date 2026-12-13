@@ -2,7 +2,7 @@
 // Messages, Slack and the rest read its <meta> tags to build the preview: the title, a line about it, and a
 // wide picture from the film. A person who opens it sees the poster and two buttons: get the app, or use the web version.
 import { BUILT_IN_KEY } from '../../public/lib/config.js';
-import { SERVICES, TOP_NAMES, safeLink } from '../../public/lib/leaving.js';
+import { API_BASE, COUNTRIES, SERVICES, TOP_NAMES, pickLinks, safeLink } from '../../public/lib/leaving.js';
 import { brand } from '../../public/lib/titles.js';
 
 export const SITE = 'https://what-to-watch-kk.netlify.app';
@@ -29,6 +29,28 @@ export function exactLinks(params) {
     if (url && !out[id]) out[id] = url;
   }
   return out;
+}
+
+// One-tap links from the site's own Movie of the Night key (STREAMING_KEY in Netlify), for a share whose sender's phone had
+// none. Off without the key, in an uncovered country, or when the free plan runs out: then it's {} and the page
+// falls back to "More ways to watch". Remembered a few hours per title so a preview crawler plus a few friends
+// opening the same link cost one lookup, not many. Never throws.
+const SERVER_LINKS_TTL = 6 * 60 * 60 * 1000;
+const serverLinks = new Map();
+export async function fetchLinks(key, type, id, region, { fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now } = {}) {
+  try {
+    const r = String(region).toLowerCase();
+    if (!key || !COUNTRIES.has(r) || !['movie', 'tv'].includes(type) || !/^\d{1,9}$/.test(String(id))) return {};
+    const ck = `${r}:${type}:${id}`;
+    const hit = serverLinks.get(ck);
+    if (hit && now() - hit.at < SERVER_LINKS_TTL) return hit.links;
+    const res = await fetchImpl(`${API_BASE}/shows/${type}/${id}?${new URLSearchParams({ country: r })}`, { headers: { 'X-API-Key': key, Accept: 'application/json' } });
+    if (!res.ok) return {}; // 404, quota (429/403), anything else: quiet
+    const links = pickLinks((await res.json())?.streamingOptions?.[r]);
+    serverLinks.set(ck, { at: now(), links });
+    if (serverLinks.size > 500) serverLinks.delete(serverLinks.keys().next().value);
+    return links;
+  } catch { return {}; }
 }
 
 // Where it streams, as logo tiles. The big services come first, most popular first; live-TV bundles (fubo,
@@ -74,7 +96,7 @@ export function shape(type, d) {
 
 // The whole page. `t` is shape()'s answer, or null when TMDB had nothing (the page still works, just plain).
 // `from` is the sharer's name, `tiles` where it streams (tilesFor).
-export function page(t, { type, id, from = '', tiles = [], region = 'US', more = null }) {
+export function page(t, { type, id, from = '', tiles = [], region = 'US', more = null, credit = false }) {
   const url = `${SITE}/t/${type}/${id}`;
   const who = cleanName(from);
   const name = t ? `${t.title}${t.year ? ` (${t.year})` : ''}` : 'Have You Seen...';
@@ -137,7 +159,7 @@ h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transfor
 .play{position:absolute;left:50%;top:50%;width:0;height:0;margin:-13px 0 0 -8px;border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent rgba(255,255,255,.62);filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
 .svc.exact img,.svc.exact .nologo{box-shadow:0 0 0 2px var(--a)}
 .more{margin:-14px 0 24px}.more a{color:var(--a);font-weight:700;font-size:.88rem;text-decoration:none}.more svg{width:13px;height:13px;margin-left:3px;vertical-align:-1px}
-.fine{margin-top:22px;color:#888;font-size:.78rem}
+.fine{margin-top:22px;color:#888;font-size:.78rem}.fine a{color:inherit}
 </style></head>
 <body><div class="bg"></div><main>
 <div class="top"><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
@@ -149,7 +171,7 @@ ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;c
 <p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>Have You Seen...</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
 ${tiles.length ? `<h2${oneTap ? ' class="one"' : ''}>${oneTap ? '▶ One tap to watch' : `Streaming on · ${esc(region)}`}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
 ${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">More ways to watch<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>` : ''}
-<p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.</p>
+<p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.${credit ? ' Streaming links by <a href="https://www.movieofthenight.com/about/api" rel="noopener">Movie of the Night</a>.' : ''}</p>
 </main></body></html>`;
 }
 
@@ -163,7 +185,12 @@ export default async (req) => {
   const [, , type, id] = u.pathname.split('/');
   if (!['movie', 'tv'].includes(type) || !/^\d{1,9}$/.test(id ?? '')) return html(page(null, { type: 'movie', id: 0 }), 404);
   const region = /^[A-Za-z]{2}$/.test(u.searchParams.get('r') ?? '') ? u.searchParams.get('r').toUpperCase() : 'US';
-  const links = exactLinks(u.searchParams);
+  let links = exactLinks(u.searchParams);
+  let fromSite = false;
+  if (!Object.keys(links).length && process.env.STREAMING_KEY) {
+    links = await fetchLinks(process.env.STREAMING_KEY, type, id, region);
+    fromSite = Object.keys(links).length > 0;
+  }
   const key = process.env.TMDB_KEY || BUILT_IN_KEY;
   const get = async (path) => { try { const r = await fetch(`https://api.themoviedb.org/3/${path}${path.includes('?') ? '&' : '?'}api_key=${key}`); return r.ok ? await r.json() : null; } catch { return null; } };
   // A service's logo, for a tile whose service TMDB's list for this title doesn't mention (only asked for when there are exact links).
@@ -174,7 +201,7 @@ export default async (req) => {
   const t = shape(type, d);
   const here = w?.results?.[region];
   const providers = here && { link: here.link ?? null, list: [...(here.flatrate ?? []), ...(here.free ?? []), ...(here.ads ?? [])] };
-  return html(page(t, { type, id, from: u.searchParams.get('from') ?? '', tiles: tilesFor(providers, links, logos), region, more: providers?.link ?? null }));
+  return html(page(t, { type, id, from: u.searchParams.get('from') ?? '', tiles: tilesFor(providers, links, logos), region, more: providers?.link ?? null, credit: fromSite }));
 };
 
 export const config = { path: '/t/:type/:id' };
