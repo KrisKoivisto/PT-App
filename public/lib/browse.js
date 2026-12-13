@@ -1,6 +1,6 @@
 import { pool } from './tmdb.js';
 import { shape, matchServices, seenSet, isSeen } from './titles.js';
-import { cleanView, discoverParams, comingSoonParams, unionItems, rankOf, applyView } from './filters.js';
+import { cleanView, discoverParams, comingSoonParams, unionItems, rankOf } from './filters.js';
 
 // Keyword ids below were checked on themoviedb.org/search/keyword. The newer
 // ones were also looked up one by one on TMDB (GET /keyword/{id}) and each
@@ -405,11 +405,11 @@ export async function search(tmdb, profile, q) {
   const suggestions = matchCategories(q);
   const { titles, people } = await tmdb.search(q);
   // Typing a name means you want that title: name matches keep TMDB's
-  // best-match order and skip the release date and rating filters (the
-  // toggle and services still apply). Topic matches get everything.
-  const view = cleanView(profile.view);
+  // best-match order and skip every filter but the Movies/Shows toggle. A
+  // title outside your services still shows; the poster flags it. The same
+  // goes for topic matches.
   const all = await detail(tmdb, profile, titles.map((h) => ({ type: h.type, id: h.tmdbId })));
-  const items = applyView(all.filter((i) => matchesKind(i, profile.kind)), { ...view, released: 'any', rating: 0 }, profile, { sort: false });
+  const items = all.filter((i) => matchesKind(i, profile.kind));
 
   // Plot-ish searches ("nurse who killed patients") rarely match a title, so
   // also try them as topics. Skip when the query is clearly a title.
@@ -421,7 +421,7 @@ export async function search(tmdb, profile, q) {
     if (hit) {
       const have = new Set(items.map((i) => `${i.type}:${i.tmdbId}`));
       const list = hit.list.filter((f) => !have.has(`${f.type}:${f.id}`)).slice(0, 12);
-      const topicItems = applyView((await detail(tmdb, profile, list)).filter((i) => matchesKind(i, profile.kind)), view, profile, { sort: view.sort !== 'popular' });
+      const topicItems = (await detail(tmdb, profile, list)).filter((i) => matchesKind(i, profile.kind));
       if (topicItems.length) topic = { label: hit.kws.map((k) => k.name).join(' + '), items: topicItems };
     }
   }

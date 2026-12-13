@@ -187,6 +187,13 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 /* Movie / Series / Limited series, bottom-left over the picture, above the service logos. Light, so it reads as a
    label and not a warning like the dark tags up top. */
 .kind { max-width: 100%; padding: 3px 6px 2px; background: rgba(255, 255, 255, .92); color: #111; font: 800 .6rem/1.05 var(--display); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+/* Cost flags, top-right: $ rent or buy, + extra-cost add-on, NOT YOURS another service, FREE. */
+.flag { position: absolute; top: 0; right: 0; z-index: 1; padding: 5px 7px 4px; font: 900 .7rem/1.05 var(--display); letter-spacing: .06em; pointer-events: none; }
+.flag.cost, .flag.addon { padding: 3px 8px 2px; font-size: 1.15rem; letter-spacing: 0; }
+.flag.cost { background: #ffd400; color: #111; }
+.flag.addon { background: #111; color: #ffd400; }
+.flag.other { background: rgba(17, 17, 17, .88); color: #fff; font-size: .58rem; }
+.flag.free { background: var(--yours); color: #fff; }
 .head-art .tag { padding: 4px 6px 3px; font-size: .6rem; }
 .thumb .tag { padding: 3px 4px 2px; font-size: .56rem; letter-spacing: .04em; }
 

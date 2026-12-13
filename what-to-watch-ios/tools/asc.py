@@ -174,7 +174,7 @@ def prune(keep):
 
 BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
-WHAT_TO_TEST = "New: one clock button, Watch later. Tap it or press and hold a poster, then pick ASAP, Rainy day or Not sure (Not sure drops to the bottom). The rating number now sits at the top of the poster, you get 4 seconds to slide it, and Undo stays 10 seconds. Tell Kris what's off."
+WHAT_TO_TEST = "New: Reset in Sort & filter now clears everything (sort, services, rating, year, type), and Sort has an All option. Search shows a title even when it's outside your services, and the poster gets a flag: $ rent or buy, + costs extra (add-on channel or YouTube TV), NOT YOURS (another service), FREE. Tell Kris what's off."
 
 def _one(path):
     d = call('GET', path, soft=True)

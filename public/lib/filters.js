@@ -2,7 +2,7 @@ import { brand } from './titles.js';
 
 // Sort and filter choices for Find. Categories turn them into TMDB discover
 // parameters; search and More like this apply them to results already loaded.
-export const SORTS = { popular: 'Popular now', top: 'Top rated', newest: 'Newest', oldest: 'Oldest' };
+export const SORTS = { all: 'All', popular: 'Popular now', top: 'Top rated', newest: 'Newest', oldest: 'Oldest' };
 export const RATINGS = [0, 6, 7, 8];
 export const RELEASED = { any: 'Any time', year: 'Past year', five: 'Last 5 years', ten: 'Last 10 years', classic: 'Before 2000' };
 
@@ -16,8 +16,8 @@ export const DEFAULT_PICKS = [
 const cleanPicks = (picks) => picks.filter((p) => Number.isInteger(p?.id)).slice(0, 20)
   .map((p) => ({ id: p.id, name: String(p.name ?? p.brand ?? '').slice(0, 40), brand: brand(String(p.name ?? p.brand ?? '')) }));
 export const defaultView = () => ({ sort: 'top', where: 'pick', picks: cleanPicks(DEFAULT_PICKS), rating: 0, released: 'year' });
-// No sorting or filtering at all (what the app used to start with).
-export const openView = () => ({ sort: 'popular', where: 'any', picks: [], rating: 0, released: 'any' });
+// No sorting or filtering at all: sort All (TMDB's own order), any service, any rating, any year.
+export const openView = () => ({ sort: 'all', where: 'any', picks: [], rating: 0, released: 'any' });
 
 export function cleanView(v = {}) {
   const d = defaultView();
@@ -159,7 +159,7 @@ export function applyView(items, view, profile, { sort = true, now = new Date() 
 
 // One line summing up what's on, e.g. "Top rated · Netflix, Hulu · 7+".
 export function describeView(view, serviceName = (p) => p.name || p.brand) {
-  const bits = [SORTS[view.sort]];
+  const bits = view.sort === 'all' ? [] : [SORTS[view.sort]];
   if (view.where === 'mine') bits.push('My services');
   if (view.where === 'pick' && view.picks.length) bits.push(view.picks.map(serviceName).join(', '));
   if (view.rating) bits.push(`${view.rating}+ rating`);
@@ -168,4 +168,4 @@ export function describeView(view, serviceName = (p) => p.name || p.brand) {
 }
 
 export const activeFilters = (view) =>
-  (view.sort !== 'popular') + (view.where !== 'any') + (view.rating > 0) + (view.released !== 'any');
+  (view.sort !== 'all') + (view.where !== 'any') + (view.rating > 0) + (view.released !== 'any');
