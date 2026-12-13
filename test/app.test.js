@@ -1722,6 +1722,56 @@ test('SHARE: the sharer\'s name, exact links and service tiles', async () => {
   assert.ok(!/Every way|›/.test(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' })), 'the old wording and sideways arrow are gone');
 });
 
+test('SHARE: the site\'s own key gives one-tap links when the sender had none, and stays quiet otherwise', async () => {
+  const { fetchLinks, page, default: handler } = await import('../netlify/functions/title.mjs');
+  const body = { streamingOptions: { us: [
+    { service: { id: 'hulu' }, type: 'subscription', link: 'https://www.hulu.com/movie/abc' },
+    { service: { id: 'netflix' }, type: 'rent', link: 'https://www.netflix.com/title/1' },
+    { service: { id: 'prime' }, type: 'subscription', link: 'https://evil.example/x' },
+  ] } };
+  const seen = [];
+  const ok = async (u, o) => { seen.push([String(u), o.headers['X-API-Key']]); return { ok: true, status: 200, json: async () => body }; };
+  let t = 1000;
+  const now = () => t;
+  assert.deepEqual(await fetchLinks('KEY', 'movie', 7001, 'US', { fetchImpl: ok, now }), { hulu: 'https://www.hulu.com/movie/abc' }, 'only the plan\'s own links, only a service\'s own host');
+  assert.match(seen[0][0], /api\.movieofthenight\.com\/v4\/shows\/movie\/7001\?country=us$/);
+  assert.equal(seen[0][1], 'KEY');
+  await fetchLinks('KEY', 'movie', 7001, 'US', { fetchImpl: ok, now });
+  assert.equal(seen.length, 1, 'the same title is remembered, not looked up again');
+  t += 7 * 60 * 60 * 1000;
+  await fetchLinks('KEY', 'movie', 7001, 'US', { fetchImpl: ok, now });
+  assert.equal(seen.length, 2, 'and asked again after a few hours');
+  for (const status of [429, 403, 404, 500]) assert.deepEqual(await fetchLinks('KEY', 'tv', 7002 + status, 'US', { fetchImpl: async () => ({ ok: false, status }), now }), {}, `${status} is quiet`);
+  assert.deepEqual(await fetchLinks('KEY', 'tv', 7003, 'US', { fetchImpl: async () => { throw new Error('offline'); }, now }), {});
+  assert.deepEqual(await fetchLinks('', 'movie', 7004, 'US', { fetchImpl: ok, now }), {}, 'no key, no lookup');
+  assert.deepEqual(await fetchLinks('KEY', 'movie', 7005, 'XX', { fetchImpl: ok, now }), {}, 'an uncovered country, no lookup');
+  assert.equal(seen.length, 2);
+  // The page credits them when their links are used.
+  assert.match(page(null, { type: 'movie', id: 1, credit: true }), /Streaming links by <a href="https:\/\/www\.movieofthenight\.com\/about\/api"/);
+  assert.ok(!/Movie of the Night/.test(page(null, { type: 'movie', id: 1 })));
+  // The function: no key set -> never calls them; key set and no sender links -> uses them; sender links -> doesn't spend a lookup.
+  const real = globalThis.fetch; const realKey = process.env.STREAMING_KEY; const asked = [];
+  globalThis.fetch = async (u, o) => {
+    asked.push(String(u));
+    if (String(u).includes('movieofthenight')) return new Response(JSON.stringify(body), { status: 200 });
+    if (String(u).includes('watch/providers/movie?')) return new Response(JSON.stringify({ results: [{ provider_name: 'Hulu', logo_path: '/h.jpg' }] }), { status: 200 });
+    return new Response(JSON.stringify({ id: 9001, title: 'Eli', release_date: '2010-01-01' }), { status: 200 });
+  };
+  try {
+    delete process.env.STREAMING_KEY;
+    let r = await (await handler(new Request('https://x.test/t/movie/9001'))).text();
+    assert.ok(!asked.some((u) => u.includes('movieofthenight')) && !/One tap to watch/.test(r), 'no key: off');
+    process.env.STREAMING_KEY = 'KEY';
+    r = await (await handler(new Request('https://x.test/t/movie/9001'))).text();
+    assert.match(r, /One tap to watch/);
+    assert.match(r, /href="https:\/\/www\.hulu\.com\/movie\/abc"/);
+    assert.match(r, /Streaming links by/);
+    const before = asked.filter((u) => u.includes('movieofthenight')).length;
+    await handler(new Request('https://x.test/t/movie/9001?l=' + encodeURIComponent('hulu|https://www.hulu.com/movie/zzz')));
+    assert.equal(asked.filter((u) => u.includes('movieofthenight')).length, before, 'the sender\'s own links win and cost nothing');
+  } finally { globalThis.fetch = real; if (realKey === undefined) delete process.env.STREAMING_KEY; else process.env.STREAMING_KEY = realKey; }
+});
+
 test('your name for shared links: saved, trimmed, and \'\' means skipped', () => {
   const saved = { key: 'sample', profile: { ratings: [] } };
   const api = createApi({ store: { cache: { data: {} }, loadProfile: () => saved.profile, saveProfile: (p) => { saved.profile = structuredClone(p); }, loadKey: () => saved.key, saveKey() {} }, fetchImpl: demoFetch });
