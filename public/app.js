@@ -1175,6 +1175,25 @@ function selectedServices() {
   return new Set();
 }
 
+// Where Find opens: on your own services once you've ticked them, else on the big eight. A one-logo
+// tap or a stale "My services" (after the list is emptied) goes back to that. A view you cleared with Reset (anywhere)
+// stays as it is.
+const sameIds = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+function homeView() {
+  const v = status.view;
+  if (status.services.length) return v.where === 'pick' ? { ...v, where: 'mine', picks: [] } : v;
+  return v.where === 'mine' ? { ...v, where: 'pick', picks: defaultView().picks } : v;
+}
+// Right after you tick (or empty) your services: if Find was still on the big eight, move it onto yours.
+function moveHomeAfterServices() {
+  const v = status.view;
+  const untouched = v.where === 'pick' && sameIds(v.picks.map((p) => p.id), defaultView().picks.map((p) => p.id));
+  if (status.services.length ? untouched : v.where === 'mine') {
+    api.settings({ view: status.services.length ? { ...v, where: 'mine', picks: [] } : { ...v, where: 'pick', picks: defaultView().picks } });
+    refresh();
+  }
+}
+
 // Eight logos in one row: yours first, then the big ones. Gray means off.
 // With every logo on, tapping one shows only that service; tap more to add
 // them, tap a lit one to turn it off, and turning off the last one lights
@@ -2096,12 +2115,16 @@ $('#providers').addEventListener('change', () => {
   const checked = [...document.querySelectorAll('#providers input:checked')];
   api.settings({ services: checked.map((i) => Number(i.value)), serviceNames: checked.map((i) => i.dataset.name) });
   refresh();
+  moveHomeAfterServices();
+  renderSvcNudge();
   repaintTags(); // LEAVING only counts services you have
   leaveSoon();
 });
 $('#region').addEventListener('change', async () => {
   api.settings({ region: $('#region').value, services: [] });
   refresh();
+  moveHomeAfterServices();
+  renderSvcNudge();
   leaveSoon();
   await loadProviders();
   loadLogos();
@@ -2292,10 +2315,40 @@ if (!status.hasKey) openView('settings');
 else {
   // Opens fresh every time: Picked for you once you've rated something, else True crime, with the big
   // services on. It used to remember the last category and a one-logo tap, which could open on nothing.
-  if (status.view.where === 'pick') { api.settings({ view: { ...status.view, picks: defaultView().picks } }); refresh(); renderLogos(); }
+  // Once your services are ticked it opens on those instead.
+  const home = homeView();
+  const bigEight = status.view.where === 'pick' && !status.services.length; // a one-logo tap goes back to all eight
+  if (bigEight || home !== status.view) { api.settings({ view: bigEight ? { ...status.view, picks: defaultView().picks } : home }); refresh(); renderLogos(); }
   openCategories(defaultCats());
 }
 setTimeout(() => $('#tvon')?.remove(), 1700);
+
+// --- a now-and-then reminder to tick your services ------------------------------------
+// Until you've ticked any, a quiet card in Find asks: from the second time you open the app, then again
+// every 3 days. "Later" waits for the next round, "Stop asking" ends it. Ticking a service ends it too.
+const NUDGE_KEY = 'wtw.svcnudge';
+const NUDGE_EVERY = 3 * 24 * 60 * 60 * 1000;
+const nudgeState = () => { try { return { opens: 0, last: 0, off: false, ...JSON.parse(moveFlags.getItem(NUDGE_KEY) || '{}') }; } catch { return { opens: 0, last: 0, off: false }; } };
+const saveNudge = (n) => { try { moveFlags.setItem(NUDGE_KEY, JSON.stringify(n)); } catch {} };
+let nudgeUp = false;
+function renderSvcNudge() { $('#svc-nudge').hidden = !nudgeUp || status.services.length > 0; }
+function svcNudgeOnOpen(now = Date.now()) {
+  if (DEMO || !status.hasKey) return;
+  const n = nudgeState();
+  n.opens++;
+  nudgeUp = !status.services.length && !n.off && (n.last ? now - n.last > NUDGE_EVERY : n.opens >= 2);
+  if (nudgeUp) n.last = now;
+  saveNudge(n);
+  renderSvcNudge();
+}
+$('#svc-nudge-go').addEventListener('click', () => {
+  nudgeUp = false; renderSvcNudge();
+  openView('settings');
+  $('#services-card')?.scrollIntoView({ block: 'start' });
+});
+$('#svc-nudge-later').addEventListener('click', () => { nudgeUp = false; renderSvcNudge(); });
+$('#svc-nudge-off').addEventListener('click', () => { nudgeUp = false; renderSvcNudge(); saveNudge({ ...nudgeState(), off: true }); });
+if (status.hasKey) svcNudgeOnOpen();
 
 // A home screen app can sit in memory for days without reloading, which kept
 // old versions running. Coming back after 15+ minutes away reloads it (your

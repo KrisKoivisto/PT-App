@@ -677,3 +677,9 @@ body { overflow-x: clip; }
   pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: nowrap; }
 .ptr.busy { transform: translate(-50%, 36px); }
 #browse-widen, #browse-retry, #search-retry, #list-retry { display: block; margin: 4px 0 12px; }
+
+/* A quiet reminder to tick your services, now and then, until you have. */
+.svc-nudge { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--raised); color: var(--soft); font-size: .84rem; line-height: 1.35; }
+.svc-nudge-btns { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.svc-nudge button { font: inherit; font-weight: 700; color: var(--fg); padding: 7px 12px; border-radius: 8px; border: 1px solid var(--fg); background: var(--surface); }
+.svc-nudge .link-btn { border: 0; background: none; padding: 7px 0; font-weight: 500; color: var(--muted); text-decoration: underline; }
