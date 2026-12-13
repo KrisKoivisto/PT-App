@@ -1655,7 +1655,11 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   assert.match(out, /og:url" content="https:\/\/what-to-watch-kk\.netlify\.app\/t\/movie\/155"/);
   assert.match(out, /★ 8\.5/);
   assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
-  assert.match(out, /<a class="getapp" href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp">Get the app<\/a>/);
+  assert.match(out, /<a class="getapp" href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"><img src="[^"]*icon-192\.png" alt="">Get the app<\/a>/, 'the app logo sits in the boxed Get the app button');
+  assert.match(out, /viewport-fit=cover/, 'the page runs edge to edge so the safe zones are ours to respect');
+  assert.match(out, /padding:calc\(env\(safe-area-inset-top,0px\) \+ 18px\)/, 'content clears the Dynamic Island / notch');
+  assert.match(out, /env\(safe-area-inset-bottom,0px\)/, 'and the home bar');
+  assert.ok(!/ffd400/i.test(out), 'yellow stays out of the page (it reads as IMDb)');
   assert.ok(out.indexOf('class="getapp"') < out.indexOf('<h1>'), 'Get the app sits at the top');
   assert.ok(!/Use it on the web/.test(out), 'no web option');
   assert.ok(out.match(/og:description" content="([^"]*)"/)[1].replace(/&\w+;|&#\d+;/g, 'x').length <= 210, 'the description is trimmed');
@@ -1713,7 +1717,8 @@ test('SHARE: the sharer\'s name, exact links and service tiles', async () => {
   const hulu = tilesFor({ link: 'x', list: [] }, { hulu: 'https://www.hulu.com/movie/x' }, { hulu: '/hulu.jpg' });
   assert.equal(hulu[0].logo, '/hulu.jpg');
   assert.deepEqual(tilesFor({ link: 'x', list: [{ provider_name: 'fuboTV', logo_path: '/f.jpg' }] }, {}), [], 'live TV alone gets no tile');
-  assert.match(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' }), /Every way to watch ›/);
+  assert.match(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' }), /More ways to watch<svg viewBox="0 0 12 12"/);
+  assert.ok(!/Every way|›/.test(page(null, { type: 'movie', id: 1, more: 'https://tmdb.test/watch' })), 'the old wording and sideways arrow are gone');
 });
 
 test('your name for shared links: saved, trimmed, and \'\' means skipped', () => {
