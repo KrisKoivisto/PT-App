@@ -97,7 +97,7 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
   return `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(ogTitle)} · Have You Seen...</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
@@ -114,33 +114,34 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
 <meta name="twitter:image" content="${esc(image)}">
 <meta name="theme-color" content="#111111">
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#111;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}:root{--a:#17d2d9}body{margin:0;min-height:100vh;background:#111;color:#fff;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .bg{position:fixed;inset:0;background:${wide ? `url(${esc(wide)}) center/cover` : '#111'};opacity:.28;filter:blur(2px)}
-main{position:relative;max-width:560px;margin:0 auto;padding:22px 20px 40px}
+/* Safe zones: stay clear of the Dynamic Island / notch, the home bar and landscape edges. */
+main{position:relative;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 40px) calc(env(safe-area-inset-left,0px) + 20px)}
 .top{display:flex;align-items:center;gap:12px;margin:0 0 24px}
-.top img{width:40px;height:40px;border-radius:9px;flex:none}
+.top>img{width:40px;height:40px;border-radius:10px;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
 .top p{margin:0;flex:1;min-width:0;font-weight:800;font-size:1.05rem;line-height:1.2}
-.getapp{flex:none;padding:8px 13px;border-radius:999px;background:#ffd400;color:#111;font:800 .78rem/1 system-ui;text-decoration:none;white-space:nowrap}.top b{color:#ffd400}
+.getapp{flex:none;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border:1.5px solid rgba(255,255,255,.55);border-radius:14px;background:rgba(17,17,17,.62);color:#fff;font:800 .78rem/1.05 system-ui;text-decoration:none;white-space:nowrap}.getapp img{width:30px;height:30px;border-radius:8px}.top b{color:var(--a)}
 .top small{display:block;margin-top:2px;font:700 .62rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
 .row{display:flex;gap:16px;align-items:flex-end}
 .poster{width:128px;flex:none;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.5);aspect-ratio:2/3;background:#222}
 h1{margin:0;font:800 1.9rem/1.08 system-ui;letter-spacing:-.02em}
 .meta{margin:8px 0 0;color:#bbb;font-size:.9rem}
-.score{margin:6px 0 0;font-weight:700;color:#ffd400}
+.score{margin:6px 0 0;font-weight:700;color:var(--a)}
 p.about{margin:22px 0 24px;color:#ddd}
 h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
-.one{color:#ffd400}
+.one{color:var(--a)}
 .svcs{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
 .svc{display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;color:#fff;text-decoration:none;font-size:.72rem;font-weight:600;text-align:center}
 .lg{position:relative;display:block;width:60px;height:60px}
 .svc img,.nologo{width:60px;height:60px;border-radius:13px;display:grid;place-items:center;background:#222;font-weight:800}
 .play{position:absolute;left:50%;top:50%;width:0;height:0;margin:-13px 0 0 -8px;border-style:solid;border-width:13px 0 13px 22px;border-color:transparent transparent transparent rgba(255,255,255,.62);filter:drop-shadow(0 1px 4px rgba(0,0,0,.45))}
-.svc.exact img,.svc.exact .nologo{box-shadow:0 0 0 2px #ffd400}
-.more{margin:-14px 0 24px}.more a{color:#ffd400;font-weight:700;font-size:.88rem}
+.svc.exact img,.svc.exact .nologo{box-shadow:0 0 0 2px var(--a)}
+.more{margin:-14px 0 24px}.more a{color:var(--a);font-weight:700;font-size:.88rem;text-decoration:none}.more svg{width:13px;height:13px;margin-left:3px;vertical-align:-1px}
 .fine{margin-top:22px;color:#888;font-size:.78rem}
 </style></head>
 <body><div class="bg"></div><main>
-<div class="top"><img src="${SITE}/icon-192.png" alt=""><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}">Get the app</a></div>
+<div class="top"><img src="${SITE}/icon-192.png" alt=""><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
 ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w342${t.poster}`)}" alt="">` : ''}<div>
 <h1>${esc(t.title)}</h1>
 <p class="meta">${esc([t.year, line].filter(Boolean).join(' · '))}</p>
@@ -148,7 +149,7 @@ ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;c
 </div></div>
 <p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>Have You Seen...</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
 ${tiles.length ? `<h2${oneTap ? ' class="one"' : ''}>${oneTap ? '▶ One tap to watch' : `Streaming on · ${esc(region)}`}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
-${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">Every way to watch ›</a></p>` : ''}
+${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">More ways to watch<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>` : ''}
 <p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.</p>
 </main></body></html>`;
 }
