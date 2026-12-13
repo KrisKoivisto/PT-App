@@ -1519,8 +1519,8 @@ function renderChips() {
 
 // The sheet is a tick list: tap to tick or untick, Done (or tapping outside)
 // shows the union. Nothing is loaded until then. True crime also has a "17
-// kinds" button that drills into its kinds, and picking one of those shows
-// just that kind.
+// kinds" button (every category that has them) that drills into its kinds,
+// and picking one of those shows just that kind.
 let sheetCat = null;
 let ticked = new Set();
 function renderCatSheet() {
@@ -1541,9 +1541,9 @@ function renderCatSheet() {
   $('#catsheet-clear').hidden = !ticked.size && !narrowed() && status.view.sort === 'all';
   $('#cat-list').innerHTML = pickerList().map((c) => {
     const on = ticked.has(c.key);
-    const drill = c.key === 'true-crime' && subsByCat[c.key]?.length;
+    const drill = subsByCat[c.key]?.length;
     return `<li class="${drill ? 'has-drill' : ''}"><button data-toggle="${c.key}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i class="tick">${on ? check : ''}</i><span>${esc(c.name)}</span></button>${
-      drill ? `<button data-drill="${c.key}" class="drill" aria-label="True crime kinds">${subsByCat[c.key].length} kinds${chev}</button>` : ''}</li>`;
+      drill ? `<button data-drill="${c.key}" class="drill" aria-label="${esc(c.name)} kinds">${subsByCat[c.key].length}${chev}</button>` : ''}</li>`;
   }).join('');
 }
 
