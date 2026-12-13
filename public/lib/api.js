@@ -92,7 +92,7 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
 
     status() {
       const counts = { want: profile.watchlist.length, maybe: profile.maybe.length, seen: profile.ratings.length, passed: profile.passed.length };
-      return { hasKey: !!tmdb, ownKey: !!store.loadKey(), kind: profile.kind, view: cleanView(profile.view), region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, counts };
+      return { hasKey: !!tmdb, ownKey: !!store.loadKey(), kind: profile.kind, view: cleanView(profile.view), region: profile.region, services: profile.services, serviceBrands: profile.serviceBrands, name: typeof profile.name === 'string' ? profile.name : null, counts };
     },
 
     providers: async (region = profile.region) => done(await needKey().providerList(region.toUpperCase())),
@@ -108,6 +108,8 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
     settings(body) {
       if (typeof body.region === 'string' && /^[A-Za-z]{2}$/.test(body.region)) profile.region = body.region.toUpperCase();
       if (KINDS.includes(body.kind)) profile.kind = body.kind;
+      // The name friends see on a shared link: '' means "asked, would rather not say".
+      if (typeof body.name === 'string') profile.name = body.name.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
       if (body.view && typeof body.view === 'object') profile.view = cleanView(body.view);
       if (Array.isArray(body.services)) {
         profile.services = body.services.map(Number).filter(Number.isInteger);

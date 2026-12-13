@@ -1648,14 +1648,16 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   const { page, shape, default: handler } = await import('../netlify/functions/title.mjs');
   const d = { id: 155, title: 'Tom & "Jerry" <b>', release_date: '2008-07-16', overview: 'A very long line. '.repeat(40), poster_path: '/p.jpg', backdrop_path: '/b.jpg', vote_average: 8.46, vote_count: 900, genres: [{ name: 'Action' }, { name: 'Crime' }] };
   const out = page(shape('movie', d), { type: 'movie', id: 155 });
-  assert.match(out, /<meta property="og:title" content="Tom &amp; &quot;Jerry&quot; &lt;b&gt; \(2008\)">/);
+  assert.match(out, /<meta property="og:title" content="A friend thinks you’ll like Tom &amp; &quot;Jerry&quot; &lt;b&gt;">/);
+  assert.match(out, /<meta property="og:description" content="Tom &amp; &quot;Jerry&quot; &lt;b&gt; \(2008\)\./);
   assert.match(out, /<meta property="og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w1280\/b\.jpg">/);
   assert.match(out, /name="twitter:card" content="summary_large_image"/);
   assert.match(out, /og:url" content="https:\/\/what-to-watch-kk\.netlify\.app\/t\/movie\/155"/);
   assert.match(out, /★ 8\.5/);
   assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
-  assert.match(out, /href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp">Get the app/);
-  assert.ok(out.match(/og:description" content="([^"]*)"/)[1].length <= 210, 'the description is trimmed');
+  assert.match(out, /href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"><img src="[^"]*icon-192\.png" alt="">Get the app/);
+  assert.match(out, /Use it on the web/);
+  assert.ok(out.match(/og:description" content="([^"]*)"/)[1].replace(/&\w+;|&#\d+;/g, 'x').length <= 210, 'the description is trimmed');
   // No backdrop: a poster, and a small card.
   const p = page(shape('tv', { ...d, backdrop_path: null }), { type: 'tv', id: 155 });
   assert.match(p, /og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w780\/p\.jpg"/);
@@ -1665,14 +1667,50 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   // The function: bad ids are 404, good ones ask TMDB once.
   assert.equal((await handler(new Request('https://x.test/t/movie/abc'))).status, 404);
   assert.equal((await handler(new Request('https://x.test/t/person/5'))).status, 404);
-  const real = globalThis.fetch; let asked = '';
-  globalThis.fetch = async (u) => { asked = String(u); return new Response(JSON.stringify(d), { status: 200 }); };
+  const real = globalThis.fetch; const asked = [];
+  globalThis.fetch = async (u) => { asked.push(String(u)); return new Response(JSON.stringify(d), { status: 200 }); };
   try {
     const r = await handler(new Request('https://x.test/t/movie/155'));
     assert.equal(r.status, 200);
-    assert.match(asked, /api\.themoviedb\.org\/3\/movie\/155\?/);
+    assert.ok(asked.some((u) => /api\.themoviedb\.org\/3\/movie\/155\?/.test(u)) && asked.some((u) => /movie\/155\/watch\/providers/.test(u)), 'asks for the title and where it streams');
     assert.match(await r.text(), /og:title/);
     globalThis.fetch = async () => { throw new Error('offline'); };
     assert.equal((await handler(new Request('https://x.test/t/tv/155'))).status, 200, 'TMDB down still serves the plain page');
   } finally { globalThis.fetch = real; }
+});
+
+test('SHARE: the sharer\'s name, exact links and service tiles', async () => {
+  const { page, shape, cleanName, exactLinks, tilesFor } = await import('../netlify/functions/title.mjs');
+  assert.equal(cleanName('  Kris\n<script> '), 'Kris script');
+  assert.equal(cleanName('x'.repeat(80)).length, 30);
+  const out = page(shape('movie', { id: 1, title: 'Eli', release_date: '2010-01-01' }), { type: 'movie', id: 1, from: 'Kr<is>' });
+  assert.match(out, /og:title" content="Kr is thinks you’ll like Eli"/);
+  assert.match(out, /<b>Kr is<\/b> thinks you’ll like…/);
+  // Only a service's own host is believed; anything else is dropped.
+  const q = new URLSearchParams();
+  q.append('l', 'netflix|https://www.netflix.com/title/123');
+  q.append('l', 'hulu|https://evil.example/x');
+  q.append('l', 'netflix|http://www.netflix.com/title/9');
+  q.append('l', 'nope|https://www.netflix.com/title/1');
+  assert.deepEqual(exactLinks(q), { netflix: 'https://www.netflix.com/title/123' });
+  // Tiles: an exact link opens the service; the rest open the every-way-to-watch page; no repeats.
+  const tiles = tilesFor({ link: 'https://tmdb.test/watch', list: [
+    { provider_name: 'Netflix', logo_path: '/n.jpg' }, { provider_name: 'Netflix Standard with Ads', logo_path: '/n2.jpg' }, { provider_name: 'Tubi TV', logo_path: '/t.jpg' },
+  ] }, { netflix: 'https://www.netflix.com/title/123', hulu: 'https://www.hulu.com/movie/x' });
+  assert.deepEqual(tiles.map((t) => [t.name, t.href, t.exact]), [
+    ['Netflix', 'https://www.netflix.com/title/123', true], ['Tubi TV', 'https://tmdb.test/watch', false], ['Hulu', 'https://www.hulu.com/movie/x', true],
+  ]);
+  assert.match(page(null, { type: 'movie', id: 1, tiles }), /class="svc exact" href="https:\/\/www\.netflix\.com\/title\/123"/);
+});
+
+test('your name for shared links: saved, trimmed, and \'\' means skipped', () => {
+  const saved = { key: 'sample', profile: { ratings: [] } };
+  const api = createApi({ store: { cache: { data: {} }, loadProfile: () => saved.profile, saveProfile: (p) => { saved.profile = structuredClone(p); }, loadKey: () => saved.key, saveKey() {} }, fetchImpl: demoFetch });
+  assert.equal(api.status().name, null, 'never asked');
+  api.settings({ name: '  Kris <b>  ' });
+  assert.equal(api.status().name, 'Kris b');
+  api.settings({ name: '' });
+  assert.equal(api.status().name, '', 'asked, and skipped');
+  api.settings({ region: 'US' });
+  assert.equal(api.status().name, '', 'other settings leave it alone');
 });

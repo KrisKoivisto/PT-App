@@ -157,6 +157,12 @@
       <p class="msg">Just want to look around first? <a href="?demo">Try it with sample data</a>.</p>
     </div>
 
+    <div class="card" id="name-card">
+      <h3>Your name</h3>
+      <p>Friends see it on a title you share: “Kris thinks you’ll like…”.</p>
+      <input id="my-name" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
+    </div>
+
     <div class="card" id="services-card">
       <h3>Your streaming services</h3>
       <p>Tick what you pay for. Posters show only these, so you know what's already paid for.</p>
@@ -227,6 +233,16 @@
     </div>
     <div id="panel-body"></div>
     <button id="panel-done" class="primary panel-done">Show results</button>
+  </div>
+</div>
+
+<div id="name-panel" class="panel" hidden>
+  <div class="panel-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="panel-head"><h2 id="name-title">What should friends see?</h2></div>
+    <p class="msg">Your first name goes on the link: “Kris thinks you’ll like…”. You can change it in Settings.</p>
+    <input id="name-input" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
+    <button id="name-go" class="primary panel-done" type="button">Share</button>
+    <button id="name-skip" class="link-btn name-skip" type="button">Skip, don’t add my name</button>
   </div>
 </div>
 

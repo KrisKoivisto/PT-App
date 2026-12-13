@@ -688,3 +688,7 @@ body { overflow-x: clip; }
 .share-btn { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 11px; border-radius: 999px; border: 1.5px solid var(--fg); background: var(--surface); color: var(--fg); font: 800 .8rem/1 var(--display); letter-spacing: .04em; text-transform: uppercase; }
 .share-btn .i { width: 17px; height: 17px; }
 .share-btn:active { transform: scale(.96); }
+
+#name-input, #my-name { width: 100%; padding: 13px 14px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 1rem; }
+#name-input { margin: 4px 0 14px; }
+.name-skip { display: block; margin: 12px auto 0; padding: 8px; }

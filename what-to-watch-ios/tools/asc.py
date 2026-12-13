@@ -174,7 +174,7 @@ def prune(keep):
 
 BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
-WHAT_TO_TEST = "New: Share. Open any title and tap Share to send it to someone. They get a link with the poster, title and a line about it, plus a button to get the app. Tell Kris what's off."
+WHAT_TO_TEST = "New: Share asks for your first name once, and the link your friend opens says \"Kris thinks you'll like...\", lists where it streams, and has the app and web as icons. If this phone has a Movie of the Night key, tapping a service opens the title right there. Change your name in Settings. Tell Kris what's off."
 
 def _one(path):
     d = call('GET', path, soft=True)

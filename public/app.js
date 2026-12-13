@@ -212,18 +212,63 @@ function repaintTags() {
 }
 
 // Share a title: the phone's share sheet with a link to its page on the website. That page carries the
-// poster, title and a line about it, so Messages and the rest show a proper preview, and it has a Get the app button.
-// With no share sheet (a browser on a computer) the link is copied instead.
+// poster, title and a line about it, so Messages and the rest show a proper preview, says "Kris thinks you'll
+// like...", lists where it streams, and has Get the app / Use it on the web. If this phone knows the exact link
+// into a service (see lib/leaving.js), it rides along so one tap opens the title there. With no share sheet (a
+// browser on a computer) the link is copied instead.
 const SHARE_BASE = 'https://what-to-watch-kk.netlify.app';
+
+// The first time: ask what name friends should see. Resolves true to carry on (name saved, or skipped), false if closed.
+function askName() {
+  return new Promise((resolve) => {
+    const panel = $('#name-panel');
+    const input = $('#name-input');
+    input.value = '';
+    panel.hidden = false;
+    document.body.classList.add('locked');
+    setTimeout(() => input.focus(), 50);
+    const done = (ok, name) => {
+      panel.removeEventListener('click', onClick);
+      input.removeEventListener('keydown', onKey);
+      panel.hidden = true;
+      if (!stack.length) document.body.classList.remove('locked');
+      if (ok) { api.settings({ name }); refresh(); const f = $('#my-name'); if (f) f.value = status.name ?? ''; }
+      resolve(ok);
+    };
+    const onClick = (e) => {
+      if (e.target.id === 'name-panel') return done(false);
+      if (e.target.closest('#name-go')) return done(true, input.value);
+      if (e.target.closest('#name-skip')) return done(true, '');
+    };
+    const onKey = (e) => { if (e.key === 'Enter') done(true, input.value); else if (e.key === 'Escape') done(false); };
+    panel.addEventListener('click', onClick);
+    input.addEventListener('keydown', onKey);
+  });
+}
+
+async function shareUrl(it) {
+  const q = new URLSearchParams();
+  if (status.name) q.set('from', status.name);
+  q.set('r', status.region);
+  const top = stack.at(-1);
+  let links = top?.kind === 'title' && top.key === keyOf(it) ? top.links : null;
+  if (!links) links = await Promise.race([leaving.linksFor(it), new Promise((r) => setTimeout(() => r({}), 2500))]).catch(() => ({}));
+  for (const [id, url] of Object.entries(links ?? {}).slice(0, 4)) q.append('l', `${id}|${url}`);
+  return `${SHARE_BASE}/t/${it.type === 'tv' ? 'tv' : 'movie'}/${it.tmdbId}?${q}`;
+}
+
 async function shareTitle(it) {
   if (!it?.tmdbId) return;
-  const url = `${SHARE_BASE}/t/${it.type === 'tv' ? 'tv' : 'movie'}/${it.tmdbId}`;
-  const text = `Have you seen ${it.title}${it.year ? ` (${it.year})` : ''}?`;
+  if (status.name === null && !(await askName())) return;
+  const url = await shareUrl(it);
+  const text = `${status.name ? `${status.name} thinks you’ll like` : 'Have you seen'} ${it.title}${it.year ? ` (${it.year})` : ''}${status.name ? '.' : '?'}`;
   try {
     if (navigator.share) { await navigator.share({ title: it.title, text, url }); return; }
   } catch (err) { if (err?.name === 'AbortError') return; } // closing the sheet isn't a failure
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied.'); } catch { toast(url); }
 }
+
+$('#my-name').addEventListener('change', () => { api.settings({ name: $('#my-name').value }); refresh(); $('#my-name').value = status.name ?? ''; });
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
@@ -1886,6 +1931,7 @@ function renderStatus() {
   const total = laterCount(status.counts) + status.counts.seen;
   $('#list-count').textContent = total || '';
   document.body.classList.toggle('has-services', status.services.length > 0);
+  if (document.activeElement !== $('#my-name')) $('#my-name').value = status.name ?? '';
 }
 
 function refresh() {
