@@ -1772,6 +1772,22 @@ test('SHARE: the site\'s own key gives one-tap links when the sender had none, a
   } finally { globalThis.fetch = real; if (realKey === undefined) delete process.env.STREAMING_KEY; else process.env.STREAMING_KEY = realKey; }
 });
 
+test('SUPPORT: a contact form with no email address in the public repo, and a privacy page that covers sharing and iCloud', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  const support = read('support.html'), privacy = read('privacy.html'), thanks = read('support-thanks.html');
+  assert.match(support, /<form name="support" method="POST" action="\/support-thanks\.html" data-netlify="true" netlify-honeypot="company">/);
+  assert.match(support, /<input type="hidden" name="form-name" value="support">/);
+  assert.match(support, /name="message" required/);
+  for (const [name, html] of Object.entries({ support, privacy, thanks })) {
+    assert.ok(!/[\w.+-]+@[\w-]+\.[\w.]+/.test(html), `${name}: no email address in a public page`);
+    assert.match(html, /viewport-fit=cover/, `${name}: runs edge to edge with safe zones`);
+  }
+  assert.match(privacy, /iCloud/);
+  assert.match(privacy, /Sharing a title/);
+  assert.match(privacy, /href="\/support\.html"/);
+});
+
 test('your name for shared links: saved, trimmed, and \'\' means skipped', () => {
   const saved = { key: 'sample', profile: { ratings: [] } };
   const api = createApi({ store: { cache: { data: {} }, loadProfile: () => saved.profile, saveProfile: (p) => { saved.profile = structuredClone(p); }, loadKey: () => saved.key, saveKey() {} }, fetchImpl: demoFetch });
