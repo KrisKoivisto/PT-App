@@ -1656,6 +1656,7 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   assert.match(out, /★ 8\.5/);
   assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
   assert.match(out, /<a class="getapp" href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"><img src="[^"]*icon-192\.png" alt="">Get the app<\/a>/, 'the app logo sits in the boxed Get the app button');
+  assert.equal((out.match(/icon-192\.png/g) || []).length, 2, 'the app logo shows once in the page (the button), plus the tab icon');
   assert.match(out, /viewport-fit=cover/, 'the page runs edge to edge so the safe zones are ours to respect');
   assert.match(out, /padding:calc\(env\(safe-area-inset-top,0px\) \+ 18px\)/, 'content clears the Dynamic Island / notch');
   assert.match(out, /env\(safe-area-inset-bottom,0px\)/, 'and the home bar');

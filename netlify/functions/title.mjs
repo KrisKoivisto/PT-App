@@ -119,7 +119,6 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
 /* Safe zones: stay clear of the Dynamic Island / notch, the home bar and landscape edges. */
 main{position:relative;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 18px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 40px) calc(env(safe-area-inset-left,0px) + 20px)}
 .top{display:flex;align-items:center;gap:12px;margin:0 0 24px}
-.top>img{width:40px;height:40px;border-radius:10px;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
 .top p{margin:0;flex:1;min-width:0;font-weight:800;font-size:1.05rem;line-height:1.2}
 .getapp{flex:none;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border:1.5px solid rgba(255,255,255,.55);border-radius:14px;background:rgba(17,17,17,.62);color:#fff;font:800 .78rem/1.05 system-ui;text-decoration:none;white-space:nowrap}.getapp img{width:30px;height:30px;border-radius:8px}.top b{color:var(--a)}
 .top small{display:block;margin-top:2px;font:700 .62rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
@@ -141,7 +140,7 @@ h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transfor
 .fine{margin-top:22px;color:#888;font-size:.78rem}
 </style></head>
 <body><div class="bg"></div><main>
-<div class="top"><img src="${SITE}/icon-192.png" alt=""><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
+<div class="top"><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
 ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w342${t.poster}`)}" alt="">` : ''}<div>
 <h1>${esc(t.title)}</h1>
 <p class="meta">${esc([t.year, line].filter(Boolean).join(' · '))}</p>
