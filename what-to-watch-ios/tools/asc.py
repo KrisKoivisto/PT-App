@@ -333,6 +333,10 @@ def store(bundle):
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
     app_id = _app_id(bundle)
     missing = []
+    app = call('GET', 'apps/%s' % app_id)['data']['attributes']
+    print('App in App Store Connect: name=%r id=%s' % (app.get('name'), app_id))
+    print('App page: https://appstoreconnect.apple.com/apps/%s/distribution/ios/version/inflight' % app_id)
+    print('App Privacy page: https://appstoreconnect.apple.com/apps/%s/distribution/privacy' % app_id)
     vs = call('GET', 'apps/%s/appStoreVersions?limit=20' % app_id)['data']
     print('Versions:', [(v['attributes'].get('versionString'), _state(v)) for v in vs])
     v = next((x for x in vs if _state(x) in EDITABLE and x['attributes'].get('platform') == 'IOS'), None)
