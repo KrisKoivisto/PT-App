@@ -422,7 +422,11 @@ def store(bundle):
             has_price = made is not None
     else:
         print('Price already set')
-    if not has_price: missing.append('price (Free)')
+    sched = _one('apps/%s/appPriceSchedule' % app_id)
+    mp = (call('GET', 'appPriceSchedules/%s/manualPrices' % sched['id'], soft=True) or {}).get('data', []) if sched else []
+    print('Check: price schedule exists=%s, prices in it=%d' % (bool(sched), len(mp)))
+    print('Check: content rights =', call('GET', 'apps/' + app_id)['data']['attributes'].get('contentRightsDeclaration'))
+    if not (sched and mp): missing.append('price (Free)')
     shots = {}
     locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
     for st in call('GET', 'appStoreVersionLocalizations/%s/appScreenshotSets?limit=50' % locs[0]['id'])['data']:
