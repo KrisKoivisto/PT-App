@@ -70,6 +70,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
   - One name per app, spelled the same everywhere: repo, code chat, app name on the home screen, Netlify site, Xcode project, bundle ID, folders and files.
   - One route for every app, same steps in the same order. No app gets its own special route without flagging it and getting a yes.
   - Any name or route that doesn't match gets flagged, with the fix, until it's fixed.
+  - Every app's web address is its product name on his own domain: name.kriskoivisto.com (Dec 14, 2026: "FIX the URL to match the product"). His DNS is at GoDaddy, so a new address needs one CNAME record there, and the Netlify site gets the domain added. Never send him a netlify.app address or another product's address.
 - His apps live on his own sites (Netlify now), never as Claude pages. Check his preferences and earlier builds before building anything. Tools he asked for as Claude pages (The Brain, the Glossary) are the exception.
 - Real apps only (Dec 8, 2026: "I don't like links aka fake apps real apps only"). An iPhone app that just opens a website is a fake app. The screens ship inside the app.
 
@@ -109,15 +110,15 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Sui
 - Focus order (Dec 12, 2026: "Tech Neck was my original idea, so steer me back that way if I get distracted"): 1 Tech Neck, the flagship, furthest out, needs the most help. 2 Pain Killer, then Ouch (Dec 12: "Dont deprioritize Pain Killer, treat it as a prerequisite to Ouch"). 3 My Garage (his yes, Dec 12). 4 What to Watch. Then Jobs, his own job-hunt tool, not a product. When he drifts to another app, say so in one line and hand him the next Tech Neck step. If the order should change, give the evidence and let him call it.
 - Pain Killer is his private testing ground and never goes live. He uses it every day. It is the prerequisite step to Ouch, so it never drops to the bottom: features that survive his keep/cut go to Ouch, the public launch with a free tier and Premium. Never put Pain Killer through a store checklist. The Ouch Premium keep/cut is done (63 picks, Dec 11: 45 keep, 18 cut): never ask him about it again. (Dec 12, 2026)
 - 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
-- 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
-- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://what-to-watch-kk.netlify.app) (the old kriskoivisto.github.io/PT-App page is only a "we moved" note).
+- 💼 Jobs: repo job-packets. [App](https://jobs.kriskoivisto.com), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
+- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://what-to-watch.kriskoivisto.com) (the old kriskoivisto.github.io/PT-App page is only a "we moved" note).
 - Tech Neck (flagship): repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
-- ☠️ Ouch: repo ouch. The public launch, free and Premium. [ouch.netlify.app](https://ouch.netlify.app).
-- 🦁 Pain Killer: repo pain-killer. His private testing ground, never live.
+- ☠️ Ouch: repo ouch. The public launch, free and Premium. [ouch.kriskoivisto.com](https://ouch.kriskoivisto.com).
+- 🦁 Pain Killer: repo pain-killer. His private testing ground, never live. Address: painkiller.kriskoivisto.com (alias on the ouch Netlify site, lock stays; live once the GoDaddy CNAME exists, Dec 14).
 - 🏠 KK Properties: repos kriskoivisto-site and kris-photo. [kriskoivisto.com](https://kriskoivisto.com), [kris.photo](https://kris.photo). Website changes go to staging first.
 - 💼 LLC (Mac chat): Instagram and LinkedIn pages. The one extra chat, because it needs Chrome on his Mac.
-- 🏷️ My Garage: repos stockroom (the screens) and sole-index (the price engine). [My Garage](https://garage-kk.netlify.app), [Sole Index](https://sole-index-app.netlify.app).
+- 🏷️ My Garage: repos stockroom (the screens) and sole-index (the price engine). [My Garage](https://my-garage.kriskoivisto.com), [Sole Index](https://sole-index-app.netlify.app).
 - Parked, no chat: repo dame. [dame.kriskoivisto.com](https://dame.kriskoivisto.com).
 - Names that don't match yet (fix pending): PT-App vs What to Watch, Tech-Neck-Check vs Tech Neck, stockroom vs My Garage.
 - Tools: [Launch Kits](https://claude.ai/artifact/BxLEaDtGYDbXTfDTWw9ZNY) (status board), [The Brain](https://claude.ai/artifact/7WBPB2UPYEmHcCHEV7cYZK), [Glossary](https://claude.ai/artifact/T6uBJUY7w5qNrbUbgMM8iu), [Map](https://claude.ai/artifact/A1yJ4Z3W8Uej9key3sfkgb).
