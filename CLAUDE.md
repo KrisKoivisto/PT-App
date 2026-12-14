@@ -110,7 +110,7 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Da App Sui
 - Pain Killer is his private testing ground and never goes live. He uses it every day. It is the prerequisite step to Ouch, so it never drops to the bottom: features that survive his keep/cut go to Ouch, the public launch with a free tier and Premium. Never put Pain Killer through a store checklist. The Ouch Premium keep/cut is done (63 picks, Dec 11: 45 keep, 18 cut): never ask him about it again. (Dec 12, 2026)
 - 👨🏻‍💻 Da App Suite: repo color-commentary (was OG, renamed Dec 10). It holds the brain's main copy and is a borrowed home from the podcast.
 - 💼 Jobs: repo job-packets. [App](https://job-packets-kk.netlify.app), [Jobs page](https://claude.ai/artifact/NjoEEKX8JRkEkUy27fJioG).
-- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://kriskoivisto.github.io/PT-App/).
+- 🎬 What to Watch: repo PT-App (old name, branch main). [App](https://what-to-watch-kk.netlify.app) (the old kriskoivisto.github.io/PT-App page is only a "we moved" note).
 - Tech Neck (flagship): repo Tech-Neck-Check (branch ios-app, no main). iPad app on TestFlight.
 - 📲 All Access: no repo found yet. Badge and Lock Screen image.
 - ☠️ Ouch: repo ouch. The public launch, free and Premium. [ouch.netlify.app](https://ouch.netlify.app).
