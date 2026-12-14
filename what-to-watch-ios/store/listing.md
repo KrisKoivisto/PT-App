@@ -10,24 +10,36 @@ Draft. Limits: name 30, subtitle 30, promo 170, keywords 100, description 4000.
 **Privacy policy URL**: https://what-to-watch-kk.netlify.app/privacy.html
 **Marketing URL**: none
 
-**Promotional text** (109):
-Tick the services you have and see only what you can watch. Share a title and your friend gets one tap to it.
+**Promotional text** (137):
+Stop scrolling five apps. See only what's on the services you pay for, find something worth your night, and text a friend a one-tap link.
 
 **Keywords** (95):
 movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list
 
 **Description**:
-Tick the streaming services you have. Have You Seen... shows you only what you can watch right now, and flags what costs extra.
+You pay for five streaming apps and still can't find anything to watch. Fix that.
 
-- Find: browse by kind (true crime, sci-fi, comedy and more), or search a title, an actor, or what it's about.
-- Your services: pick the ones you pay for and everything else steps back.
-- Know the cost: every poster says FREE, + (needs an add-on channel) or NOT YOURS.
-- Sort & filter: type, sort, rating and year, with one tap to reset.
-- Your list: Watch later, Seen it, Passed. It stays on your device and in your own iCloud, so a new phone or an iPad gets it back. No account.
-- Share a title: your friend gets a page that says what you think they'll like and where it streams, with one tap to open it.
-- Leaving soon and Top lists: add a free Movie of the Night key (optional) and see what's about to leave your services and what each one is pushing right now.
+Tick the services you have. Have You Seen... shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.
 
-No accounts, no ads, no trackers.
+FIND IT FAST
+Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.
+
+PICKED FOR YOU
+Rate what you've seen, from -10 to 10. Your picks get sharper every time.
+
+KNOW THE COST
+Every poster says FREE, + (needs an add-on channel) or NOT YOURS.
+
+YOUR LIST
+Watch later, Seen it, Passed. It lives on your phone and in your own iCloud, so a new phone or an iPad gets it back. No account.
+
+SEND A TITLE
+Your friend gets a page that says what you think they'll like and where it streams, with one tap to open it.
+
+LEAVING SOON
+Add a free Movie of the Night key (optional) and see what's about to leave your services, and what each one is pushing right now.
+
+No accounts. No ads. No trackers.
 
 Movie and TV info from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch from JustWatch. Streaming availability by Movie of the Night.
 

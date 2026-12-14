@@ -256,18 +256,24 @@ LISTING = {
     'name': 'Have You Seen...',
     'subtitle': 'Find what to watch tonight',
     'description': (
-        "Tick the streaming services you have. Have You Seen... shows you only what you can watch right now, and flags what costs extra.\n\n"
-        "- Find: browse by kind (true crime, sci-fi, comedy and more), or search a title, an actor, or what it's about.\n"
-        "- Your services: pick the ones you pay for and everything else steps back.\n"
-        "- Know the cost: every poster says FREE, + (needs an add-on channel) or NOT YOURS.\n"
-        "- Sort & filter: type, sort, rating and year, with one tap to reset.\n"
-        "- Your list: Watch later, Seen it, Passed. It stays on your device and in your own iCloud, so a new phone or an iPad gets it back. No account.\n"
-        "- Share a title: your friend gets a page that says what you think they'll like and where it streams, with one tap to open it.\n"
-        "- Leaving soon and Top lists: add a free Movie of the Night key (optional) and see what's about to leave your services and what each one is pushing right now.\n\n"
-        "No accounts, no ads, no trackers.\n\n"
+        "You pay for five streaming apps and still can't find anything to watch. Fix that.\n\n"
+        "Tick the services you have. Have You Seen... shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.\n\n"
+        "FIND IT FAST\n"
+        "Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.\n\n"
+        "PICKED FOR YOU\n"
+        "Rate what you've seen, from -10 to 10. Your picks get sharper every time.\n\n"
+        "KNOW THE COST\n"
+        "Every poster says FREE, + (needs an add-on channel) or NOT YOURS.\n\n"
+        "YOUR LIST\n"
+        "Watch later, Seen it, Passed. It lives on your phone and in your own iCloud, so a new phone or an iPad gets it back. No account.\n\n"
+        "SEND A TITLE\n"
+        "Your friend gets a page that says what you think they'll like and where it streams, with one tap to open it.\n\n"
+        "LEAVING SOON\n"
+        "Add a free Movie of the Night key (optional) and see what's about to leave your services, and what each one is pushing right now.\n\n"
+        "No accounts. No ads. No trackers.\n\n"
         "Movie and TV info from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch from JustWatch. "
         "Streaming availability by Movie of the Night."),
-    'promotionalText': 'Tick the services you have and see only what you can watch. Share a title and your friend gets one tap to it.',
+    'promotionalText': "Stop scrolling five apps. See only what's on the services you pay for, find something worth your night, and text a friend a one-tap link.",
     'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
     'supportUrl': 'https://what-to-watch-kk.netlify.app/support.html',
     'privacyPolicyUrl': 'https://what-to-watch-kk.netlify.app/privacy.html',
@@ -394,8 +400,29 @@ def store(bundle):
     if not rd or not all((rd['attributes'].get(k) or '').strip() for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')):
         missing.append('App Review contact (name, phone, email)')
 
+    # Content rights: the app shows TMDB posters and plots (licensed through their API, credited in the listing and in Settings).
+    call('PATCH', 'apps/' + app_id, {'data': {'type': 'apps', 'id': app_id, 'attributes': {'contentRightsDeclaration': 'USES_THIRD_PARTY_CONTENT'}}}, soft=True)
+    print('Content rights: uses third-party content (TMDB), declared')
+
+    # Price: Free. The schedule can exist with no price in it, which App Store Connect still calls "choose a price tier".
     price = _one('apps/%s/appPriceSchedule' % app_id)
-    if not price: missing.append('price (Free)')
+    has_price = bool(price and _one('appPriceSchedules/%s/manualPrices' % price['id']))
+    if not has_price:
+        pts = call('GET', 'apps/%s/appPricePoints?filter[territory]=USA&limit=200' % app_id, soft=True) or {}
+        free = next((x for x in pts.get('data', []) if float(x['attributes'].get('customerPrice') or 1) == 0), None)
+        if free:
+            made = call('POST', 'appPriceSchedules', {
+                'data': {'type': 'appPriceSchedules', 'relationships': {
+                    'app': {'data': {'type': 'apps', 'id': app_id}},
+                    'baseTerritory': {'data': {'type': 'territories', 'id': 'USA'}},
+                    'manualPrices': {'data': [{'type': 'appPrices', 'id': '${free}'}]}}},
+                'included': [{'type': 'appPrices', 'id': '${free}', 'attributes': {'startDate': None},
+                              'relationships': {'appPricePoint': {'data': {'type': 'appPricePoints', 'id': free['id']}}}}]}, soft=True)
+            print('Price set to Free' if made is not None else 'Could not set the price')
+            has_price = made is not None
+    else:
+        print('Price already set')
+    if not has_price: missing.append('price (Free)')
     shots = {}
     locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
     for st in call('GET', 'appStoreVersionLocalizations/%s/appScreenshotSets?limit=50' % locs[0]['id'])['data']:
