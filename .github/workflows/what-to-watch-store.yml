@@ -8,6 +8,10 @@ on:
         description: Type yes to also send the version to Apple's App Review (leave blank to only fill the listing)
         required: false
         default: ''
+      action:
+        description: store (fill the listing) or status (read only, prints Apple's review state)
+        required: false
+        default: store
 permissions:
   contents: read
 jobs:
@@ -37,4 +41,5 @@ jobs:
       - name: Fill in the listing
         env:
           SUBMIT: ${{ inputs.submit }}
-        run: python3 tools/asc.py store "$BUNDLE_ID"
+          ACTION: ${{ inputs.action }}
+        run: python3 tools/asc.py "${ACTION:-store}" "$BUNDLE_ID"
