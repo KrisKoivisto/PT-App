@@ -11,6 +11,7 @@
                                    in it and sent to Apple's beta review (contact from BETA_CONTACT_* env, never stored here)
   asc.py store <bundle-id>         fill the App Store listing (text, screenshots, build, review notes) for the editable version and
                                    print what is still missing. Never sends it to review. Idempotent.
+  asc.py status <bundle-id>        read only: version states, review submissions and their items, attached build, reviewer notes
   asc.py group <bundle-id> <from-bundle-id>   make sure the app has an internal "Kris" group that gets every build,
                                    with the same testers as the other app's internal groups (best effort)
 """
@@ -442,6 +443,23 @@ def store(bundle):
             _summary('### Not submitted: %s' % '; '.join(left)); raise SystemExit(2)
         submit(app_id, vid)
 
+def status(bundle):
+    app_id = _app_id(bundle)
+    vs = call('GET', 'apps/%s/appStoreVersions?limit=20' % app_id)['data']
+    for v in vs:
+        a = v['attributes']
+        print('Version %s: state=%s release=%s created=%s' % (a.get('versionString'), _state(v), a.get('releaseType'), a.get('createdDate')))
+        b = call('GET', 'appStoreVersions/%s/build' % v['id'], soft=True)
+        if b and b.get('data'): print('  build attached:', b['data']['attributes'].get('version'), b['data']['attributes'].get('processingState'))
+        rd = call('GET', 'appStoreVersions/%s/appStoreReviewDetail' % v['id'], soft=True)
+        if rd and rd.get('data'): print('  review contact set:', all((rd['data']['attributes'].get(k) or '').strip() for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')))
+    for sub in call('GET', 'apps/%s/reviewSubmissions?limit=20' % app_id)['data']:
+        a = sub['attributes']
+        print('Submission %s: state=%s submitted=%s platform=%s' % (sub['id'], a.get('state'), a.get('submittedDate'), a.get('platform')))
+        for it in call('GET', 'reviewSubmissions/%s/items?limit=20' % sub['id'], soft=True).get('data', []):
+            print('  item', it['id'], json.dumps(it['attributes']))
+        print('  raw:', json.dumps(a))
+
 def submit(app_id, vid):
     """Send the version to App Review. Only runs when asked (SUBMIT=yes). Apple's own checks (like the App Privacy answers) can still refuse it."""
     subs = call('GET', 'apps/%s/reviewSubmissions?limit=20' % app_id)['data']
@@ -469,3 +487,4 @@ if __name__ == '__main__':
     elif cmd == 'mac': mac(sys.argv[2])
     elif cmd == 'beta': beta(sys.argv[2])
     elif cmd == 'store': store(sys.argv[2])
+    elif cmd == 'status': status(sys.argv[2])
