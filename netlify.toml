@@ -14,3 +14,12 @@
   for = "/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json"
+
+# One link for "get the app", used by the Share the app button and the share page.
+# It points at TestFlight now. When the App Store version is live, change this one
+# line to the App Store link and every shared copy follows, no new build needed.
+[[redirects]]
+  from = "/get"
+  to = "https://testflight.apple.com/join/xJhHzkgp"
+  status = 302
+  force = true

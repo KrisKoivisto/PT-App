@@ -5,7 +5,7 @@ import { brand, newTag, kindLabel } from './lib/titles.js';
 import { createLeaving, linkForService, topServices, mergeTops, TOP_NAMES } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
-import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN } from './lib/config.js';
+import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN, APP_LINK } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
 import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
@@ -268,6 +268,15 @@ async function shareTitle(it) {
   } catch (err) { if (err?.name === 'AbortError') return; } // closing the sheet isn't a failure
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied.'); } catch { toast(url); }
 }
+
+// Share the app itself: the iOS share sheet with a link to the app (TestFlight now, the App Store later, see /get).
+$('#share-app').addEventListener('click', async () => {
+  const text = `${status.name ? `${status.name} uses` : 'Try'} Have You Seen... to find what to watch on the streaming services you have.`;
+  try {
+    if (navigator.share) { await navigator.share({ title: 'Have You Seen...', text, url: APP_LINK }); return; }
+  } catch (err) { if (err?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${APP_LINK}`); toast('Link copied.'); } catch { toast(APP_LINK); }
+});
 
 $('#my-name').addEventListener('change', () => { api.settings({ name: $('#my-name').value }); refresh(); $('#my-name').value = status.name ?? ''; });
 
