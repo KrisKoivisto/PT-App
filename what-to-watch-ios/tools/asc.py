@@ -175,7 +175,7 @@ def prune(keep):
         if call('DELETE', 'certificates/%s' % c['id'], soft=True) is not None: gone += 1
     print('development certificates: %d, revoked %d, kept the Mac one' % (len(dev), gone))
 
-BETA_TEXT = ("Have You Seen... picks movies and shows for you from what you rate. Rate a few things you've seen, "
+BETA_TEXT = ("What Should I Watch? picks movies and shows for you from what you rate. Rate a few things you've seen, "
              "then check Picked for you, Top on your services and Leaving soon. Your list stays on your phone.")
 WHAT_TO_TEST = "New: Share asks for your first name once, and the link your friend opens says \"Kris thinks you'll like...\", lists where it streams, and has the app and web as icons. If this phone has a Movie of the Night key, tapping a service opens the title right there. Change your name in Settings. Tell Kris what's off."
 
@@ -258,7 +258,7 @@ LISTING = {
     'subtitle': 'Find what to watch tonight',
     'description': (
         "You pay for five streaming apps and still can't find anything to watch. Fix that.\n\n"
-        "Tick the services you have. Have You Seen... shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.\n\n"
+        "Tick the services you have. What Should I Watch? shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.\n\n"
         "FIND IT FAST\n"
         "Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.\n\n"
         "PICKED FOR YOU\n"

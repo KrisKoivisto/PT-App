@@ -549,8 +549,8 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
    you're on keeps a plain underline. */
 header::before { content: ""; position: absolute; top: env(safe-area-inset-top, 0px); left: 50%; width: 100vw; margin-left: -50vw; height: 3px; background: var(--bars-on-light); pointer-events: none; }
 body { overflow-x: clip; }
-/* "Have You Seen..." is a long name: a notch smaller on phones so Find, My list (with a 3-digit count) and the gear all fit; past that the name truncates with an ellipsis. */
-@media (max-width: 399px) { .wordmark { font-size: 1.15rem; } }
+/* "What Should I Watch?" is a long name: a notch smaller on phones so Find, My list (with a 3-digit count) and the gear all fit; past that the name truncates with an ellipsis. */
+@media (max-width: 420px) { .wordmark { font-size: clamp(0.76rem, 4vw, 1.3rem); } }
 @media (max-width: 359px) { .wordmark { gap: 7px; } .wordmark::before { width: 22px; height: 22px; border-radius: 6px; } }
 
 /* Opening: a TV switching on. A dot of light stretches into a line, the line opens into an overbright picture that

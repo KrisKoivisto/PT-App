@@ -1,6 +1,6 @@
 {
-  "name": "Have You Seen...",
-  "short_name": "Have You Seen...",
+  "name": "What Should I Watch?",
+  "short_name": "What Should I Watch?",
   "description": "Find where a movie or show is streaming, and keep your own watched list.",
   "start_url": "./",
   "scope": "./",
