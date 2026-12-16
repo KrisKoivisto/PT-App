@@ -254,7 +254,7 @@ def beta(bundle):
 # ---------------------------------------------------------------------------------------------------------------------
 # The App Store listing. Text and pictures live in what-to-watch-ios/store (listing.md is the human copy; this is the same words).
 LISTING = {
-    'name': 'Have You Seen...',
+    'name': 'What to Watch',
     'subtitle': 'Find what to watch tonight',
     'description': (
         "You pay for five streaming apps and still can't find anything to watch. Fix that.\n\n"
@@ -385,7 +385,10 @@ def store(bundle):
         il = call('GET', 'appInfos/%s/appInfoLocalizations' % info['id'])['data']
         ien = next((l for l in il if l['attributes'].get('locale') == 'en-US'), None)
         a = {'name': LISTING['name'], 'subtitle': LISTING['subtitle'], 'privacyPolicyUrl': LISTING['privacyPolicyUrl']}
-        if ien: call('PATCH', 'appInfoLocalizations/' + ien['id'], {'data': {'type': 'appInfoLocalizations', 'id': ien['id'], 'attributes': a}}, soft=True)
+        if ien:
+            r = call('PATCH', 'appInfoLocalizations/' + ien['id'], {'data': {'type': 'appInfoLocalizations', 'id': ien['id'], 'attributes': a}}, soft=True)
+            if r is None: missing.append('app name %r (Apple refused it, see log: it may be taken)' % LISTING['name'])
+            else: print('Check: app name in App Store Connect now =', repr(r['data']['attributes'].get('name')))
         else: call('POST', 'appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(a, locale='en-US'),
                    'relationships': {'appInfo': {'data': {'type': 'appInfos', 'id': info['id']}}}}}, soft=True)
         call('PATCH', 'appInfos/' + info['id'], {'data': {'type': 'appInfos', 'id': info['id'], 'relationships': {'primaryCategory': {'data': {'type': 'appCategories', 'id': 'ENTERTAINMENT'}}}}}, soft=True)
