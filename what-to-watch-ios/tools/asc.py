@@ -254,7 +254,7 @@ def beta(bundle):
 # ---------------------------------------------------------------------------------------------------------------------
 # The App Store listing. Text and pictures live in what-to-watch-ios/store (listing.md is the human copy; this is the same words).
 LISTING = {
-    'name': 'Have You Seen...',
+    'name': 'What Should I Watch?',
     'subtitle': 'Find what to watch tonight',
     'description': (
         "You pay for five streaming apps and still can't find anything to watch. Fix that.\n\n"
