@@ -281,9 +281,22 @@ LISTING = {
     'whatsNew': 'First release.',
     'copyright': '2026 Kris Koivisto',
 }
-REVIEW_NOTES = ("No sign-in is needed. Movie and TV data comes from TMDB; the user's list, ratings and settings are stored on the device and in their own iCloud "
-                "(key-value storage), and the Share button opens the iOS share sheet with a link to a page for that title. Optional: a free Movie of the Night "
-                "key in Settings turns on Leaving soon, Top lists and one-tap links.")
+REVIEW_NOTES = (
+    "Reply to Guideline 2.1 (Information Needed). The same answers are in the Resolution Center reply, with the screen recording attached.\n\n"
+    "1. Screen recording: attached to the reply. Physical iPhone, latest iOS, starting at app launch: pick streaming services, browse a category, open a title, rate it, "
+    "add to Watch later, Settings and Your taste, Share. There is no registration, login, account deletion, user-generated content or paid content.\n\n"
+    "2. Purpose: helps people who pay for several streaming services find something to watch tonight. The user ticks their services. The app shows only titles on those services, "
+    "flags titles that cost extra (rent or buy), and learns their taste from their ratings. Audience: adults and teens who watch movies and TV. Value: less scrolling, no surprise rentals.\n\n"
+    "3. Access: no sign-in, no account, no demo credentials. Open the app and it works. Optional: a free Movie of the Night key in Settings turns on Leaving soon and Top lists. The app works fully without it.\n\n"
+    "4. External services: TMDB (titles, posters, plots, cast, ratings, and streaming availability from JustWatch via TMDB). Movie of the Night (optional, user's own key: Leaving soon, Top lists, links into streaming apps). "
+    "iCloud key-value storage (the user's own list, ratings and settings under their own Apple ID). Netlify (our web host: Support page, Privacy page, the page a friend opens when a title is shared). "
+    "Not used: advertising, analytics or tracking SDKs, sign-in services, payments, AI.\n\n"
+    "5. Regions: works in every region. Settings has a Country picker (default United States). Which services carry a title differs by country, so results differ. Features and screens are the same everywhere. "
+    "Where Movie of the Night has no data for a country, Leaving soon and Top lists show nothing and the rest is unchanged.\n\n"
+    "6. Third-party material: not a regulated industry. Posters, backdrops, cast photos, plots and service logos come from TMDB under its API terms, credited in Settings and in the description "
+    "(\"This product uses the TMDB API but is not endorsed or certified by TMDB.\" and \"Streaming availability data from JustWatch via TMDB.\"). Content rights are declared as third-party. "
+    "The app plays no video and hosts no copyrighted media. It lists titles and links out to the streaming apps.\n\n"
+    "7. In-app purchases: none. Free, no subscription, no ads.")
 # Honest answers for a catalog of movie and TV posters, plots and where-to-watch (adult titles are filtered out at TMDB).
 MILD = 'INFREQUENT_OR_MILD'
 AGE = {'advertising': False, 'gambling': False, 'healthOrWellnessTopics': False, 'lootBox': False, 'messagingAndChat': False,
