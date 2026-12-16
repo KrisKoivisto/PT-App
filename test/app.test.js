@@ -818,7 +818,7 @@ test('static server serves the app and nothing outside it', async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     let res = await fetch(base + '/');
-    assert.match(await res.text(), /Have You Seen/);
+    assert.match(await res.text(), /What Should I Watch/);
     res = await fetch(base + '/lib/api.js');
     assert.equal(res.headers.get('content-type'), 'text/javascript');
     res = await fetch(base + '/manifest.webmanifest');

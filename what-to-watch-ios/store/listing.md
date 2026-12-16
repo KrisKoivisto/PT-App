@@ -1,8 +1,8 @@
-# App Store listing: Have You Seen...
+# App Store listing: What Should I Watch?
 
 Draft. Limits: name 30, subtitle 30, promo 170, keywords 100, description 4000.
 
-**Name** (16): Have You Seen...
+**Name** (20): What Should I Watch?
 **Subtitle** (26): Find what to watch tonight
 **Category**: Entertainment
 **Price**: Free
@@ -19,7 +19,7 @@ movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommenda
 **Description**:
 You pay for five streaming apps and still can't find anything to watch. Fix that.
 
-Tick the services you have. Have You Seen... shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.
+Tick the services you have. What Should I Watch? shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.
 
 FIND IT FAST
 Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.

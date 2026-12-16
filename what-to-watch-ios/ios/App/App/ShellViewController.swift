@@ -2,7 +2,7 @@ import UIKit
 import WebKit
 import Capacitor
 
-/// The one screen of the app: a web view that shows the Have You Seen... pages bundled inside the app.
+/// The one screen of the app: a web view that shows the What Should I Watch? pages bundled inside the app.
 class ShellViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         // Until the page loads: "Screen", the black of a TV that's off, same as the launch screen, so the page's

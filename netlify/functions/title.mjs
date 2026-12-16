@@ -99,11 +99,11 @@ export function shape(type, d) {
 export function page(t, { type, id, from = '', tiles = [], region = 'US', more = null, credit = false }) {
   const url = `${SITE}/t/${type}/${id}`;
   const who = cleanName(from);
-  const name = t ? `${t.title}${t.year ? ` (${t.year})` : ''}` : 'Have You Seen...';
+  const name = t ? `${t.title}${t.year ? ` (${t.year})` : ''}` : 'What Should I Watch?';
   const kind = type === 'tv' ? 'Series' : 'Movie';
   const line = t ? [kind, ...t.genres].join(' · ') : '';
   const pitch = who ? `${who} thinks you’ll like` : 'A friend thinks you’ll like';
-  const ogTitle = t ? `${pitch} ${t.title}` : 'Have You Seen...';
+  const ogTitle = t ? `${pitch} ${t.title}` : 'What Should I Watch?';
   const desc = t
     ? clip(`${name}. ${t.score ? `★ ${t.score} · ` : ''}${line}. ${t.overview}`, 200)
     : 'Swipe to keep track of what you have seen, and find what to watch next on the services you have.';
@@ -120,11 +120,11 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${esc(ogTitle)} · Have You Seen...</title>
+<title>${esc(ogTitle)} · What Should I Watch?</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(url)}">
 <link rel="icon" href="${SITE}/icon-192.png">
-<meta property="og:site_name" content="Have You Seen...">
+<meta property="og:site_name" content="What Should I Watch?">
 <meta property="og:type" content="website">
 <meta property="og:url" content="${esc(url)}">
 <meta property="og:title" content="${esc(ogTitle)}">
@@ -162,13 +162,13 @@ h2{margin:0 0 10px;font:800 .7rem/1 system-ui;letter-spacing:.14em;text-transfor
 .fine{margin-top:22px;color:#888;font-size:.78rem}.fine a{color:inherit}
 </style></head>
 <body><div class="bg"></div><main>
-<div class="top"><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>Have You Seen...</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
+<div class="top"><p>${who ? `<b>${esc(who)}</b> thinks you’ll like…` : 'A friend thinks you’ll like…'}<small>What Should I Watch?</small></p><a class="getapp" href="${esc(APP_LINK)}"><img src="${SITE}/icon-192.png" alt="">Get the app</a></div>
 ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w342${t.poster}`)}" alt="">` : ''}<div>
 <h1>${esc(t.title)}</h1>
 <p class="meta">${esc([t.year, line].filter(Boolean).join(' · '))}</p>
 ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;color:#999">TMDB</span></p>` : ''}
 </div></div>
-<p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>Have You Seen...</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
+<p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>What Should I Watch?</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
 ${tiles.length ? `<h2${oneTap ? ' class="one"' : ''}>${oneTap ? '▶ One tap to watch' : `Streaming on · ${esc(region)}`}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
 ${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">More ways to watch<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>` : ''}
 <p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.${credit ? ' Streaming links by <a href="https://www.movieofthenight.com/about/api" rel="noopener">Movie of the Night</a>.' : ''}</p>

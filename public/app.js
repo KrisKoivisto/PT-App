@@ -271,9 +271,9 @@ async function shareTitle(it) {
 
 // Share the app itself: the iOS share sheet with a link to the app (TestFlight now, the App Store later, see /get).
 $('#share-app').addEventListener('click', async () => {
-  const text = `${status.name ? `${status.name} uses` : 'Try'} Have You Seen... to find what to watch on the streaming services you have.`;
+  const text = `${status.name ? `${status.name} uses` : 'Try'} What Should I Watch? to find what to watch on the streaming services you have.`;
   try {
-    if (navigator.share) { await navigator.share({ title: 'Have You Seen...', text, url: APP_LINK }); return; }
+    if (navigator.share) { await navigator.share({ title: 'What Should I Watch?', text, url: APP_LINK }); return; }
   } catch (err) { if (err?.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(`${text} ${APP_LINK}`); toast('Link copied.'); } catch { toast(APP_LINK); }
 });
@@ -2098,7 +2098,7 @@ function renderSync() {
       <p class="msg ok">Synced${s.lastSync ? ` ${ago(s.lastSync)}` : ''}.${s.pending ? ` ${s.pending} change${s.pending === 1 ? '' : 's'} waiting to send.` : ''}</p>
       <div class="row"><button id="sync-now">Sync now</button><button id="sync-out" class="link-btn">Sign out of sync</button></div>`;
   } else if (s.waiting) {
-    html = `<p>Approve Have You Seen... on the TMDB page that opened, then come back here. This finishes on its own once you do.</p>
+    html = `<p>Approve What Should I Watch? on the TMDB page that opened, then come back here. This finishes on its own once you do.</p>
       <div class="row"><button id="sync-check" class="primary">I've approved it</button><button id="sync-reopen">Open TMDB again</button><button id="sync-cancel" class="link-btn">Cancel</button></div>`;
   } else {
     html = `<p>Sign in with your TMDB account on each device (phone and computer) and your list stays the same everywhere. It saves to private lists on your account. Nothing else to set up.</p>
@@ -2439,7 +2439,7 @@ maybeGuide();
 if (new URLSearchParams(location.search).has('tmdb-approved')) {
   history.replaceState(null, '', location.pathname);
   if (api.sync.status().waiting) checkSignIn(true);
-  else if (!api.sync.status().signedIn) toast('Approved. Switch back to the Have You Seen... app where you started signing in.');
+  else if (!api.sync.status().signedIn) toast('Approved. Switch back to the What Should I Watch? app where you started signing in.');
 } else if (api.sync.status().waiting) {
   checkSignIn(true);
   pollSignIn();
