@@ -213,9 +213,9 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
   padding: 5px 10px 4px; border: 3px solid currentColor; border-radius: 6px; background: rgba(255, 255, 255, .94);
   font: 800 1rem/1 var(--display); letter-spacing: .05em; white-space: nowrap;
 }
-.tile[data-swipe="seen"]::before { content: "SEEN IT"; color: var(--yours); opacity: var(--sw, 0); }
-.tile[data-swipe="pass"]::before { content: "PASS"; color: var(--fg); opacity: var(--sw, 0); }
-.tile.pressing:not([data-swipe])::before { content: "GOTTA WATCH"; color: var(--want); animation: stamp-in .2s ease .22s both; }
+.tile[data-swipe="want"]::before { content: "WATCH LATER"; color: var(--want); opacity: var(--sw, 0); }
+.tile[data-swipe="pass"]::before { content: "NO THANKS"; color: var(--fg); opacity: var(--sw, 0); }
+.tile.pressing:not([data-swipe])::before { content: "SEEN IT"; color: var(--yours); animation: stamp-in .2s ease .22s both; }
 @keyframes stamp-in { from { opacity: 0; scale: 1.3; } }
 .lrow[data-swipe]::before, .lrow.pressing::before { top: 50%; translate: -50% -50%; rotate: -4deg; }
 /* In the iPhone app: a swipe in from the left edge goes back one page */
@@ -640,9 +640,9 @@ body { overflow-x: clip; }
 .gd-poster.left { animation: gd-left 2.4s ease-in-out infinite; }
 .gd-poster.left b { color: #fff; animation: gd-stamp 2.4s ease-in-out infinite; }
 .gd-poster.right { animation: gd-right 2.4s ease-in-out infinite .8s; }
-.gd-poster.right b { color: #2eca76; animation: gd-stamp 2.4s ease-in-out infinite .8s; }
+.gd-poster.right b { color: #ff4d55; animation: gd-stamp 2.4s ease-in-out infinite .8s; }
 .gd-poster.hold { animation: gd-hold 2.4s ease-in-out infinite 1.6s; }
-.gd-poster.hold b { color: #ff4d55; animation: gd-stamp 2.4s ease-in-out infinite 1.6s; }
+.gd-poster.hold b { color: #2eca76; animation: gd-stamp 2.4s ease-in-out infinite 1.6s; }
 @keyframes gd-left { 0%, 15% { transform: none; } 45%, 60% { transform: translateX(-14px) rotate(-6deg); } 85%, 100% { transform: none; } }
 @keyframes gd-right { 0%, 15% { transform: none; } 45%, 60% { transform: translateX(14px) rotate(6deg); } 85%, 100% { transform: none; } }
 @keyframes gd-hold { 0%, 15% { transform: none; } 40%, 65% { transform: scale(.9); } 85%, 100% { transform: none; } }

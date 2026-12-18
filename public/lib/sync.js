@@ -16,6 +16,8 @@
 // Sign-in is TMDB's own: we make a request token, the user approves it on
 // themoviedb.org, and we trade it for an access token (polling until they do).
 
+import { WHYS } from './mine.js';
+
 const NAMES = {
   want: 'What to Watch · Bookmarked',
   maybe: 'What to Watch · Maybe',
@@ -46,11 +48,20 @@ export function decodeSeen(comment) {
 }
 
 // How interest (-10 to 10, how much you want it) rides in a Bookmarked or Passed item's comment.
-export const encodeInterest = (i) => (Number.isInteger(i.interest) ? JSON.stringify({ i: i.interest }) : undefined);
+// A bookmark or pass keeps its number (i) and, for a pass, why (w) in the list item's comment.
+export const encodeInterest = (i) => {
+  const c = {};
+  if (Number.isInteger(i.interest)) c.i = i.interest;
+  if (WHYS.includes(i.why)) c.w = i.why;
+  return Object.keys(c).length ? JSON.stringify(c) : undefined;
+};
 export function decodeInterest(comment) {
   try {
     const c = JSON.parse(comment);
-    return Number.isInteger(c?.i) && c.i >= -10 && c.i <= 10 ? { interest: c.i } : {};
+    return {
+      ...(Number.isInteger(c?.i) && c.i >= -10 && c.i <= 10 ? { interest: c.i } : {}),
+      ...(WHYS.includes(c?.w) ? { why: c.w } : {}),
+    };
   } catch {
     return {};
   }
