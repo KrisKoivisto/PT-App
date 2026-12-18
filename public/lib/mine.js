@@ -20,6 +20,10 @@ export const reactionOf = (rating) =>
 // Sometime, and no number is no pick.
 export const WHEN = { asap: 10, sometime: 3 };
 export const WHEN_LABEL = { asap: 'ASAP', sometime: 'Rainy day', unsure: 'Not sure' };
+// Why you said no thanks: one tap, saved with the pass (and synced with it).
+export const WHYS = ['old', 'genre', 'bad'];
+export const WHY_LABEL = { old: 'Too old', genre: 'Not my genre', bad: "Heard it's bad" };
+
 export const whenOf = (interest) => (!Number.isInteger(interest) ? null : interest >= 6 ? 'asap' : 'sometime');
 
 const keys = (i) => [i.imdbId, i.tmdbId && `${i.type}:${i.tmdbId}`].filter(Boolean);
@@ -36,6 +40,11 @@ const interestOf = (k, ...lists) => {
     if (e) return Number.isInteger(e.interest) ? e.interest : null;
   }
   return null;
+};
+
+const whyOf = (k, passed) => {
+  const e = k.map((x) => passed.get(x)).find(Boolean);
+  return WHYS.includes(e?.why) ? e.why : null;
 };
 
 // Attach what the user has said about each title, for the buttons on cards.
@@ -65,6 +74,7 @@ export function annotate(profile, items) {
         // -10 to 10, set when you bookmark or pass. On Gotta watch it reads as ASAP or
         // Sometime (whenOf); on Passed it sorts the list and low ones steer For You.
         interest: interestOf(k, want, passed),
+        why: whyOf(k, passed),
       },
     };
   });

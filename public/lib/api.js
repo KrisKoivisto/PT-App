@@ -7,7 +7,7 @@ import { forYou } from './foryou.js';
 import { cleanTaste, emptyTaste } from './taste.js';
 import { cleanView, defaultView, openView, applyView, unionItems } from './filters.js';
 import { createSync, encodeSeen, encodeInterest, REMOTE_OF } from './sync.js';
-import { REACTIONS, annotate, reactionOfScore, scoreOf } from './mine.js';
+import { REACTIONS, WHYS, annotate, reactionOfScore, scoreOf } from './mine.js';
 
 export const defaultProfile = () => ({ newDefaults: true, region: 'US', kind: 'all', view: defaultView(), services: [], serviceBrands: [], taste: emptyTaste(), ratings: [], watchlist: [], maybe: [], passed: [] });
 // watchlist = "Gotta watch", maybe = "Later" (put off: not yes, not no; it
@@ -288,6 +288,9 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
         const old = profile[list].find(same)?.interest;
         const v = body.interest ?? old;
         if (Number.isInteger(v)) item.interest = v;
+        // A pass keeps the reason it was given, if marked again.
+        const why = list === 'passed' ? profile.passed.find(same)?.why : null;
+        if (WHYS.includes(why)) item.why = why;
       }
       if (list === 'ratings' && type === 'tv') {
         // Which season you're caught up through. Re-rating keeps it; marking
@@ -352,6 +355,18 @@ export function createApi({ store, base, fetchImpl, builtInKey = null, readToken
       save();
       if (sync?.signedIn) sync.queue({ kind: 'add', list: REMOTE_OF[list], item: e, comment: encodeInterest(e) ?? '{}' });
       return { ok: true, interest: e.interest ?? null };
+    },
+
+    // Why you said no thanks (one of WHYS, or null to clear it). Saved with the pass.
+    why({ type, tmdbId, why }) {
+      if (why != null && !WHYS.includes(why)) throw fail('Bad reason.');
+      const e = profile.passed.find((i) => i.type === type && i.tmdbId === tmdbId);
+      if (!e) throw fail('Pass on it first.');
+      if (why == null) delete e.why;
+      else e.why = why;
+      save();
+      if (sync?.signedIn) sync.queue({ kind: 'add', list: REMOTE_OF.passed, item: e, comment: encodeInterest(e) ?? '{}' });
+      return { ok: true, why: e.why ?? null };
     },
 
     unmark({ list, type, tmdbId, imdbId }) {

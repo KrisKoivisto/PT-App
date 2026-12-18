@@ -4,7 +4,7 @@ import { reasonsFor } from './lib/reasons.js';
 import { brand, newTag, kindLabel } from './lib/titles.js';
 import { createLeaving, linkForService, topServices, mergeTops, TOP_NAMES } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
-import { WHEN, WHEN_LABEL, whenOf } from './lib/mine.js';
+import { WHEN, WHEN_LABEL, WHYS, WHY_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN, APP_LINK } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
@@ -46,8 +46,10 @@ const PATHS = {
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   // the iOS share glyph: a box with an arrow leaving the top
   share: '<path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M7 10.5H6a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1"/>',
-  // a clock: Watch later (ASAP, Rainy day, or Not sure)
+  // a clock: how soon, on the detail screen
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  // a list with a plus: add it to Watch later
+  listadd: '<path d="M4 7h11M4 12h7M4 17h7"/><path d="M17 12v8M13 16h8"/>',
 };
 const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
 
@@ -339,15 +341,15 @@ $('#taste-q').addEventListener('input', () => {
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
-// no to yes, left to right: ✕ pass, clock watch later, ✓ seen it. All three are gestures too on a poster:
-// swipe left to pass, right for seen, press and hold for watch later. Watch later asks how soon:
-// ASAP, Rainy day, or Not sure (that one sinks to the bottom of Find).
+// left to right: thumbs down no thanks, ✓ seen it, list-add watch later. All three are gestures too on a poster:
+// swipe left for no thanks (it asks why), swipe right for watch later, press and hold for seen it (slide to rate).
+// Watch later asks how soon: ASAP or Rainy day. No pick means Not sure, and that sinks to the bottom of Find.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
-    ['pass', 'Pass', 'Passed', 'x', !!m.passed],
-    ['want', 'Watch later', 'Watch later', 'clock', !!(m.want || m.maybe)],
+    ['pass', 'No thanks', 'No thanks', 'down', !!m.passed],
     ['seen', 'Seen it', 'Seen', 'check', seen],
+    ['want', 'Watch later', 'Watch later', 'listadd', !!(m.want || m.maybe)],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic)}<span>${on ? onLabel : label}</span></button>`).join('');
 }
@@ -357,8 +359,8 @@ function quickButtons(m, attr) {
 function newsButtons(m) {
   return [
     ['skip', 'Skip this season', 'x', 'pass', false],
-    ['want', 'Watch later', 'clock', 'want', !!(m.want || m.maybe)],
     ['caught', 'Seen the new season', 'check', 'seen', false],
+    ['want', 'Watch later', 'listadd', 'want', !!(m.want || m.maybe)],
   ].map(([k, label, ic, cls, on]) =>
     `<button data-quick="${k}" class="q ${cls}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`).join('');
 }
@@ -765,10 +767,13 @@ async function act(key, what, extra = {}) {
   return { prev: m, next: mine };
 }
 
-const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Watch later.', pass: 'Passed.' };
+const DONE_MSG = { seen: 'Marked seen.', want: 'Added to Watch later.', pass: 'No thanks.' };
 
 // Watch later's three picks, in the order they're offered. 'unsure' is the Not sure one.
 const PICKS = ['asap', 'sometime', 'unsure'];
+// A poster only offers the first two. Not picking one is the third: Not sure.
+const OFFER = ['asap', 'sometime'];
+
 // Which pick a title has: ASAP / Rainy day by its number, Not sure when it's on the maybe list.
 const whenKey = (m) => (m.maybe ? 'unsure' : m.want ? whenOf(m.interest) : null);
 const pickValue = (k) => (k === 'unsure' ? 'unsure' : WHEN[k]);
@@ -788,12 +793,25 @@ function setInterest(key, v) {
   pushSoon();
 }
 
+// Why you said no thanks (WHYS), from the question on the poster. Saved with the pass.
+function setWhy(key, w) {
+  const it = items.get(key);
+  const m = it?.mine ?? {};
+  if (!m.passed) return;
+  const r = api.why({ type: it.type, tmdbId: it.tmdbId, why: w });
+  const next = { ...it, mine: { ...m, why: r.why } };
+  items.set(key, next);
+  updateTiles(next);
+  if (stack.at(-1)?.key === key) renderSheet(true);
+  pushSoon();
+}
+
 // Seen, bookmark or pass from a poster: the title leaves the Find screen (and
 // a More like this list), everything below moves up, and Undo puts it back.
 // On My list it leaves the tab it no longer belongs to.
 // Each mark tapped (or swiped) on a poster or row first asks one thing, right
-// there: slide your rating for ✓ or your interest for ✕ (rateFirst), or tap
-// ASAP, Rainy day or Not sure for the clock (whenFirst).
+// there: slide your rating for ✓ (rateFirst), tap ASAP or Rainy day for the list-add
+// (whenFirst, and waiting means Not sure), or tap why for the thumbs down (whyFirst).
 async function quick(key, what, from, finger = null) {
   if (what === 'caught' || what === 'skip') return seasonQuick(key, what);
   const wall = from?.parentElement;
@@ -807,12 +825,16 @@ async function quick(key, what, from, finger = null) {
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
     (el.closest('[data-clear]') && marked && !(next.maybe && onShelf(el))) || (el.closest('#list-grid') && !belongs));
   if (!leaving.length) {
+    // No poster to ask on (the detail screen, My list): no pick yet is Not sure.
+    if (what === 'want' && next.want && next.interest == null) await act(key, 'when', { pick: 'unsure' });
     if (what === 'want') toast(marked ? DONE_MSG.want : 'Off Watch later.', () => restore(key, prev));
     return;
   }
   const host = wall && ((what === 'seen' && next.reaction) || (what === 'want' && next.want) || (what === 'pass' && next.passed))
     ? leaving.find((el) => el.parentElement === wall) : null;
   let score = host ? await askFirst(host, what, finger) : null;
+  // Marked from somewhere with no poster to ask on (the detail screen): no pick yet is Not sure.
+  if (!host && what === 'want' && next.want && next.interest == null) score = 'unsure';
   const unsure = score === 'unsure';
   if (unsure) score = null;
   const spots = leaving.map((el) => ({ wall: el.parentElement, before: el.nextElementSibling, role: el.dataset.role, news: !!el.dataset.news, row: el.classList.contains('lrow') }));
@@ -832,9 +854,12 @@ async function quick(key, what, from, finger = null) {
       if (what === 'seen') {
         await act(key, 'score', { score });
         msg = `Seen it, rated ${fmtScore(score)}.`;
-      } else {
+      } else if (what === 'want') {
         setInterest(key, score);
-        msg = what === 'want' ? `Watch later: ${WHEN_LABEL[whenOf(score)]}.` : `Passed: ${fmtScore(score)}, ${interestWord(score).toLowerCase()}.`;
+        msg = `Watch later: ${WHEN_LABEL[whenOf(score)]}.`;
+      } else {
+        setWhy(key, score);
+        msg = `No thanks: ${WHY_LABEL[score].toLowerCase()}.`;
       }
     } catch (err) { msg = err.message; }
   }
@@ -867,8 +892,10 @@ const showLater = () => { $('#later').hidden = !$('#later-grid .tile:not(.leavin
 // narrow poster still gets every number from -10 to +10.
 const RATE_WINDOW = 4000;
 const RATE_STEP = 7;
-const RATE_ASK = { seen: ['Rate it?', scoreWord, 'Rate it'], pass: ['Interest?', interestWord, 'How much you want it'] };
-const askFirst = (host, what, finger) => (what === 'want' ? whenFirst(host, finger) : rateFirst(host, ...RATE_ASK[what], finger));
+const RATE_ASK = ['Rate it?', scoreWord, 'Rate it'];
+// again: it's already marked, so waiting changes nothing (a first mark with no pick is Not sure).
+const askFirst = (host, what, finger, again = false) => (what === 'want' ? whenFirst(host, finger, again ? null : 'unsure')
+  : what === 'pass' ? whyFirst(host, finger) : rateFirst(host, ...RATE_ASK, finger));
 
 // Put a question over the tile you just marked. On a poster it covers the
 // picture and the buttons under it.
@@ -940,12 +967,12 @@ function rateFirst(host, ask, words = scoreWord, label = 'Rate it', finger = nul
   });
 }
 
-// Watch later asks ASAP, Rainy day or Not sure instead of a number: big buttons where
-// the slider would be. Tap one and it resolves to that pick's number (WHEN), or 'unsure'.
-// Left alone it goes away on its own, like the slider, and resolves to null (no pick).
+// Watch later asks ASAP or Rainy day instead of a number: big buttons where the slider
+// would be. Tap one and it resolves to that pick's number (WHEN). Left alone it goes away
+// on its own, like the slider, and resolves to `fallback`: 'unsure' (Not sure) for a first mark.
 // Same four seconds as the slider, and the same fade.
 const WHEN_WINDOW = 4000;
-function whenFirst(host, finger = null) {
+function whenFirst(host, finger = null, fallback = null) {
   return new Promise((resolve) => {
     const el = document.createElement('div');
     el.className = 'qrate qwhen';
@@ -954,11 +981,11 @@ function whenFirst(host, finger = null) {
     el.style.setProperty('--win', `${WHEN_WINDOW}ms`);
     el.innerHTML = `<i class="qr-clock"></i>
       <span class="qw-ask">How soon?</span>
-      ${PICKS.map((k) => `<button type="button" data-qw="${k}" class="qw-btn ${k}">${WHEN_LABEL[k]}</button>`).join('')}
-      <span class="qw-skip">or wait to skip</span>`;
+      ${OFFER.map((k) => `<button type="button" data-qw="${k}" class="qw-btn ${k}">${WHEN_LABEL[k]}</button>`).join('')}
+      <span class="qw-skip">${fallback === 'unsure' ? 'or wait: not sure' : 'or wait to skip'}</span>`;
     cover(host, el);
     const shown = performance.now();
-    const timer = setTimeout(() => resolve(null), WHEN_WINDOW);
+    const timer = setTimeout(() => resolve(fallback), WHEN_WINDOW);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-qw]');
       if (!b || performance.now() - shown < 250) return; // not the second half of a double tap
@@ -966,6 +993,32 @@ function whenFirst(host, finger = null) {
       if (finger && (!finger.lifted || performance.now() - finger.upAt < 250)) return;
       clearTimeout(timer);
       resolve(pickValue(b.dataset.qw));
+    });
+  });
+}
+
+// No thanks asks why: three one-tap reasons where the slider would be. Left alone it
+// goes away on its own and resolves to null (no reason). Same four seconds and fade.
+function whyFirst(host, finger = null) {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.className = 'qrate qwhen qwhy';
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Why not?');
+    el.style.setProperty('--win', `${WHEN_WINDOW}ms`);
+    el.innerHTML = `<i class="qr-clock"></i>
+      <span class="qw-ask">Why not?</span>
+      ${WHYS.map((k) => `<button type="button" data-qy="${k}" class="qw-btn why">${WHY_LABEL[k]}</button>`).join('')}
+      <span class="qw-skip">or wait to skip</span>`;
+    cover(host, el);
+    const shown = performance.now();
+    const timer = setTimeout(() => resolve(null), WHEN_WINDOW);
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-qy]');
+      if (!b || performance.now() - shown < 250) return;
+      if (finger && (!finger.lifted || performance.now() - finger.upAt < 250)) return;
+      clearTimeout(timer);
+      resolve(b.dataset.qy);
     });
   });
 }
@@ -1016,14 +1069,17 @@ async function restore(key, prev) {
   const it = items.get(key);
   const ref = { type: it.type, tmdbId: it.tmdbId, imdbId: it.imdbId };
   for (const list of ['ratings', 'watchlist', 'maybe', 'passed']) api.unmark({ ...ref, list });
-  let mine = { reaction: null, reasons: [], note: '', want: false, maybe: false, passed: false, interest: null };
+  let mine = { reaction: null, reasons: [], note: '', want: false, maybe: false, passed: false, interest: null, why: null };
   if (prev.reaction) {
     mine = await saveRating(it, prev.reaction, prev.reasons, prev.note, keptScore(prev), prev.through ?? undefined);
     if (prev.skipped != null) mine = setSeason({ ...it, mine }, { skipped: prev.skipped }).mine;
   }
   const interest = prev.interest ?? undefined;
   if (prev.want) mine = (await api.mark({ ...ref, list: 'watchlist', interest })).mine;
-  if (prev.passed) mine = (await api.mark({ ...ref, list: 'passed', interest })).mine;
+  if (prev.passed) {
+    mine = (await api.mark({ ...ref, list: 'passed', interest })).mine;
+    if (prev.why) mine = { ...mine, why: api.why({ ...ref, why: prev.why }).why };
+  }
   if (prev.maybe) mine = (await api.mark({ ...ref, list: 'maybe' })).mine;
   const back = { ...it, mine };
   items.set(key, back);
@@ -1088,8 +1144,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && stack.le
 
 
 // --- gestures on posters and My list rows ---------------------------------------
-// Swipe left: pass. Swipe right: seen it. Press and hold: Watch later. Then the
-// same question a tap gives: slide a number, or ASAP / Rainy day / Not sure.
+// Swipe left: no thanks (then why). Swipe right: Watch later (then ASAP or Rainy day). Press and hold:
+// seen it (then slide to rate). Each asks the same question a tap on its button does.
 // Touch only; with a mouse the buttons do it. In the iPhone app a swipe in from
 // the left edge goes back one page (a browser has its own).
 // The iOS shell's user agent still says WhatToWatchApp (the app was renamed, the shell's id was not); keep matching it.
@@ -1105,13 +1161,13 @@ const swipeable = (tile) => tile && !tile.dataset.news && !tile.classList.contai
 const canGoBack = () => IN_APP && (stack.length > 0 || view !== 'find');
 
 // A swipe or hold on something already marked that way just changes its number
-// (or its ASAP / Rainy day / Not sure).
+// (or its ASAP / Rainy day, or the reason for a no thanks).
 async function gestureMark(tile, what, finger = null) {
   const key = tile.dataset.key;
   const m = items.get(key)?.mine ?? {};
   const on = what === 'seen' ? !!m.reaction : what === 'want' ? !!(m.want || m.maybe) : m.passed;
   if (!on) return quick(key, what, tile, finger);
-  const v = await askFirst(tile, what, finger);
+  const v = await askFirst(tile, what, finger, true);
   tile.querySelector('.qrate')?.remove();
   tile.classList.remove('rating');
   if (v == null) return;
@@ -1123,8 +1179,8 @@ async function gestureMark(tile, what, finger = null) {
     toast(v === 'unsure' ? 'Not sure: moved to the bottom.' : `Watch later: ${WHEN_LABEL[whenOf(v)]}.`);
     if (view === 'list' && listShow === 'later') loadList(); // it may belong under another heading now
   } else {
-    setInterest(key, v);
-    toast(`${interestWord(v)} (${fmtScore(v)}).`);
+    setWhy(key, v);
+    toast(`No thanks: ${WHY_LABEL[v].toLowerCase()}.`);
   }
 }
 
@@ -1134,7 +1190,7 @@ function holdFired(g) {
   g.tile.classList.remove('pressing');
   g.finger = { x: g.x };
   navigator.vibrate?.(12);
-  gestureMark(g.tile, 'want', g.finger).catch((err) => toast(err.message));
+  gestureMark(g.tile, 'seen', g.finger).catch((err) => toast(err.message));
 }
 
 let edgeTip = null;
@@ -1174,7 +1230,7 @@ function releaseEdge(g, cancelled) {
 function dragTile(g, dx) {
   const t = g.tile;
   t.classList.add('dragging');
-  t.dataset.swipe = dx > 0 ? 'seen' : 'pass';
+  t.dataset.swipe = dx > 0 ? 'want' : 'pass';
   t.style.transform = `translateX(${dx}px) rotate(${t.classList.contains('lrow') ? 0 : dx / 45}deg)`;
   t.style.setProperty('--sw', Math.min(1, Math.abs(dx) / (g.w * 0.4)).toFixed(2));
 }
@@ -1192,7 +1248,7 @@ function releaseTile(g, cancelled) {
     delete t.dataset.swipe;
     t.style.removeProperty('--sw');
   }, 260);
-  if (go) gestureMark(t, dx > 0 ? 'seen' : 'pass').catch((err) => toast(err.message));
+  if (go) gestureMark(t, dx > 0 ? 'want' : 'pass').catch((err) => toast(err.message));
 }
 
 document.addEventListener('touchstart', (e) => {
@@ -1782,7 +1838,7 @@ function topUp() {
 const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
 const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Swipe or tap a mark and the poster moves off this screen.';
 const legend = () => (status.services.length
-  ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: pass. Swipe right: seen it. Hold: watch later.'
+  ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: no thanks. Swipe right: watch later. Hold: seen it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 async function runSearch(q) {
@@ -1904,9 +1960,9 @@ document.addEventListener('touchcancel', () => { pull = null; hidePull(); });
 // The tab shows both, in groups.
 const LIST_TABS = { later: 'Watch later', seen: 'Seen', passed: 'Passed' };
 const LIST_EMPTY = {
-  later: 'Nothing here yet. Press and hold a poster, or tap its clock.',
-  seen: "Nothing marked seen yet. Swipe a poster you've watched to the right, or tap its ✓.",
-  passed: 'Nothing passed yet. Swipe a poster left, or tap its ✕.',
+  later: 'Nothing here yet. Swipe a poster to the right, or tap its list icon.',
+  seen: "Nothing marked seen yet. Press and hold a poster you've watched, or tap its ✓.",
+  passed: 'Nothing here yet. Swipe a poster left, or tap its thumbs down.',
 };
 // Seen sorts by your rating and Passed by your interest. Watch later goes in
 // groups: ASAP, Rainy day, no pick, then Not sure.
@@ -2352,14 +2408,14 @@ if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, acto
 // --- the guide: shown the first 5 times the app opens (or from Settings) ------------
 // Three cards: the shortcuts, why rating matters, your services.
 const GUIDE_OPENS = 5;
-const MARKS = [['x', 'Pass', 'pass'], ['clock', 'Watch later', 'want'], ['check', 'Seen it', 'seen']];
+const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Seen it', 'seen'], ['listadd', 'Watch later', 'want']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
   () => `<h2 id="guide-title">Swipe it. Hold it.</h2>
     <ul class="gd-moves">
-      <li>${demoPoster('left', 'PASS')}<p><b>Swipe left: pass</b>Seen it and didn't like it, or a flat no.</p></li>
-      <li>${demoPoster('right', 'SEEN IT')}<p><b>Swipe right: seen it</b>Then slide to rate it.</p></li>
-      <li>${demoPoster('hold', 'WATCH LATER')}<p><b>Press and hold: watch later</b>Goes on your list. Pick ASAP, Rainy day or Not sure.</p></li>
+      <li>${demoPoster('left', 'NO THANKS')}<p><b>Swipe left: no thanks</b>Then tell it why: too old, not my genre, heard it's bad.</p></li>
+      <li>${demoPoster('right', 'WATCH LATER')}<p><b>Swipe right: watch later</b>Pick ASAP or Rainy day. Skip the pick and it's Not sure.</p></li>
+      <li>${demoPoster('hold', 'SEEN IT')}<p><b>Press and hold: seen it</b>Then slide to rate it.</p></li>
     </ul>
     <div class="gd-marks">${MARKS.map(([ic, l, k]) => `<span class="gd-mark ${k}">${icon(ic)}<small>${l}</small></span>`).join('')}</div>
     <p class="gd-note">Or tap the buttons. <b>Not sure</b> drops it to the bottom.</p>`,

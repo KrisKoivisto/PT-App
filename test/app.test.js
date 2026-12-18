@@ -223,7 +223,7 @@ test('one-tap marks: seen, bookmark, pass, and how they replace each other', asy
 
     // How was it (optional) with reasons; replaces, never duplicates
     m = (await api.mark({ list: 'ratings', type: 'tv', tmdbId: 3, reaction: 'love', reasons: ['Gripping case', ' ', 5], note: ' wow ' })).mine;
-    assert.deepEqual(m, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null });
+    assert.deepEqual(m, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null, why: null });
     assert.equal(store.saved.profile.ratings.length, 1);
 
     // Pass undoes seen and bookmark; bookmarking undoes pass
@@ -643,7 +643,7 @@ test('sync: phone and computer share one list through the TMDB account', async (
     assert.deepEqual(computer.status().counts, { want: 1, maybe: 0, seen: 1, passed: 0 });
     const seen = (await computer.list('seen')).items[0];
     assert.equal(seen.title, 'Vault Job');
-    assert.deepEqual(seen.mine, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null });
+    assert.deepEqual(seen.mine, { reaction: 'love', reasons: ['Gripping case'], note: 'wow', score: 8, scored: false, through: null, skipped: null, newSeason: null, want: false, maybe: false, passed: false, interest: null, why: null });
     assert.deepEqual([computer.status().services, computer.status().kind], [[8], 'limited']);
     assert.equal(acct.lists.size, 5, 'the computer reused the same lists');
 
@@ -1886,4 +1886,51 @@ test('SHARE APP: one /get link, a redirect we can repoint later, and a Share the
   assert.equal(APP_LINK, 'https://what-to-watch-kk.netlify.app/get');
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="share-app"/);
+});
+
+test('NO THANKS: the reason is saved with the pass, survives a re-mark, syncs, and can be cleared', async () => {
+  const { api, store, close } = await setup();
+  try {
+    let m = (await api.mark({ list: 'passed', type: 'movie', tmdbId: 4 })).mine;
+    assert.deepEqual([m.passed, m.why], [true, null], 'a pass starts with no reason');
+    assert.equal(api.why({ type: 'movie', tmdbId: 4, why: 'old' }).why, 'old');
+    m = (await api.mark({ list: 'passed', type: 'movie', tmdbId: 4 })).mine;
+    assert.equal(m.why, 'old', 'passing again keeps it');
+    assert.equal(store.saved.profile.passed[0].why, 'old', 'and it is in the saved list (and so in a backup)');
+    assert.throws(() => api.why({ type: 'movie', tmdbId: 4, why: 'rude' }), /Bad reason/);
+    assert.throws(() => api.why({ type: 'movie', tmdbId: 99, why: 'old' }), /Pass on it first/);
+    assert.equal(api.why({ type: 'movie', tmdbId: 4, why: 'bad' }).why, 'bad');
+    assert.equal(api.why({ type: 'movie', tmdbId: 4, why: null }).why, null, 'cleared');
+    // Unmarking the pass drops the reason with it.
+    api.why({ type: 'movie', tmdbId: 4, why: 'genre' });
+    api.unmark({ list: 'passed', type: 'movie', tmdbId: 4 });
+    m = (await api.mark({ list: 'passed', type: 'movie', tmdbId: 4 })).mine;
+    assert.equal(m.why, null);
+  } finally { close(); }
+});
+
+test('NO THANKS: the reason rides in the same comment as the number on TMDB lists', () => {
+  const both = encodeInterest({ interest: -4, why: 'genre' });
+  assert.deepEqual(decodeInterest(both), { interest: -4, why: 'genre' });
+  const only = encodeInterest({ why: 'old' });
+  assert.deepEqual(decodeInterest(only), { why: 'old' }, 'a reason with no number');
+  assert.equal(encodeInterest({}), undefined);
+  assert.deepEqual(decodeInterest(encodeInterest({ interest: 7 })), { interest: 7 }, 'a plain number is as before');
+  assert.deepEqual(decodeInterest(JSON.stringify({ i: 3, w: 'rude' })), { interest: 3 }, 'an unknown reason is dropped');
+  assert.deepEqual(decodeInterest('{"i":5}'), { interest: 5 }, 'comments from older builds still read');
+});
+
+test('MARKS: thumbs down, check, list-add, left to right; swipe left no thanks, right watch later, hold seen it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const order = [...js.matchAll(/\['(pass|seen|want)', '[^']*', '[^']*', '(down|check|listadd)',/g)].map((x) => `${x[1]}:${x[2]}`);
+  assert.deepEqual(order, ['pass:down', 'seen:check', 'want:listadd'], 'the poster buttons, in order');
+  assert.match(js, /t\.dataset\.swipe = dx > 0 \? 'want' : 'pass'/);
+  assert.match(js, /gestureMark\(t, dx > 0 \? 'want' : 'pass'\)/);
+  assert.match(js, /gestureMark\(g\.tile, 'seen', g\.finger\)/);
+  // The poster offers ASAP and Rainy day only; waiting is Not sure.
+  assert.match(js, /const OFFER = \['asap', 'sometime'\]/);
+  assert.match(js, /whenFirst\(host, finger, again \? null : 'unsure'\)/);
+  const { WHYS, WHY_LABEL } = await import('../public/lib/mine.js');
+  assert.deepEqual(WHYS.map((k) => WHY_LABEL[k]), ['Too old', 'Not my genre', "Heard it's bad"]);
 });
