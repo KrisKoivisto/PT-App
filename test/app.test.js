@@ -1965,3 +1965,12 @@ test('FIXES: reason buttons are centred, the search box has an X, and a poster i
   assert.match(js, /\|\| stay;/);
   assert.match(js, /\$\('#q-clear'\)\.addEventListener\('click'/);
 });
+
+test('ONE CARD: one column on a phone, and a double tap is seen it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  assert.match(read('style.css'), /\.wall \{ display: grid; grid-template-columns: minmax\(0, 1fr\);/);
+  const js = read('app.js');
+  assert.match(js, /gestureMark\(tile, 'seen'\)/);
+  assert.match(js, /const DOUBLE_TAP_MS = 260/);
+});

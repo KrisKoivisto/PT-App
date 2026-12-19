@@ -342,7 +342,7 @@ $('#taste-q').addEventListener('input', () => {
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
 // left to right: thumbs down no thanks, ✓ seen it, list-add watch later. All three are gestures too on a poster:
-// swipe left for no thanks (it asks why), swipe right for watch later, press and hold for seen it (slide to rate).
+// swipe left for no thanks (it asks why), swipe right for watch later, double tap or press and hold for seen it (slide to rate).
 // Watch later asks how soon: ASAP or Rainy day. No pick means Not sure, and that sinks to the bottom of Find.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
@@ -1103,6 +1103,9 @@ async function restore(key, prev) {
   pushSoon();
 }
 
+const DOUBLE_TAP_MS = 260;
+let tapWait = 0;
+let tapTile = null;
 document.addEventListener('click', async (e) => {
   const q = e.target.closest('[data-quick]');
   const a = e.target.closest('#sheet-body [data-act]');
@@ -1131,7 +1134,15 @@ document.addEventListener('click', async (e) => {
     }
   } catch (err) { return toast(err.message); }
   const t = e.target.closest('[data-open]');
-  if (t) return openSheet({ kind: 'title', key: t.closest('.tile').dataset.key });
+  if (t) {
+    // One tap opens the title (after a beat, to see if a second tap follows); a double tap is "seen it" and asks for the rating.
+    const tile = t.closest('.tile');
+    if (tapWait && tapTile === tile) { clearTimeout(tapWait); tapWait = 0; tapTile = null; return gestureMark(tile, 'seen'); }
+    clearTimeout(tapWait);
+    tapTile = tile;
+    tapWait = setTimeout(() => { tapWait = 0; tapTile = null; openSheet({ kind: 'title', key: tile.dataset.key }); }, DOUBLE_TAP_MS);
+    return;
+  }
   if (e.target.closest('#sheet-body [data-similar]')) return openSheet({ kind: 'similar', key: stack.at(-1).key });
   const p = e.target.closest('[data-person]');
   if (p) return openSheet({ kind: 'person', id: Number(p.dataset.person) });
@@ -1853,7 +1864,7 @@ function topUp() {
 const SOON_LEGEND = 'Out in the next 90 days. Where to watch shows up closer to release. Tap a poster for the details.';
 const LEAVING_LEGEND = 'Leaving your services in the next 30 days, soonest first. Swipe or tap a mark and the poster moves off this screen.';
 const legend = () => (status.services.length
-  ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: no thanks. Swipe right: watch later. Hold: seen it.'
+  ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: no thanks. Swipe right: watch later. Double tap or hold: seen it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
 let searchWas = null; // the category you were in before a search, so the X can take you back
@@ -1987,7 +1998,7 @@ document.addEventListener('touchcancel', () => { pull = null; hidePull(); });
 const LIST_TABS = { later: 'Watch later', seen: 'Seen', passed: 'Passed' };
 const LIST_EMPTY = {
   later: 'Nothing here yet. Swipe a poster to the right, or tap its list icon.',
-  seen: "Nothing marked seen yet. Press and hold a poster you've watched, or tap its ✓.",
+  seen: "Nothing marked seen yet. Double tap or hold a poster you've watched, or tap its ✓.",
   passed: 'Nothing here yet. Swipe a poster left, or tap its thumbs down.',
 };
 // Seen sorts by your rating and Passed by your interest. Watch later goes in
@@ -2437,11 +2448,11 @@ const GUIDE_OPENS = 5;
 const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Seen it', 'seen'], ['listadd', 'Watch later', 'want']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
-  () => `<h2 id="guide-title">Swipe it. Hold it.</h2>
+  () => `<h2 id="guide-title">Swipe it. Tap it twice.</h2>
     <ul class="gd-moves">
       <li>${demoPoster('left', 'NO THANKS')}<p><b>Swipe left: no thanks</b>Then tell it why: too old, not my genre, heard it's bad.</p></li>
       <li>${demoPoster('right', 'WATCH LATER')}<p><b>Swipe right: watch later</b>Pick ASAP or Rainy day. Skip the pick and it's Not sure.</p></li>
-      <li>${demoPoster('hold', 'SEEN IT')}<p><b>Press and hold: seen it</b>Then slide to rate it.</p></li>
+      <li>${demoPoster('hold', 'SEEN IT')}<p><b>Double tap or hold: seen it</b>Then slide to rate it.</p></li>
     </ul>
     <div class="gd-marks">${MARKS.map(([ic, l, k]) => `<span class="gd-mark ${k}">${icon(ic)}<small>${l}</small></span>`).join('')}</div>
     <p class="gd-note">Or tap the buttons. <b>Not sure</b> drops it to the bottom.</p>`,
