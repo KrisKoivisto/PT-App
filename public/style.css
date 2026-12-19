@@ -189,9 +189,9 @@ input[type=checkbox] { accent-color: var(--fg); }
 .more { display: block; margin: 20px auto 0; font-weight: 600; }
 
 /* --- poster wall --- */
-.wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; margin-top: 14px; }
+.wall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px 12px; margin-top: 14px; }
 .shelf + .wall { margin-top: 0; }
-/* Two big posters across on a phone; as many 190px+ ones as fit on wider screens */
+/* One big card at a time on a phone, so nothing slides sideways when you mark one; as many 190px+ ones as fit on wider screens */
 @media (min-width: 560px) { .wall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 16px; } }
 .tile { display: flex; flex-direction: column; min-width: 0; }
 .tile .poster {
@@ -272,6 +272,14 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .tile:not(.lrow) .qr-val { font-size: 2.8rem; }
 .tile:not(.lrow) .qr-val.none { font-size: 1.1rem; }
 .tile:not(.lrow) .qr-track { margin-top: auto; }
+/* One big card on a phone: keep the slider and the buttons up where the thumb already is, not at the bottom of a tall poster. */
+@media (max-width: 559px) {
+  .tile:not(.lrow) .qrate { padding-top: 40px; }
+  .tile:not(.lrow) .qr-track { margin-top: 34px; }
+  .tile:not(.lrow) .qwhen { justify-content: flex-start; gap: 14px; padding: 30px 16px 0; }
+  .tile:not(.lrow) .qwhen .qw-btn { flex: none; height: 96px; }
+  .tile:not(.lrow) .qwhen .qw-skip { margin-top: 6px; }
+}
 .tile.rating .quick { visibility: hidden; }
 .qr-clock { position: absolute; left: 0; top: 0; height: 3px; width: 100%; background: var(--fg); transform-origin: left; animation: qr-drain linear forwards var(--win, 2000ms); }
 .qrate.held .qr-clock { visibility: hidden; }
