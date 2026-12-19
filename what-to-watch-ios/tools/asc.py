@@ -12,6 +12,7 @@
   asc.py store <bundle-id>         fill the App Store listing (text, screenshots, build, review notes) for the editable version and
                                    print what is still missing. Never sends it to review. Idempotent.
   asc.py status <bundle-id>        read only: version states, review submissions and their items, attached build, reviewer notes
+  asc.py avail <bundle-id>         read only: where the app is on sale (territories), its price schedule and its app record flags
   asc.py group <bundle-id> <from-bundle-id>   make sure the app has an internal "Kris" group that gets every build,
                                    with the same testers as the other app's internal groups (best effort)
 """
@@ -27,7 +28,8 @@ def token():
                       algorithm='ES256', headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'})
 
 def call(method, path, body=None, soft=False):
-    req = urllib.request.Request(API + path, method=method, data=json.dumps(body).encode() if body else None,
+    url = (API.replace('v1/', '') + path) if path.startswith('v2/') else API + path
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
                                  headers={'Authorization': 'Bearer ' + token(), 'Content-Type': 'application/json'})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -476,6 +478,32 @@ def status(bundle):
             print('  item', it['id'], json.dumps(it['attributes']))
         print('  raw:', json.dumps(a))
 
+def avail(bundle):
+    """Why is an approved app not on the store yet? Read only: territories it is available in, the price schedule, the app record."""
+    app_id = _app_id(bundle)
+    a = call('GET', 'apps/%s' % app_id)['data']['attributes']
+    print('App record:', json.dumps({k: a.get(k) for k in ('name', 'bundleId', 'sku', 'primaryLocale', 'contentRightsDeclaration', 'isOrEverWasMadeForKids')}))
+    av = call('GET', 'v2/appAvailabilities/%s?include=territoryAvailabilities&limit[territoryAvailabilities]=200' % app_id, soft=True)
+    if av is None:
+        print('Availability: no record (Apple said no). That means no territory is set.')
+    else:
+        print('Availability attributes:', json.dumps(av['data']['attributes']))
+        inc = [i for i in av.get('included', []) if i['type'] == 'territoryAvailabilities']
+        on = [i for i in inc if i['attributes'].get('available')]
+        print('Territories listed: %d, available: %d' % (len(inc), len(on)))
+        for i in inc:
+            if i['id'] and 'USA' in json.dumps(i):
+                print('  USA:', json.dumps(i['attributes']))
+        for i in inc[:6]: print('  sample', i['id'], json.dumps(i['attributes']))
+        if not inc: print('  (no territory entries; the included list was empty)')
+    ps = call('GET', 'apps/%s/appPriceSchedule' % app_id, soft=True)
+    print('Price schedule:', json.dumps(ps['data']) if ps and ps.get('data') else 'NONE')
+    mp = call('GET', 'apps/%s/appPriceSchedule/manualPrices?include=appPricePoint&limit=10' % app_id, soft=True)
+    if mp:
+        print('Manual prices: %d' % len(mp.get('data', [])))
+        for p in mp.get('data', [])[:5]: print('  ', json.dumps(p['attributes']))
+        for p in mp.get('included', [])[:3]: print('  point', json.dumps(p['attributes']))
+
 def submit(app_id, vid):
     """Send the version to App Review. Only runs when asked (SUBMIT=yes). Apple's own checks (like the App Privacy answers) can still refuse it."""
     subs = call('GET', 'apps/%s/reviewSubmissions?limit=20' % app_id)['data']
@@ -504,3 +532,4 @@ if __name__ == '__main__':
     elif cmd == 'beta': beta(sys.argv[2])
     elif cmd == 'store': store(sys.argv[2])
     elif cmd == 'status': status(sys.argv[2])
+    elif cmd == 'avail': avail(sys.argv[2])

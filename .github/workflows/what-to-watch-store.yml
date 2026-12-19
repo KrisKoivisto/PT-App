@@ -9,7 +9,7 @@ on:
         required: false
         default: ''
       action:
-        description: store (fill the listing) or status (read only, prints Apple's review state)
+        description: store (fill the listing), status (read only, review state) or avail (read only, territories and price)
         required: false
         default: store
 permissions:
