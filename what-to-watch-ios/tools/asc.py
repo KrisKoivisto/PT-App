@@ -517,17 +517,18 @@ def setavail(bundle):
     r = call('GET', url)
     terr = [t['id'] for t in r['data']]
     print('Apple lists %d territories' % len(terr))
-    ids = [t for t in terr if t != 'CHN']
+    ids = terr   # Apple wants every territory listed; mainland China is listed as not available
+    off = {'CHN'}
     body = {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
             'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}},
                               'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t} for t in ids]}}},
-            'included': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t, 'attributes': {'available': True},
+            'included': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t, 'attributes': {'available': t not in off},
                           'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ids]}
     out = call('POST', 'v2/appAvailabilities', body, soft=True)
     if out is None:
         _summary('### Apple did not accept the availability. The reason is in the log.'); raise SystemExit(2)
     print('Created availability:', json.dumps(out['data']['attributes']), 'for %d territories' % len(ids))
-    _summary('### On sale in %d territories (all but mainland China).' % len(ids))
+    _summary('### On sale in %d territories (all but mainland China).' % (len(ids) - len(off & set(ids))))
 
 def submit(app_id, vid):
     """Send the version to App Review. Only runs when asked (SUBMIT=yes). Apple's own checks (like the App Privacy answers) can still refuse it."""
