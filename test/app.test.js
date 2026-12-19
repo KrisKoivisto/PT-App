@@ -1953,3 +1953,15 @@ test('LIGHT AND DARK: both palettes exist, the page follows the phone, dark is t
   }
   for (const f of ['privacy.html', 'support.html', 'support-thanks.html']) assert.match(read(f), /prefers-color-scheme:light/, f);
 });
+
+test('FIXES: reason buttons are centred, the search box has an X, and a poster inside a list in the detail screen still asks for a rating', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  assert.match(read('style.css'), /\.qw-btn \{ display: flex; align-items: center; justify-content: center; text-align: center;/);
+  assert.match(read('index.html'), /id="q-clear"[^>]*aria-label="Clear search"/);
+  const js = read('app.js');
+  // The tapped poster is found again in its wall after the mark redraws it, and is asked on even when it does not leave.
+  assert.match(js, /wall\?\.querySelector\(`\.tile\[data-key="\$\{key\}"\]`\)/);
+  assert.match(js, /\|\| stay;/);
+  assert.match(js, /\$\('#q-clear'\)\.addEventListener\('click'/);
+});
