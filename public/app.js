@@ -824,15 +824,26 @@ async function quick(key, what, from, finger = null) {
   const onShelf = (el) => el.closest('#later-grid');
   const leaving = [...document.querySelectorAll(`.tile[data-key="${key}"]`)].filter((el) =>
     (el.closest('[data-clear]') && marked && !(next.maybe && onShelf(el))) || (el.closest('#list-grid') && !belongs));
+  const okMark = (what === 'seen' && next.reaction) || (what === 'want' && next.want) || (what === 'pass' && next.passed);
+  // The poster you tapped may not be one that leaves (a person's Known for, a list inside the detail screen, a tab it already
+  // belongs to). The one question is still asked right on it, then it clears away and the poster stays.
+  // (marking redraws the tile, so find it again in its wall instead of trusting the element that was tapped)
+  const tapped = from?.classList?.contains('tile') ? (wall?.querySelector(`.tile[data-key="${key}"]`) ?? null) : null;
+  const stay = tapped && okMark && !leaving.includes(tapped) ? tapped : null;
+  const clearStay = () => { if (stay) { stay.querySelector('.qrate')?.remove(); stay.classList.remove('rating'); } };
   if (!leaving.length) {
-    // No poster to ask on (the detail screen, My list): no pick yet is Not sure.
-    if (what === 'want' && next.want && next.interest == null) await act(key, 'when', { pick: 'unsure' });
-    if (what === 'want') toast(marked ? DONE_MSG.want : 'Off Watch later.', () => restore(key, prev));
+    let pick = stay ? await askFirst(stay, what, finger) : null;
+    clearStay();
+    // No pick on a first want is Not sure.
+    if (what === 'want' && next.want && next.interest == null && (pick == null || pick === 'unsure')) { await act(key, 'when', { pick: 'unsure' }); pick = null; }
+    let note = marked ? DONE_MSG[what] : what === 'want' ? 'Off Watch later.' : null;
+    if (pick != null) note = await applyPick(key, what, pick);
+    if (note) toast(note, () => restore(key, prev));
     return;
   }
-  const host = wall && ((what === 'seen' && next.reaction) || (what === 'want' && next.want) || (what === 'pass' && next.passed))
-    ? leaving.find((el) => el.parentElement === wall) : null;
+  const host = (wall && okMark ? leaving.find((el) => el.parentElement === wall) : null) || stay;
   let score = host ? await askFirst(host, what, finger) : null;
+  if (host === stay) clearStay();
   // Marked from somewhere with no poster to ask on (the detail screen): no pick yet is Not sure.
   if (!host && what === 'want' && next.want && next.interest == null) score = 'unsure';
   const unsure = score === 'unsure';
@@ -849,20 +860,7 @@ async function quick(key, what, from, finger = null) {
   topUp();
   let msg = marked ? DONE_MSG[what] : what === 'want' ? 'Off Watch later.' : 'Removed.';
   if (unsure) msg = 'Not sure: moved to the bottom.';
-  if (score != null) {
-    try {
-      if (what === 'seen') {
-        await act(key, 'score', { score });
-        msg = `Seen it, rated ${fmtScore(score)}.`;
-      } else if (what === 'want') {
-        setInterest(key, score);
-        msg = `Watch later: ${WHEN_LABEL[whenOf(score)]}.`;
-      } else {
-        setWhy(key, score);
-        msg = `No thanks: ${WHY_LABEL[score].toLowerCase()}.`;
-      }
-    } catch (err) { msg = err.message; }
-  }
+  if (score != null) msg = await applyPick(key, what, score);
   if (view === 'list' && what === 'want' && listShow === 'later') loadList(); // a pick can move it under another heading
   toast(msg, async () => {
     await restore(key, prev);
@@ -871,6 +869,22 @@ async function quick(key, what, from, finger = null) {
     showLater();
     putBack(key, spots);
   });
+}
+
+// Save the answer to the one question a mark asks (a rating, ASAP / Rainy day, or a reason); returns the toast line.
+async function applyPick(key, what, pick) {
+  try {
+    if (what === 'seen') {
+      await act(key, 'score', { score: pick });
+      return `Seen it, rated ${fmtScore(pick)}.`;
+    }
+    if (what === 'want') {
+      setInterest(key, pick);
+      return `Watch later: ${WHEN_LABEL[whenOf(pick)]}.`;
+    }
+    setWhy(key, pick);
+    return `No thanks: ${WHY_LABEL[pick].toLowerCase()}.`;
+  } catch (err) { return err.message; }
 }
 
 // The Not sure shelf at the bottom of Find: titles you put off, out of the way but not gone.
@@ -1681,6 +1695,7 @@ function openCategories(cats, sub = null) {
   browseState.cats = cats;
   browseState.sub = cats.length === 1 ? sub : null;
   $('#q').value = '';
+  $('#q-clear').hidden = true;
   $('#search-results').hidden = true;
   $('#browse-results').hidden = false;
   renderChips();
@@ -1841,8 +1856,10 @@ const legend = () => (status.services.length
   ? 'Logos = your services it\'s on. Flags: $ rent or buy, + costs extra, NOT YOURS = another service. Swipe left: no thanks. Swipe right: watch later. Hold: seen it.'
   : 'Tap a poster for cast and where to watch. Add your services in Settings to see which you already have.');
 
+let searchWas = null; // the category you were in before a search, so the X can take you back
 async function runSearch(q) {
   lastQuery = q;
+  if (browseState.cats.length) searchWas = { cats: browseState.cats, sub: browseState.sub };
   browseState.cats = [];
   renderChips();
   $('#browse-results').hidden = true;
@@ -1889,6 +1906,15 @@ $('#search-form').addEventListener('submit', (e) => {
   if (!q) return;
   $('#q').blur(); // drop the phone keyboard so results are visible
   runSearch(q);
+});
+const syncClear = () => { $('#q-clear').hidden = !$('#q').value; };
+$('#q').addEventListener('input', syncClear);
+$('#q-clear').addEventListener('click', () => {
+  $('#q').value = '';
+  syncClear();
+  if (lastQuery && searchWas) openCategories(searchWas.cats, searchWas.sub); // out of the results, back to where you were
+  else if (lastQuery) { lastQuery = null; searchReq++; $('#search-results').hidden = true; $('#browse-results').hidden = false; }
+  $('#q').focus();
 });
 $('#more').addEventListener('click', () => { browseState.page++; loadBrowse(true); });
 
