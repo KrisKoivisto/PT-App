@@ -1881,7 +1881,7 @@ test('TASTE: Picked for you starts from your taste, and your ratings still lead'
 test('SHARE APP: one /get link, a redirect we can repoint later, and a Share the app button', async () => {
   const { readFileSync } = await import('node:fs');
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
-  assert.match(toml, /from = "\/get"\s+to = "https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"\s+status = 302/);
+  assert.match(toml, /from = "\/get"\s+to = "https:\/\/apps\.apple\.com\/us\/app\/what-should-i-watch\/id6843531380"\s+status = 302/);
   const { APP_LINK } = await import('../public/lib/config.js');
   assert.equal(APP_LINK, 'https://what-to-watch-kk.netlify.app/get');
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
