@@ -483,22 +483,22 @@ def avail(bundle):
     app_id = _app_id(bundle)
     a = call('GET', 'apps/%s' % app_id)['data']['attributes']
     print('App record:', json.dumps({k: a.get(k) for k in ('name', 'bundleId', 'sku', 'primaryLocale', 'contentRightsDeclaration', 'isOrEverWasMadeForKids')}))
-    av = call('GET', 'v2/appAvailabilities/%s?include=territoryAvailabilities&limit[territoryAvailabilities]=200' % app_id, soft=True)
+    av = call('GET', 'v2/appAvailabilities/%s' % app_id, soft=True)
     if av is None:
-        print('Availability: no record (Apple said no). That means no territory is set.')
+        print('Availability: no record (Apple refused the read, see the line above).')
     else:
         print('Availability attributes:', json.dumps(av['data']['attributes']))
-        inc = [i for i in av.get('included', []) if i['type'] == 'territoryAvailabilities']
+        ta = call('GET', 'v2/appAvailabilities/%s/territoryAvailabilities?limit=200&include=territory' % app_id, soft=True)
+        inc = (ta or {}).get('data', [])
         on = [i for i in inc if i['attributes'].get('available')]
         print('Territories listed: %d, available: %d' % (len(inc), len(on)))
         for i in inc:
-            if i['id'] and 'USA' in json.dumps(i):
-                print('  USA:', json.dumps(i['attributes']))
-        for i in inc[:6]: print('  sample', i['id'], json.dumps(i['attributes']))
-        if not inc: print('  (no territory entries; the included list was empty)')
+            if 'USA' in json.dumps(i):
+                print('  USA:', json.dumps(i['attributes']), json.dumps(i.get('id')))
+        for i in inc[:5]: print('  sample', json.dumps(i['attributes']))
     ps = call('GET', 'apps/%s/appPriceSchedule' % app_id, soft=True)
-    print('Price schedule:', json.dumps(ps['data']) if ps and ps.get('data') else 'NONE')
-    mp = call('GET', 'apps/%s/appPriceSchedule/manualPrices?include=appPricePoint&limit=10' % app_id, soft=True)
+    print('Price schedule:', 'set' if ps and ps.get('data') else 'NONE')
+    mp = call('GET', 'appPriceSchedules/%s/manualPrices?include=appPricePoint&limit=10' % app_id, soft=True)
     if mp:
         print('Manual prices: %d' % len(mp.get('data', [])))
         for p in mp.get('data', [])[:5]: print('  ', json.dumps(p['attributes']))
