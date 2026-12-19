@@ -13,6 +13,8 @@
                                    print what is still missing. Never sends it to review. Idempotent.
   asc.py status <bundle-id>        read only: version states, review submissions and their items, attached build, reviewer notes
   asc.py avail <bundle-id>         read only: where the app is on sale (territories), its price schedule and its app record flags
+  asc.py setavail <bundle-id>      put the app on sale in every territory except mainland China (needs a licence), free, new territories on.
+                                   Only does anything when the app has NO availability record yet; otherwise it just prints what is there.
   asc.py group <bundle-id> <from-bundle-id>   make sure the app has an internal "Kris" group that gets every build,
                                    with the same testers as the other app's internal groups (best effort)
 """
@@ -505,6 +507,28 @@ def avail(bundle):
         for p in mp.get('data', [])[:5]: print('  ', json.dumps(p['attributes']))
         for p in mp.get('included', [])[:3]: print('  point', json.dumps(p['attributes']))
 
+def setavail(bundle):
+    app_id = _app_id(bundle)
+    have = call('GET', 'apps/%s/appAvailabilityV2' % app_id, soft=True)
+    if have:
+        print('Availability record already exists, not touching it:', json.dumps(have['data']['attributes'])); return
+    terr = []
+    url = 'territories?limit=200'
+    r = call('GET', url)
+    terr = [t['id'] for t in r['data']]
+    print('Apple lists %d territories' % len(terr))
+    ids = [t for t in terr if t != 'CHN']
+    body = {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': True},
+            'relationships': {'app': {'data': {'type': 'apps', 'id': app_id}},
+                              'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t} for t in ids]}}},
+            'included': [{'type': 'territoryAvailabilities', 'id': '${%s}' % t, 'attributes': {'available': True},
+                          'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in ids]}
+    out = call('POST', 'v2/appAvailabilities', body, soft=True)
+    if out is None:
+        _summary('### Apple did not accept the availability. The reason is in the log.'); raise SystemExit(2)
+    print('Created availability:', json.dumps(out['data']['attributes']), 'for %d territories' % len(ids))
+    _summary('### On sale in %d territories (all but mainland China).' % len(ids))
+
 def submit(app_id, vid):
     """Send the version to App Review. Only runs when asked (SUBMIT=yes). Apple's own checks (like the App Privacy answers) can still refuse it."""
     subs = call('GET', 'apps/%s/reviewSubmissions?limit=20' % app_id)['data']
@@ -534,3 +558,4 @@ if __name__ == '__main__':
     elif cmd == 'store': store(sys.argv[2])
     elif cmd == 'status': status(sys.argv[2])
     elif cmd == 'avail': avail(sys.argv[2])
+    elif cmd == 'setavail': setavail(sys.argv[2])
