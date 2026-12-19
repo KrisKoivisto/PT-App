@@ -483,12 +483,13 @@ def avail(bundle):
     app_id = _app_id(bundle)
     a = call('GET', 'apps/%s' % app_id)['data']['attributes']
     print('App record:', json.dumps({k: a.get(k) for k in ('name', 'bundleId', 'sku', 'primaryLocale', 'contentRightsDeclaration', 'isOrEverWasMadeForKids')}))
-    av = call('GET', 'v2/appAvailabilities/%s' % app_id, soft=True)
+    av = call('GET', 'apps/%s/appAvailabilityV2' % app_id, soft=True)
+    av_id = av['data']['id'] if av else app_id
     if av is None:
         print('Availability: no record (Apple refused the read, see the line above).')
     else:
         print('Availability attributes:', json.dumps(av['data']['attributes']))
-        ta = call('GET', 'v2/appAvailabilities/%s/territoryAvailabilities?limit=200&include=territory' % app_id, soft=True)
+        ta = call('GET', 'v2/appAvailabilities/%s/territoryAvailabilities?limit=200&include=territory' % av_id, soft=True)
         inc = (ta or {}).get('data', [])
         on = [i for i in inc if i['attributes'].get('available')]
         print('Territories listed: %d, available: %d' % (len(inc), len(on)))
