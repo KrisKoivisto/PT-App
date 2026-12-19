@@ -4,6 +4,7 @@ import { detail, matchesKind } from './browse.js';
 import { cleanView, applyView, discoverParams } from './filters.js';
 import { GENERIC, moodFactor, isMood, isCommon, idf } from './similar.js';
 import { scoreOf } from './mine.js';
+import { implicitSignals } from './signals.js';
 import { hasTaste } from './taste.js';
 import { tastePicks, tasteFit } from './tastepicks.js';
 
@@ -19,6 +20,29 @@ const TYPES = { all: ['movie', 'tv'], movie: ['movie'], show: ['tv'], limited: [
 const TV_TYPE = { show: [{ with_type: '0|1|3|4|5|6' }], limited: [{ with_type: '2' }, { with_type: '0', with_status: '3|4' }] };
 const REAL = [33722, 9672]; // true crime, based on true story
 const isReal = (x) => (x.keywords ?? []).some((k) => REAL.includes(k.id));
+// Wild cards: now and then something outside what you've touched, from a genre you've never rated or swiped on, one of the
+// best-rated there. A taste that only ever narrows gets stale, and a wrong guess costs one swipe.
+const WILD_OK = ['Comedy', 'Drama', 'Crime', 'Mystery', 'Documentary', 'Animation', 'Family', 'Western', 'Romance', 'Thriller', 'Action', 'Adventure',
+  'Science Fiction', 'Fantasy', 'History', 'Action & Adventure', 'Sci-Fi & Fantasy'];
+async function wildCards(tmdb, profile, { view, types, titles, skip }) {
+  const mine = new Set(titles.flatMap((t) => [...t.genres]));
+  const spin = profile.ratings.length + profile.watchlist.length + (profile.passed ?? []).length; // a new pick as the list grows
+  const found = [];
+  for (const type of types) {
+    const genres = ((await tmdb.genres(type)) ?? []).filter((g) => WILD_OK.includes(g.name) && !mine.has(g.name));
+    if (!genres.length) continue;
+    const g = genres[spin % genres.length];
+    const r = await tmdb.discover(type, { ...discoverParams(view, type, profile), with_genres: String(g.id), sort_by: 'vote_average.desc', 'vote_count.gte': type === 'movie' ? 1500 : 400 });
+    const results = (r?.results ?? []).slice(0, 12);
+    if (!results.length) continue;
+    const x = results[spin % results.length];
+    found.push({ type, id: x.id, genreIds: x.genre_ids ?? [], hits: new Set(), genre: g.name });
+  }
+  const got = await detail(tmdb, profile, found);
+  return got.filter((i) => !isSeen(skip, i) && matchesKind(i, profile.kind))
+    .map((i) => ({ ...i, match: 0, because: { wild: true, genre: found.find((f) => f.id === i.tmdbId)?.genre ?? 'something new' } }));
+}
+
 const isDoc = (x) => (x.genres ?? []).some((g) => (g.name ?? g) === 'Documentary');
 
 // Suggestions from your ratings. It works like More like this, once for each
@@ -36,7 +60,8 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     .slice(0, 40);
   // What you told us you like (Settings > Your taste): favorite actors, genres and kinds.
   const taste = hasTaste(profile.taste) ? tastePicks(tmdb, profile).catch(() => null) : null;
-  if (!rated.some((x) => x.s > 0)) {
+  const implicit = implicitSignals(profile);
+  if (![...rated, ...implicit].some((x) => x.s > 0)) {
     // Nothing rated yet: your taste on its own is enough to start from.
     const t = await taste;
     if (!t?.items.length) return { items: [], reason: 'no-likes' };
@@ -46,18 +71,12 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     return { items };
   }
 
-  // A pass you scored below 0 is a soft dislike: half its number (a -10 pass
-  // counts like a -5 rating), the 15 lowest. It only ever pushes away; a
-  // pass scored 0 or up, or not scored, just hides the title.
-  const passes = (profile.passed ?? [])
-    .filter((p) => Number.isInteger(p.interest) && p.interest <= -1 && p.tmdbId)
-    .sort((a, b) => a.interest - b.interest)
-    .slice(0, 15)
-    .map((r) => ({ r, s: r.interest / 2 }));
-  const known = [...rated, ...passes];
+  // What your swipes say counts too (see signals.js): Watch later pulls like a mild rating, and No thanks pushes
+  // (hard for "not my genre" or "heard it's bad", softly for "too old", mildly for no reason).
+  const known = [...rated.map((x) => ({ ...x, implicit: false })), ...implicit.map((x) => ({ ...x, implicit: true }))];
 
   const ratedDetails = await pool(known, 8, ({ r }) => tmdb.details(r.type, r.tmdbId, profile.region));
-  const titles = known.map(({ r, s }, i) => {
+  const titles = known.map(({ r, s, implicit: soft, why }, i) => {
     const d = ratedDetails[i];
     if (!d) return null;
     const tags = (d.keywords ?? []).filter((k) => !GENERIC.test(k.name));
@@ -67,10 +86,14 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     // "Drama" is half of everything; a crime drama has to match on crime.
     const gate = genres.length > 1 ? genres.filter((g) => g !== 'Drama') : genres;
     const gateIds = (d.genres ?? []).filter((g) => gate.includes(g.name)).map((g) => g.id);
-    return { s, title: d.title ?? d.name ?? r.title, tags, story, ids: new Set(tags.map((k) => k.id)), genres: new Set(genres), gate: new Set(gate), gateIds, doc: isDoc(d), real: isReal(d) };
+    return { s, soft, why, year: Number((d.release_date ?? d.first_air_date ?? '').slice(0, 4)) || null, avg: d.vote_average ?? null, title: d.title ?? d.name ?? r.title, tags, story, ids: new Set(tags.map((k) => k.id)), genres: new Set(genres), gate: new Set(gate), gateIds, doc: isDoc(d), real: isReal(d) };
   }).filter(Boolean);
   // The six you rated highest drive the search; everything you rated still counts.
-  const liked = titles.filter((t) => t.s > 0).slice(0, 6);
+  // Your ratings come first; the last couple of things you swiped right on always get a say, so it moves as you swipe.
+  const pos = titles.filter((t) => t.s > 0);
+  const firm = pos.filter((t) => !t.soft);
+  const swiped = pos.filter((t) => t.soft).reverse();
+  const liked = [...firm.slice(0, 4), ...swiped.slice(0, 2), ...firm.slice(4), ...swiped.slice(2)].slice(0, 6);
   const disliked = titles.filter((t) => t.s < 0);
 
   const view = cleanView(profile.view);
@@ -171,7 +194,11 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
 
   // Genres you only rated low (a -7 comedy, or a low pass) push all of that genre back a bit.
   const genreWeight = new Map();
-  for (const t of titles) for (const g of t.genres) genreWeight.set(g, (genreWeight.get(g) ?? 0) + t.s / 10);
+  for (const t of titles) for (const g of t.genres) genreWeight.set(g, (genreWeight.get(g) ?? 0) + (t.why === 'genre' ? t.s / 5 : t.s / 10));
+  // "Too old" and "heard it's bad" push too: lookalikes from that era or that rough, not the whole genre.
+  const oldCut = Math.max(0, ...titles.filter((t) => t.why === 'old' && t.year).map((t) => t.year));
+  const badAvg = titles.filter((t) => t.why === 'bad' && t.avg).map((t) => t.avg);
+  const badCut = badAvg.length ? Math.max(...badAvg) : 0;
 
   const tp = await taste;
   const scored = items.map((i) => {
@@ -183,7 +210,10 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     // Your taste lifts what already matches your ratings.
     const base = pull - push + genrePush;
     const lift = tp && base > 0 ? 1 + tasteFit(i, tp.taste, tp.cast).score : 1;
-    return { ...i, match: base * lift, because: { title: pulls[0].t.title, score: pulls[0].t.s } };
+    let match = base * lift;
+    if (oldCut && i.year && i.year <= oldCut) match *= 0.6;
+    if (badCut && i.voteAverage && i.voteAverage <= badCut) match *= 0.8;
+    return { ...i, match, because: pulls[0].t.soft ? { title: pulls[0].t.title, swiped: true } : { title: pulls[0].t.title, score: pulls[0].t.s } };
   }).filter(Boolean);
 
   // And titles that fit your taste but share nothing with your ratings come in alongside.
@@ -205,5 +235,12 @@ export async function forYou(tmdb, profile, { limit = 30 } = {}) {
     .filter((x) => x.match > 0 && x.match >= best * 0.35)
     .sort((a, b) => hot(b) - hot(a))
     .slice(0, limit);
+  // One wild card in every six, once there is something to be wild against.
+  if (list.length >= 3) {
+    const wild = await wildCards(tmdb, profile, { view, types, titles, skip }).catch(() => []);
+    const take = Math.min(wild.length, Math.floor(list.length / 6) + 1);
+    const shown = new Set(list.map((x) => `${x.type}:${x.tmdbId}`));
+    wild.filter((w) => !shown.has(`${w.type}:${w.tmdbId}`)).slice(0, take).forEach((w, n) => list.splice(Math.min(list.length, 3 + n * 6), 0, w));
+  }
   return { items: list };
 }
