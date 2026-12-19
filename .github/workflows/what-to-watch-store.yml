@@ -9,7 +9,7 @@ on:
         required: false
         default: ''
       action:
-        description: store (fill the listing), status (read only, review state) or avail (read only, territories and price)
+        description: store (fill the listing), status (read only, review state) avail (read only, territories and price) or setavail (puts the app on sale if no availability is set)
         required: false
         default: store
 permissions:
