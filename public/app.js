@@ -615,7 +615,7 @@ function titleView(view) {
     </section>
 
     ${it.overview ? `<p class="overview">${esc(it.overview)}</p>` : ''}
-    ${it.because?.title ? `<p class="because">Suggested because you gave ${esc(it.because.title)} ${fmtScore(it.because.score)}</p>` : ''}
+    ${it.because?.title ? `<p class="because">${it.because.swiped ? `Suggested because you saved ${esc(it.because.title)}` : `Suggested because you gave ${esc(it.because.title)} ${fmtScore(it.because.score)}`}</p>` : ''}
 
     <section class="block">
       <h3>Cast</h3>
@@ -819,6 +819,7 @@ async function quick(key, what, from, finger = null) {
   if (!done) return;
   const { prev, next } = done;
   const marked = next.reaction || next.want || next.passed || next.maybe;
+  if (marked && ['seen', 'want', 'pass'].includes(what)) noteSignal();
   const belongs = { later: next.want || next.maybe, seen: !!next.reaction, passed: next.passed }[listShow];
   // Not sure on a Find poster: it drops to the Not sure shelf at the bottom (already there, it stays).
   const onShelf = (el) => el.closest('#later-grid');
@@ -1761,6 +1762,34 @@ async function topPage() {
   return { totalPages: 1, items: r.items.map((i) => ({ ...i, role: `#${i.top.rank} on ${TOP_NAMES[i.top.service]}` })) };
 }
 
+const pickRole = (i) => (i.because?.pref ? { ...i, role: i.because.pref }
+  : i.because?.wild ? { ...i, role: `Wild card: ${i.because.genre}` }
+  : i.because?.swiped ? { ...i, role: `Like ${i.because.title}` }
+  : i.because ? { ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }
+  : i.comesOn ? { ...i, role: `Out ${fmtShortDay(i.comesOn)}` } : i);
+
+// Picked for you learns as you go: every few marks it quietly works out the list again and swaps in the new order
+// under the card you're looking at (that one and the next stay put, so nothing jumps).
+const PICKS_EVERY = 4;
+let swipesSincePicks = 0;
+function noteSignal() {
+  if (++swipesSincePicks < PICKS_EVERY) return;
+  if (browseState.cats.length !== 1 || browseState.cats[0] !== 'foryou' || browseState.loading) return;
+  refreshPicks();
+}
+async function refreshPicks() {
+  swipesSincePicks = 0;
+  const req = browseReq;
+  const r = await api.forYou().catch(() => null);
+  if (!r?.items?.length || req !== browseReq || browseState.cats.join() !== 'foryou') return;
+  const grid = $('#browse-grid');
+  const kept = [...grid.querySelectorAll(':scope > .tile:not(.leaving)')].filter((t, n) => n < 2 || t.classList.contains('rating'));
+  const keptKeys = new Set(kept.map((t) => t.dataset.key));
+  grid.querySelectorAll(':scope > .tile').forEach((t) => { if (!kept.includes(t) && !t.classList.contains('leaving')) t.remove(); });
+  const fresh = r.items.filter((i) => !i.mine?.maybe && !keptKeys.has(keyOf(i))).map(pickRole);
+  renderWall('#browse-grid', fresh, true);
+}
+
 async function loadBrowse(append = false) {
   const cats = browseState.cats;
   if (!cats.length || (append && browseState.loading)) return;
@@ -1814,9 +1843,7 @@ async function loadBrowse(append = false) {
       $('#browse-settings').dataset.to = 'taste-card';
       return;
     }
-    let list = r.items.map((i) => (i.because?.pref ? { ...i, role: i.because.pref }
-      : i.because ? { ...i, role: `Like ${i.because.title} (${fmtScore(i.because.score)})` }
-      : i.comesOn ? { ...i, role: `Out ${fmtShortDay(i.comesOn)}` } : i));
+    let list = r.items.map(pickRole);
     // A later page of several categories can repeat a title an earlier one showed.
     if (cats.length > 1) {
       list = list.filter((i) => !browseState.shown.has(keyOf(i)));
@@ -2139,7 +2166,7 @@ async function pasteList(text) {
     providerChoices = [];
     await loadProviders();
     loadLogos();
-    if (view === 'find') openCategory(r.ratings || hasTasteSet() ? 'foryou' : 'true-crime');
+    if (view === 'find') openCategory(r.ratings || r.watchlist || hasTasteSet() ? 'foryou' : 'true-crime');
   } catch {
     $('#paste-msg').hidden = false;
     show('#paste-msg', "That's not a list yet. On the old address, tap Copy my list first.", true);

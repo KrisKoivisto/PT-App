@@ -907,7 +907,7 @@ const fakeTmdb = (titles) => {
   };
 };
 
-test('for you: a low pass score pushes lookalikes down, and a pass never suggests anything', async () => {
+test('for you: swipes count (right pulls, left pushes, the reason says how), and a pass never suggests anything', async () => {
   const titles = [
     { id: 1, title: 'Vault Night', genres: ['Crime'], tags: ['heist', 'bank vault', 'getaway driver', 'safecracker'] },          // you rate this +9
     { id: 2, title: 'Casino Crew', genres: ['Crime', 'Comedy'], tags: ['heist', 'casino', 'double cross', 'poker'] },            // you pass on this
@@ -916,41 +916,89 @@ test('for you: a low pass score pushes lookalikes down, and a pass never suggest
     { id: 5, title: 'Laugh Heist', genres: ['Crime', 'Comedy'], tags: ['bank vault', 'getaway driver', 'safecracker'] },         // same, and a comedy
     ...Array.from({ length: 20 }, (_, i) => ({ id: 100 + i, title: `Clown Show ${i}`, genres: ['Comedy'], tags: ['clown', 'circus'] })),
   ];
-  const run = async (ratings, passed) => {
+  const run = async (ratings, passed, watchlist = []) => {
     const tmdb = fakeTmdb(titles);
     const stamp = (l) => l.map((x) => ({ type: 'movie', ...x }));
-    const profile = { region: 'US', kind: 'all', view: openView(), services: [], serviceBrands: [], ratings: stamp(ratings), watchlist: [], maybe: [], passed: stamp(passed) };
+    const profile = { region: 'US', kind: 'all', view: openView(), services: [], serviceBrands: [], ratings: stamp(ratings), watchlist: stamp(watchlist), maybe: [], passed: stamp(passed) };
     const r = await forYou(tmdb, profile);
     return { ...r, fetched: tmdb.fetched, match: Object.fromEntries(r.items.map((i) => [i.title, i.match])) };
   };
   const liked = { tmdbId: 1, score: 9 };
 
-  // Passed with no score, or a score of 0 and up: hidden, and nothing else changes.
+  // A plain No thanks (no reason, no score): hidden, and its lookalikes lose a little.
+  // The baseline is the same title hidden with no push (rated 0), so both sides see the same candidates.
+  const none = await run([liked, { tmdbId: 2, score: 0 }], []);
   const plain = await run([liked], [{ tmdbId: 2 }]);
-  assert.deepEqual(Object.keys(plain.match).sort(), ['High Rollers', 'Laugh Heist', 'Tunnel Job'], 'the passed title itself is never suggested');
-  for (const interest of [0, 1, 10]) assert.deepEqual((await run([liked], [{ tmdbId: 2, interest }])).match, plain.match, `a pass at ${interest} does nothing more`);
-  assert.deepEqual(plain.fetched.filter((id) => id === 2), [], 'and is not looked up');
+  assert.ok('High Rollers' in none.match && !('Casino Crew' in plain.match), 'the passed title itself is never suggested');
+  assert.ok(plain.match['Laugh Heist'] < none.match['Laugh Heist'] && plain.match['Tunnel Job'] === none.match['Tunnel Job'], 'only lookalikes lose');
+  // The old scored passes (0 and up) mean the same as no score.
+  for (const interest of [0, 1, 10]) assert.deepEqual((await run([liked], [{ tmdbId: 2, interest }])).match, plain.match, `a pass at ${interest} is a plain pass`);
 
-  // Passed below 0: its lookalike drops at -1 and is off the list at -10. A title that isn't like it stays put.
+  // The reason says how hard: "not my genre" pushes the genre, "too old" pushes that era, none of them make picks.
+  const genre = await run([liked], [{ tmdbId: 2, why: 'genre' }]);
+  assert.ok(genre.match['Laugh Heist'] < plain.match['Laugh Heist'], 'not my genre pushes harder');
+  const old = await run([liked], [{ tmdbId: 2, why: 'old' }]);
+  assert.ok(old.match['Tunnel Job'] < none.match['Tunnel Job'], 'too old pushes everything from that era and before');
+
+  // Passed below 0 (the old way): its lookalike drops at -1 and is off the list at -10. A title that isn't like it stays put.
   const mild = await run([liked], [{ tmdbId: 2, interest: -1 }]);
   const low = await run([liked], [{ tmdbId: 2, interest: -10 }]);
-  assert.ok(mild.match['High Rollers'] < plain.match['High Rollers'], 'lower');
-  assert.ok(plain.match['High Rollers'] > 0 && !('High Rollers' in low.match), 'gone');
-  assert.equal(low.match['Tunnel Job'], plain.match['Tunnel Job']);
-  // Its genre counts against that genre a little: Comedy is only ever passed on here.
-  assert.ok(Math.abs(plain.match['Laugh Heist'] - low.match['Laugh Heist'] - 0.15 * 0.5) < 1e-9);
+  assert.ok(mild.match['High Rollers'] < none.match['High Rollers'], 'lower');
+  assert.ok(none.match['High Rollers'] > 0 && !('High Rollers' in low.match), 'gone');
+  assert.equal(low.match['Tunnel Job'], none.match['Tunnel Job']);
+  assert.ok(Math.abs(none.match['Laugh Heist'] - low.match['Laugh Heist'] - 0.15 * 0.5) < 1e-9, 'its genre counts against that genre a little');
   assert.ok(low.items.every((i) => i.because.title === 'Vault Night'), 'a pass is never the reason for a pick');
   // It weighs half its number: a -10 pass counts the same as a -5 rating, a -2 pass as a -1 rating.
   assert.deepEqual(low.match, (await run([liked, { tmdbId: 2, score: -5 }], [])).match);
   assert.deepEqual((await run([liked], [{ tmdbId: 2, interest: -2 }])).match, (await run([liked, { tmdbId: 2, score: -1 }], [])).match);
 
+  // Swiping right is enough to start from: no rating needed, and the pick says it came from something you saved.
+  const saved = await run([], [], [{ tmdbId: 1 }]);
+  assert.ok(saved.items.length > 0 && saved.items.every((i) => i.because.swiped && i.because.title === 'Vault Night'));
+  assert.ok(!saved.items.some((i) => i.title === 'Vault Night'), 'and never the title you saved');
+  // A rating still outranks a swipe on what drives the search.
+  const both = await run([liked], [], [{ tmdbId: 4 }]);
+  assert.ok(both.items.some((i) => i.because.title === 'Vault Night' && !i.because.swiped));
+
   // A pass on its own never makes suggestions, whatever its score.
   for (const interest of [-10, 10, undefined]) assert.deepEqual(await run([], [{ tmdbId: 2, interest }]).then((r) => [r.items, r.reason]), [[], 'no-likes']);
   assert.equal((await run([{ tmdbId: 4, score: -8 }], [{ tmdbId: 2, interest: -10 }])).reason, 'no-likes', 'a dislike and a low pass together still are not a like');
 
-  // Only the 15 lowest passes are looked up: five at -1 lose out to fifteen at -9.
-  const many = await run([liked], Array.from({ length: 20 }, (_, i) => ({ tmdbId: 100 + i, interest: i < 5 ? -1 : -9 })));
-  assert.deepEqual(many.fetched.filter((id) => id >= 100).sort((a, b) => a - b), Array.from({ length: 15 }, (_, i) => 105 + i));
+  // Only the 12 newest passes are looked up.
+  const many = await run([liked], Array.from({ length: 20 }, (_, i) => ({ tmdbId: 100 + i, interest: -9 })));
+  assert.deepEqual(many.fetched.filter((id) => id >= 100).sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => 108 + i));
+});
+
+test('for you: a wild card from a genre you have never touched is mixed in, and only once there is a list', async () => {
+  const titles = [
+    { id: 1, title: 'Vault Night', genres: ['Crime'], tags: ['heist', 'bank vault', 'getaway driver', 'safecracker'] },
+    { id: 2, title: 'Casino Crew', genres: ['Crime'], tags: ['heist', 'casino', 'double cross', 'poker'] },
+    { id: 3, title: 'High Rollers', genres: ['Crime'], tags: ['heist', 'bank vault', 'casino', 'double cross', 'poker'] },
+    { id: 4, title: 'Tunnel Job', genres: ['Crime'], tags: ['bank vault', 'getaway driver', 'safecracker'] },
+    { id: 5, title: 'Vault Two', genres: ['Crime'], tags: ['bank vault', 'getaway driver', 'safecracker', 'heist'] },
+    { id: 100, title: 'Clown Show', genres: ['Comedy'], tags: ['clown', 'circus'] },
+  ];
+  const base = fakeTmdb(titles);
+  const asked = [];
+  const tmdb = {
+    ...base,
+    genres: async () => [{ id: 80, name: 'Crime' }, { id: 35, name: 'Comedy' }],
+    discover: async (type, params) => {
+      if (params.with_genres) { asked.push(params.with_genres); return { results: [{ id: 100, genre_ids: [35] }] }; }
+      return base.discover(type, params);
+    },
+  };
+  const profile = { region: 'US', kind: 'all', view: openView(), services: [], serviceBrands: [], watchlist: [], maybe: [], passed: [],
+    ratings: [{ type: 'movie', tmdbId: 1, score: 9 }] };
+  const r = await forYou(tmdb, profile);
+  const wild = r.items.find((i) => i.because.wild);
+  assert.equal(wild?.title, 'Clown Show');
+  assert.equal(wild.because.genre, 'Comedy');
+  assert.ok(asked.length > 0 && asked.every((g) => g === '35'), 'Crime is what you rate, so it asks for Comedy, never Crime');
+  assert.ok(r.items.indexOf(wild) >= 3, 'after the first few real picks');
+  // Nothing to be wild against: no wild card.
+  const thin = await forYou({ ...tmdb, discover: async (t, p) => (p.with_genres ? { results: [{ id: 100, genre_ids: [35] }] } : { total_results: 0, results: [] }) }, profile);
+  assert.ok(!thin.items.some((i) => i.because?.wild));
 });
 
 test('NEW tag: a recent release or a new season, by the calendar on this device', () => {
