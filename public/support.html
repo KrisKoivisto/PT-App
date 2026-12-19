@@ -2,7 +2,9 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Support · What Should I Watch?</title>
 <meta name="description" content="Help with the app, and a way to reach the developer.">
-<meta name="theme-color" content="#111111">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icon-192.png">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#111;color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -18,6 +20,7 @@ textarea{min-height:130px}
 button{margin-top:16px;padding:13px 22px;border:1.5px solid rgba(255,255,255,.55);border-radius:14px;background:#17d2d9;color:#111;font:800 1rem system-ui}
 .hp{position:absolute;left:-9999px}
 .fine{margin-top:34px;color:#888;font-size:.8rem}
+@media (prefers-color-scheme:light){body{background:#f7f6f2;color:#111}.brand{color:#6f6d68}.brand img{box-shadow:0 0 0 1.5px rgba(0,0,0,.2)}h2,a{color:#0b6f75}p,li{color:#3b3a37}input,textarea{background:#fff;color:#111;border-color:rgba(0,0,0,.3)}button{border-color:rgba(0,0,0,.4)}.fine{color:#6f6d68}}
 </style>
 </head><body><main>
 <div class="brand"><img src="/icon-192.png" alt="">What Should I Watch?</div>
