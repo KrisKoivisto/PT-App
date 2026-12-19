@@ -27,6 +27,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 
 ## Design
 - Kris flips sneakers, electronics and more (Dec 8, 2026: "that's a beginning list"). Design for that: modern, dark, bold, streetwear. Nothing cozy or crafty. (Nov 25, 2026)
+- Every app and page has a light mode and a dark mode (Dec 19, 2026, permanent: "make sure all of my apps have a light mode and dark mode. I just went to open unlazy/motivation, and the brightness almost blinded me in a dark car"). Both are real, designed palettes, and the app follows the phone's or computer's appearance setting. Never lock an app to light. Dark is true dark (near black, not bright grey), with no white flash at launch, in the player, in a sheet or while a page loads. Before anything ships, look at it in both modes and send the two screenshots as JPGs. Native apps use the system colors or an asset-catalog palette; web pages use `prefers-color-scheme` plus the matching `color-scheme` and `theme-color` meta tags.
 
 ## Doing the work
 - Always go (Dec 7, 2026: "Go bro always go!"). Once a change is built and tested, merge it, then check it on the live app. Don't stop to ask him for a go.
