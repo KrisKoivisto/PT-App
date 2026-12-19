@@ -1934,3 +1934,22 @@ test('MARKS: thumbs down, check, list-add, left to right; swipe left no thanks, 
   const { WHYS, WHY_LABEL } = await import('../public/lib/mine.js');
   assert.deepEqual(WHYS.map((k) => WHY_LABEL[k]), ['Too old', 'Not my genre', "Heard it's bad"]);
 });
+
+test('LIGHT AND DARK: both palettes exist, the page follows the phone, dark is true dark, no page is locked to one mode', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  const css = read('style.css');
+  assert.match(css, /color-scheme: light dark/);
+  const dark = css.match(/@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\n  \}\n\}/)[1];
+  assert.match(dark, /--bg: #0d0d0d/, 'true dark, same black as the launch screen');
+  for (const v of ['--surface', '--fg', '--on-fg', '--chrome', '--toast']) assert.ok(dark.includes(v + ':'), `dark sets ${v}`);
+  // No white text on a --fg fill: that goes pale-on-pale in dark.
+  assert.equal(/background: var\(--fg\)[^;]*;[^}]*color: #fff/.test(css), false);
+  for (const f of ['index.html', 'privacy.html', 'support.html', 'support-thanks.html']) {
+    const h = read(f);
+    assert.match(h, /<meta name="color-scheme" content="light dark">/, f);
+    assert.match(h, /theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)"/, f);
+    assert.match(h, /theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)"/, f);
+  }
+  for (const f of ['privacy.html', 'support.html', 'support-thanks.html']) assert.match(read(f), /prefers-color-scheme:light/, f);
+});
