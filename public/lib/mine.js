@@ -23,6 +23,9 @@ export const WHEN_LABEL = { asap: 'ASAP', sometime: 'Rainy day', unsure: 'Not su
 // Why you said no thanks: one tap, saved with the pass (and synced with it).
 export const WHYS = ['old', 'genre', 'bad'];
 export const WHY_LABEL = { old: 'Too old', genre: 'Not my genre', bad: "Heard it's bad" };
+// What the no thanks question offers. The third is no reason at all: tap it, or let the question fizzle out.
+export const WHY_OFFER = ['genre', 'old', 'other'];
+export const WHY_OFFER_LABEL = { ...WHY_LABEL, other: 'Something else' };
 
 export const whenOf = (interest) => (!Number.isInteger(interest) ? null : interest >= 6 ? 'asap' : 'sometime');
 

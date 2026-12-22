@@ -4,7 +4,7 @@ import { reasonsFor } from './lib/reasons.js';
 import { brand, newTag, kindLabel } from './lib/titles.js';
 import { createLeaving, linkForService, topServices, mergeTops, TOP_NAMES } from './lib/leaving.js';
 import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
-import { WHEN, WHEN_LABEL, WHYS, WHY_LABEL, whenOf } from './lib/mine.js';
+import { WHEN, WHEN_LABEL, WHYS, WHY_LABEL, WHY_OFFER, WHY_OFFER_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN, APP_LINK } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
@@ -114,7 +114,7 @@ function toast(msg, onUndo) {
   if (onUndo) el.querySelector('.undo').onclick = () => { el.hidden = true; onUndo(); };
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, onUndo ? 10000 : 4000);
+  toastTimer = setTimeout(() => { el.hidden = true; }, onUndo ? 15000 : 4000);
 }
 
 // The key box only shows up if there's no key or TMDB turned the key down.
@@ -349,15 +349,15 @@ $('#taste-q').addEventListener('input', () => {
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
-// left to right: thumbs down no thanks, ✓ watch later (grey), thumbs up seen it. All three are gestures too on a poster:
-// swipe left for no thanks (it asks why), swipe right for watch later, double tap or press and hold for seen it (slide to rate).
+// left to right: thumbs down no thanks, ✓ seen it (grey), thumbs up want to see it (green). All three are gestures too on a poster:
+// swipe left for no thanks (it asks why), swipe right for want to see it, double tap or press and hold for seen it (slide to rate).
 // Watch later asks how soon: ASAP or Rainy day. No pick means Not sure, and that sinks to the bottom of Find.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
     ['pass', 'No thanks', 'No thanks', 'down', !!m.passed],
-    ['want', 'Watch later', 'Watch later', 'check', !!(m.want || m.maybe)],
-    ['seen', 'Seen it', 'Seen', 'up', seen],
+    ['seen', 'Seen it', 'Seen', 'check', seen],
+    ['want', 'Want to see it', 'Want to see it', 'up', !!(m.want || m.maybe)],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic)}<span>${on ? onLabel : label}</span></button>`).join('');
 }
@@ -367,8 +367,8 @@ function quickButtons(m, attr) {
 function newsButtons(m) {
   return [
     ['skip', 'Skip this season', 'x', 'pass', false],
-    ['want', 'Watch later', 'check', 'want', !!(m.want || m.maybe)],
-    ['caught', 'Seen the new season', 'up', 'seen', false],
+    ['caught', 'Seen the new season', 'check', 'seen', false],
+    ['want', 'Want to see it', 'up', 'want', !!(m.want || m.maybe)],
   ].map(([k, label, ic, cls, on]) =>
     `<button data-quick="${k}" class="q ${cls}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`).join('');
 }
@@ -857,6 +857,7 @@ async function quick(key, what, from, finger = null) {
     if (what === 'want' && next.want && next.interest == null && (pick == null || pick === 'unsure')) { await act(key, 'when', { pick: 'unsure' }); pick = null; }
     let note = marked ? DONE_MSG[what] : what === 'want' ? 'Off Watch later.' : null;
     if (pick != null) note = await applyPick(key, what, pick);
+    if (!note && !marked) note = 'Removed.';
     if (note) toast(note, () => restore(key, prev));
     return;
   }
@@ -899,7 +900,7 @@ async function applyPick(key, what, pick) {
     }
     if (what === 'want') {
       setInterest(key, pick);
-      return `Watch later: ${WHEN_LABEL[whenOf(pick)]}.`;
+      return `Want to see it: ${WHEN_LABEL[whenOf(pick)]}.`;
     }
     setWhy(key, pick);
     return `No thanks: ${WHY_LABEL[pick].toLowerCase()}.`;
@@ -1041,8 +1042,8 @@ function whyFirst(host, finger = null) {
     el.style.setProperty('--win', `${WHEN_WINDOW}ms`);
     el.innerHTML = `<i class="qr-clock"></i>
       <span class="qw-ask">Why not?</span>
-      ${WHYS.map((k) => `<button type="button" data-qy="${k}" class="qw-btn why">${WHY_LABEL[k]}</button>`).join('')}
-      <span class="qw-skip">or wait to skip</span>`;
+      ${WHY_OFFER.map((k) => `<button type="button" data-qy="${k}" class="qw-btn why">${WHY_OFFER_LABEL[k]}</button>`).join('')}
+      <span class="qw-skip">or wait: no reason</span>`;
     cover(host, el);
     const shown = performance.now();
     const timer = setTimeout(() => resolve(null), WHEN_WINDOW);
@@ -1051,7 +1052,7 @@ function whyFirst(host, finger = null) {
       if (!b || performance.now() - shown < 250) return;
       if (finger && (!finger.lifted || performance.now() - finger.upAt < 250)) return;
       clearTimeout(timer);
-      resolve(b.dataset.qy);
+      resolve(b.dataset.qy === 'other' ? null : b.dataset.qy); // Something else: no reason saved
     });
   });
 }
@@ -1215,16 +1216,18 @@ async function gestureMark(tile, what, finger = null) {
   tile.querySelector('.qrate')?.remove();
   tile.classList.remove('rating');
   if (v == null) return;
+  // Changing a mark you already made: Undo puts back exactly what it was.
+  const undo = async () => { await restore(key, m); if (view === 'list') loadList(); };
   if (what === 'seen') {
     await act(key, 'score', { score: v });
-    toast(`Rated ${fmtScore(v)}.`);
+    toast(`Rated ${fmtScore(v)}.`, undo);
   } else if (what === 'want') {
     await act(key, 'when', { pick: v });
-    toast(v === 'unsure' ? 'Not sure: moved to the bottom.' : `Watch later: ${WHEN_LABEL[whenOf(v)]}.`);
+    toast(v === 'unsure' ? 'Not sure: moved to the bottom.' : `Want to see it: ${WHEN_LABEL[whenOf(v)]}.`, undo);
     if (view === 'list' && listShow === 'later') loadList(); // it may belong under another heading now
   } else {
     setWhy(key, v);
-    toast(`No thanks: ${WHY_LABEL[v].toLowerCase()}.`);
+    toast(`No thanks: ${WHY_LABEL[v].toLowerCase()}.`, undo);
   }
 }
 
@@ -2492,13 +2495,13 @@ if (DEMO) {
 
 // --- the guide: from Settings > Show the guide ------------
 // Three cards: the shortcuts, why rating matters, your services.
-const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Watch later', 'want'], ['up', 'Seen it', 'seen']];
+const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Seen it', 'seen'], ['up', 'Want to see it', 'want']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
   () => `<h2 id="guide-title">Swipe it. Tap it twice.</h2>
     <ul class="gd-moves">
-      <li>${demoPoster('left', 'NO THANKS')}<p><b>Swipe left: no thanks</b>Then tell it why: too old, not my genre, heard it's bad.</p></li>
-      <li>${demoPoster('right', 'WATCH LATER')}<p><b>Swipe right: watch later</b>Pick ASAP or Rainy day. Skip the pick and it's Not sure.</p></li>
+      <li>${demoPoster('left', 'NO THANKS')}<p><b>Swipe left: no thanks</b>Then tell it why: not my genre, too old, or something else.</p></li>
+      <li>${demoPoster('right', 'WANT TO SEE IT')}<p><b>Swipe right: want to see it</b>Pick ASAP or Rainy day. Skip the pick and it's Not sure.</p></li>
       <li>${demoPoster('hold', 'SEEN IT')}<p><b>Double tap or hold: seen it</b>Then slide to rate it.</p></li>
     </ul>
     <div class="gd-marks">${MARKS.map(([ic, l, k]) => `<span class="gd-mark ${k}">${icon(ic)}<small>${l}</small></span>`).join('')}</div>
@@ -2570,7 +2573,7 @@ function placeCoach() {
   Object.assign(coach.querySelector('.co-btns').style, { left: `${left - 2}px`, width: `${width + 4}px`, top: `${top + height + 14}px` });
 }
 function showCoach() {
-  coach.querySelector('.co-btns').innerHTML = [['pass', 'down', 'No thanks'], ['want', 'check', 'Watch later'], ['seen', 'up', 'Seen it']]
+  coach.querySelector('.co-btns').innerHTML = [['pass', 'down', 'No thanks'], ['seen', 'check', 'Seen it'], ['want', 'up', 'Want to see it']]
     .map(([k, ic, label]) => `<span class="co-b"><span class="q ${k}">${icon(ic)}</span><small>${label}</small></span>`).join('');
   coach.hidden = false;
   document.body.classList.add('locked');
