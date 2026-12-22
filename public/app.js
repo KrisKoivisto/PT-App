@@ -2553,21 +2553,52 @@ $('#guide').addEventListener('click', (e) => {
     else if (dx > 50 && guideStep > 0) showGuide(guideStep - 1);
   });
 }
-// The swipe overlay (like Bumble's): over Find every time the app opens. Tap anywhere to start.
-// The longer guide (rating, services) stays under Settings > Show the guide.
+// The swipe overlay (like Bumble's): laid right over the first real card and its real buttons, the first three times the app
+// opens. Tap anywhere to start. The longer guide (rating, services) stays under Settings > Show the guide.
+const COACH_OPENS = 3;
 const coach = $('#coach');
+let coachTimer = null;
+// Line the arrows up with the card that is actually on screen, and draw the three buttons right over the real ones.
+function placeCoach() {
+  if (coach.hidden) return;
+  const poster = document.querySelector('#browse-grid .tile:not(.lrow) .poster');
+  const quick = document.querySelector('#browse-grid .tile:not(.lrow) .quick');
+  const vw = innerWidth;
+  const vh = innerHeight;
+  let z = poster?.getBoundingClientRect();
+  if (!z || z.width < 40 || z.top > vh - 260) z = { left: vw * 0.17, top: vh * 0.2, width: vw * 0.66, height: Math.min(vh * 0.5, vw * 0.99) };
+  const zone = coach.querySelector('.co-zone');
+  const height = Math.min(z.height, vh - z.top - 200);
+  Object.assign(zone.style, { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${Math.max(height, 220)}px` });
+  const q = quick?.getBoundingClientRect();
+  const row = coach.querySelector('.co-btns');
+  const top = Math.min((q ? q.top : z.top + z.height + 10), vh - 180);
+  Object.assign(row.style, { left: `${q ? q.left : z.left}px`, width: `${q ? q.width : z.width}px`, top: `${top}px` });
+}
 function showCoach() {
+  coach.querySelector('.co-btns').innerHTML = [['pass', 'down', 'No thanks'], ['want', 'check', 'Watch later'], ['seen', 'up', 'Seen it']]
+    .map(([k, ic, label]) => `<span class="co-b"><span class="q ${k}">${icon(ic)}</span><small>${label}</small></span>`).join('');
   coach.hidden = false;
   document.body.classList.add('locked');
+  placeCoach();
+  clearInterval(coachTimer);
+  coachTimer = setInterval(placeCoach, 350); // the first card may still be loading
 }
 function closeCoach() {
   coach.hidden = true;
+  clearInterval(coachTimer);
   if (!stack.length) document.body.classList.remove('locked');
 }
+addEventListener('resize', placeCoach);
 coach.addEventListener('click', closeCoach);
 addEventListener('keydown', (e) => { if (!coach.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeCoach(); } });
+// Shown the first three times the app opens, then it stays out of the way.
 function maybeGuide() {
   if (new URLSearchParams(location.search).has('noguide')) return;
+  let n = 0;
+  try { n = Number(moveFlags.getItem('wtw-coach-opens')) || 0; } catch {}
+  if (n >= COACH_OPENS) return;
+  try { moveFlags.setItem('wtw-coach-opens', String(n + 1)); } catch {}
   showCoach();
 }
 

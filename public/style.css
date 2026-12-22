@@ -528,17 +528,19 @@ body.has-services .service:not(.yours) .service-name { color: var(--muted); }
 .service.has-link.loud { width: 96px; }
 .service.has-link { min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .service.has-link:active .service-logo { transform: scale(.94); }
-.svc-hint { flex: 1 0 100%; margin: -2px 0 0; font-size: .86rem; font-weight: 800; letter-spacing: .02em; color: var(--c-later); }
+.svc-hint { flex: 1 0 100%; margin: -2px 0 0; font-size: .86rem; font-weight: 600; color: var(--soft); }
 /* The one-tap tiles: a play badge on the logo and a solid WATCH NOW button under it */
 .service-logo { position: relative; }
 .service.has-link.loud .service-logo { width: 64px; height: 64px; }
 .svc-play { position: absolute; right: 4px; bottom: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
-  background: var(--c-later); color: var(--on-later); box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); animation: svc-ping 1.8s ease-out 2; }
+  background: var(--fg); color: var(--on-fg); box-shadow: 0 0 0 2px var(--bg); animation: svc-ping 1.8s ease-out 2; }
 .svc-play .i { width: 14px; height: 14px; margin-left: 1px; }
-@keyframes svc-ping { 0% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 0 rgb(var(--later-rgb) / .7); } 100% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 14px rgb(var(--later-rgb) / 0); } }
+@keyframes svc-ping { 0% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 0 rgb(128 128 128 / .6); } 100% { box-shadow: 0 0 0 2px var(--bg), 0 0 0 12px rgb(128 128 128 / 0); } }
 @media (prefers-reduced-motion: reduce) { .svc-play { animation: none; } }
-.service-open { display: block; width: 100%; margin-top: 3px; padding: 7px 0; border-radius: 999px; background: var(--c-later); color: var(--on-later);
-  font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
+.service-open { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 4px; padding: 8px 0; border-radius: 8px; background: var(--fg); color: var(--on-fg);
+  font-size: .82rem; font-weight: 700; text-align: center; }
+.service-open::before { content: ""; width: .62em; height: .72em; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.service-open.quiet::before { content: none; }
 .service-open.quiet { display: inline-block; width: auto; margin-top: 2px; padding: 4px 8px; background: var(--raised); color: var(--fg); font-size: .7rem; letter-spacing: .04em; }
 .service-tag { font-size: .7rem; font-weight: 600; color: var(--yours); }
 .rent { margin: 12px 0 0; font-size: .86rem; color: var(--soft); }
@@ -799,37 +801,38 @@ body { overflow-x: clip; }
 .taste-sub b { color: var(--fg); }
 #taste-card #taste-q { width: 100%; margin: 10px 0 8px; box-sizing: border-box; }
 
-/* --- the swipe overlay: over Find every time the app opens. Always dark, like Bumble's. --- */
+/* --- the swipe overlay: laid over the real first card and its real buttons, so it shows exactly what they do. Always dark. --- */
 .coach {
-  --no: #ff4d55; --seen: #34c26f; --later: #2fd0ee;
-  position: fixed; inset: 0; z-index: 61; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
-  background: rgba(6, 6, 7, .96); color: #fff; text-align: center; -webkit-user-select: none; user-select: none;
+  --no: #ff4d55; --seen: #34c26f; --wl: #b4b6bd;
+  --c-no: #ff4d55; --c-seen: #34c26f; --c-wl: #b4b6bd;
+  --no-rgb: 255 77 85; --seen-rgb: 52 194 111; --wl-rgb: 180 182 189;
+  position: fixed; inset: 0; z-index: 61; color: #fff; text-align: center; -webkit-user-select: none; user-select: none;
+  background: rgba(6, 6, 7, .7);
 }
 .coach[hidden] { display: none; }
-.co-title { margin: 0 0 26px; font: 800 2.2rem/1 var(--display); letter-spacing: -.03em; }
-.co-stage { position: relative; width: 100%; max-width: 380px; height: 290px; display: grid; place-items: center; }
-.co-card {
-  position: relative; width: 36%; aspect-ratio: 2 / 3; border-radius: 14px; border: 2px dashed rgba(255, 255, 255, .6);
-  background: linear-gradient(160deg, #2b2f40, #15161d 60%, #3d1e22); animation: co-card 4.8s ease-in-out infinite;
-}
-.co-ring { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid var(--seen); animation: co-pulse 1.6s ease-out infinite; }
-.co-side { position: absolute; top: 50%; width: 30%; display: flex; flex-direction: column; align-items: center; gap: 6px; transform: translateY(-50%); }
-.co-side.l { left: 0; color: var(--no); } .co-side.r { right: 0; color: var(--later); }
-.co-side svg { width: 58px; height: 58px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+/* the box sits exactly on the first poster (set from app.js) */
+.co-zone { position: absolute; border-radius: 4px; outline: 2px dashed rgba(255, 255, 255, .55); outline-offset: 3px; }
+.co-title { position: absolute; left: 0; right: 0; top: 14px; margin: 0; font: 800 2rem/1 var(--display); letter-spacing: -.03em; text-shadow: 0 2px 14px rgba(0, 0, 0, .7); }
+.co-side { position: absolute; top: 44%; width: 46%; display: flex; flex-direction: column; align-items: center; gap: 5px; transform: translateY(-50%); text-shadow: 0 1px 10px rgba(0, 0, 0, .85); }
+.co-side.l { left: 0; color: var(--no); } .co-side.r { right: 0; color: var(--wl); }
+.co-side svg { width: 46px; height: 46px; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
 .co-side.l svg { animation: co-nudge-l 1.6s ease-in-out infinite; } .co-side.r svg { animation: co-nudge-r 1.6s ease-in-out infinite; }
-.co-side b { font: 800 .86rem/1.1 var(--display); letter-spacing: .05em; }
-.co-side small, .co-seen small { font-size: .85rem; color: #c9c9cc; }
-.co-seen { margin-top: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--seen); }
-.co-seen b { font: 800 1.1rem/1.1 var(--display); letter-spacing: .06em; }
-.co-go { margin: 34px 0 0; padding: 12px 22px; border: 1.5px solid rgba(255, 255, 255, .5); border-radius: 999px; font-weight: 700; letter-spacing: .03em; animation: co-blink 2s ease-in-out infinite; }
+.co-side b { font: 800 .82rem/1.1 var(--display); letter-spacing: .05em; }
+.co-side small, .co-seen small { font-size: .8rem; color: #e4e4e7; }
+.co-seen { position: absolute; left: 6%; right: 6%; bottom: 8%; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--seen); text-shadow: 0 1px 10px rgba(0, 0, 0, .85); }
+.co-seen b { font: 800 1rem/1.1 var(--display); letter-spacing: .06em; }
+.co-ring { position: absolute; left: 50%; top: -58px; width: 44px; height: 44px; margin-left: -22px; border-radius: 50%; border: 3px solid var(--seen); animation: co-pulse 1.6s ease-out infinite; }
+/* the three real buttons, redrawn on top of the real ones with the same look and a name under each */
+.co-btns { position: absolute; display: flex; justify-content: space-between; }
+.co-b { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 50px; }
+.co-b small { font-size: .72rem; font-weight: 600; color: #e4e4e7; white-space: nowrap; }
+.co-b .q { background: rgb(var(--c-rgb) / .28); }
+.co-go { position: absolute; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); margin: 0; padding: 12px 22px; white-space: nowrap; border: 1.5px solid rgba(255, 255, 255, .6); border-radius: 999px; background: rgba(6, 6, 7, .8); font-weight: 700; letter-spacing: .03em; animation: co-blink 2s ease-in-out infinite; }
 @keyframes co-nudge-l { 50% { transform: translateX(-9px); } }
 @keyframes co-nudge-r { 50% { transform: translateX(9px); } }
 @keyframes co-pulse { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
-@keyframes co-card { 0%, 12% { transform: none; } 28% { transform: translateX(-26px) rotate(-7deg); } 42%, 55% { transform: none; } 70% { transform: translateX(26px) rotate(7deg); } 84%, 100% { transform: none; } }
-@keyframes co-blink { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .co-card, .co-ring, .co-side svg, .co-go { animation: none; } }
-@media (max-height: 640px) { .co-title { margin-bottom: 12px; font-size: 1.7rem; } .co-stage { height: 220px; } .co-go { margin-top: 18px; } }
+@keyframes co-blink { 50% { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .co-ring, .co-side svg, .co-go { animation: none; } }
 
 /* --- Home: a round button over everything (even a title's details), from anywhere but the top of Find --- */
 .home-btn {
