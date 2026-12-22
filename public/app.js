@@ -42,6 +42,8 @@ const PATHS = {
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
+  // a play triangle: tap to watch now
+  play: '<path d="M8 5.5v13l11-6.5z"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
   // the iOS share glyph: a box with an arrow leaving the top
@@ -518,14 +520,22 @@ async function load(view) {
 
 // The service tiles. With an exact link (see leaving.linksFor) a tile opens the
 // title right on that service; without one it looks as it always did.
+// Tiles that open the show in that service come first (yours before the rest). One you have gets a play badge on the
+// logo and a WATCH NOW button, so it's plain that one tap plays it. One you don't have still opens, quietly ("Open").
+// With no services picked every one counts as yours, since there's no telling.
 function servicesHtml(where, links) {
-  return `<div class="services">${where.map((p) => {
-    const href = linkForService(links, p.name);
-    const inner = `<span class="service-logo">${logoImg(p, 'w154')}</span>
+  const hrefOf = (p) => linkForService(links, p.name);
+  const loud = (p) => !!hrefOf(p) && (p.yours || !status.services.length);
+  const rank = (p) => (loud(p) ? 0 : hrefOf(p) ? 1 : p.yours ? 2 : 3);
+  const sorted = [...where].sort((a, b) => rank(a) - rank(b));
+  return `<div class="services">${sorted.some(loud) ? '<p class="svc-hint">Tap a logo to watch now</p>' : ''}${sorted.map((p) => {
+    const href = hrefOf(p);
+    const on = loud(p);
+    const inner = `<span class="service-logo">${logoImg(p, 'w154')}${on ? `<span class="svc-play">${icon('play', true)}</span>` : ''}</span>
           <span class="service-name">${esc(shortName(p))}</span>
-          ${p.yours ? '<span class="service-tag">You have it</span>' : ''}${href ? '<span class="service-open">Open ›</span>' : ''}`;
+          ${p.yours ? '<span class="service-tag">You have it</span>' : ''}${href ? (on ? '<span class="service-open">Watch now</span>' : '<span class="service-open quiet">Open ›</span>') : ''}`;
     return href
-      ? `<a class="service has-link${p.yours ? ' yours' : ''}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Open on ${esc(shortName(p))}">${inner}</a>`
+      ? `<a class="service has-link${on ? ' loud' : ''}${p.yours ? ' yours' : ''}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${on ? 'Watch now on' : 'Open on'} ${esc(shortName(p))}">${inner}</a>`
       : `<div class="service${p.yours ? ' yours' : ''}">${inner}</div>`;
   }).join('')}</div>`;
 }
