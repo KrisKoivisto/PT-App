@@ -2022,3 +2022,86 @@ test('ONE CARD: one column on a phone, and a double tap is seen it', async () =>
   assert.match(js, /gestureMark\(tile, 'seen'\)/);
   assert.match(js, /const DOUBLE_TAP_MS = 260/);
 });
+
+test('TAP TO PLAY: a phone with no key of its own asks the site, and only believes a service\'s own address', async () => {
+  const mem = new Map();
+  const ls = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const asked = [];
+  const answer = { links: { hulu: 'https://www.hulu.com/series/tracker', netflix: 'https://evil.example/x', paramount: 'http://www.paramountplus.com/plain' } };
+  const fetchImpl = async (u) => { asked.push(String(u)); return { ok: true, status: 200, json: async () => answer }; };
+  const mk = (extra) => createLeaving({ store: browserStore(ls), fetchImpl, now: () => 5_000_000, prefs: () => ({ region: 'US', brands: [] }), ...extra });
+  // no key, no site: nothing, and no request
+  const bare = mk({});
+  assert.equal(bare.canLink(), false);
+  assert.deepEqual(await bare.linksFor({ type: 'tv', tmdbId: 211288 }), {});
+  assert.equal(asked.length, 0);
+  // no key, with the site
+  const l = mk({ siteBase: 'https://site.test/' });
+  assert.equal(l.hasKey(), false);
+  assert.equal(l.canLink(), true);
+  assert.deepEqual(await l.linksFor({ type: 'tv', tmdbId: 211288 }), { hulu: 'https://www.hulu.com/series/tracker' }, 'a made-up host and a plain http link are dropped');
+  assert.equal(asked[0], 'https://site.test/api/links?type=tv&id=211288&region=us');
+  await l.linksFor({ type: 'tv', tmdbId: 211288 });
+  assert.equal(asked.length, 1, 'remembered for a week, not asked again');
+  // an empty answer is not remembered
+  answer.links = {};
+  assert.deepEqual(await l.linksFor({ type: 'movie', tmdbId: 155 }), {});
+  await l.linksFor({ type: 'movie', tmdbId: 155 });
+  assert.equal(asked.length, 3, 'nothing found: ask again next time');
+  // errors and a cold network are quiet
+  assert.deepEqual(await mk({ siteBase: 'https://site.test', fetchImpl: async () => ({ ok: false, status: 500 }) }).linksFor({ type: 'movie', tmdbId: 1 }), {});
+  assert.deepEqual(await mk({ siteBase: 'https://site.test', fetchImpl: async () => { throw new Error('offline'); } }).linksFor({ type: 'movie', tmdbId: 2 }), {});
+  // an uncovered country asks nobody
+  const before = asked.length;
+  assert.deepEqual(await createLeaving({ store: browserStore(ls), fetchImpl, siteBase: 'https://site.test', prefs: () => ({ region: 'XX', brands: [] }) }).linksFor({ type: 'movie', tmdbId: 3 }), {});
+  assert.equal(asked.length, before);
+});
+
+test('TAP TO PLAY: /api/links answers from the site key, cached at the edge, quiet when it can\'t', async () => {
+  const { default: handler, config } = await import('../netlify/functions/links.mjs');
+  assert.equal(config.path, '/api/links');
+  const body = { streamingOptions: { us: [{ service: { id: 'hulu' }, type: 'subscription', link: 'https://www.hulu.com/series/tracker' }] } };
+  const real = globalThis.fetch; const realKey = process.env.STREAMING_KEY; const asked = [];
+  globalThis.fetch = async (u) => { asked.push(String(u)); return new Response(JSON.stringify(body), { status: 200 }); };
+  try {
+    process.env.STREAMING_KEY = 'KEY';
+    const ask = (q) => handler(new Request(`https://x.test/api/links?${q}`));
+    const r = await ask('type=tv&id=90210&region=us');
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { links: { hulu: 'https://www.hulu.com/series/tracker' } });
+    assert.equal(r.headers.get('access-control-allow-origin'), '*', 'the app (capacitor://localhost) may read it');
+    assert.match(r.headers.get('netlify-cdn-cache-control'), /s-maxage=86400/);
+    for (const bad of ['type=show&id=1&region=us', 'type=tv&id=abc&region=us', 'type=tv&id=1&region=xx', 'id=1']) assert.equal((await ask(bad)).status, 400, bad);
+    assert.equal((await handler(new Request('https://x.test/api/links', { method: 'POST' }))).status, 405);
+    assert.equal((await handler(new Request('https://x.test/api/links', { method: 'OPTIONS' }))).status, 204);
+    const n = asked.length;
+    delete process.env.STREAMING_KEY;
+    assert.deepEqual(await (await ask('type=tv&id=90211&region=us')).json(), { links: {} }, 'no key: empty, and no lookup');
+    assert.equal(asked.length, n);
+    process.env.STREAMING_KEY = 'KEY';
+    globalThis.fetch = async () => new Response('{}', { status: 429 });
+    const q = await ask('type=tv&id=90212&region=us');
+    assert.deepEqual(await q.json(), { links: {} }, 'out of lookups: empty');
+    assert.match(q.headers.get('cache-control'), /max-age=300/, 'and not kept long');
+  } finally { globalThis.fetch = real; if (realKey === undefined) delete process.env.STREAMING_KEY; else process.env.STREAMING_KEY = realKey; }
+});
+
+test('UX: the top bar tucks all the way with a solid strip behind the clock, cards are smaller, marks are bigger and coloured, a swipe overlay opens with the app', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  const css = read('style.css'), js = read('app.js'), html = read('index.html'), sw = read('sw.js');
+  assert.match(css, /header\.tuck \{ transform: translateY\(-100%\); \}/, 'nothing of the bar is left over the status bar');
+  assert.match(css, /body::before \{[^}]*position: fixed;[^}]*height: env\(safe-area-inset-top, 0px\);[^}]*background: var\(--bg\);/, 'a solid strip behind the status bar');
+  assert.match(css, /@media \(max-width: 559px\) \{ \.wall > \.tile:not\(\.lrow\) \{ width: 66%; justify-self: center; \}/, 'a card is two thirds of the screen');
+  assert.match(css, /\.q \{[^}]*width: 50px; height: 50px;/, 'bigger marks');
+  for (const k of ['pass', 'seen', 'want']) assert.match(css, new RegExp(`\\.q\\.${k} \\{ --c: var\\(--c-`), `${k} has its own colour`);
+  assert.match(js, /listadd: '<path d="M6 3h12v18l-6-4-6 4z"\/>/, 'the save icon is a bookmark with a plus');
+  assert.ok(!/M4 7h11M4 12h7/.test(js), 'the old list-plus glyph is gone');
+  // the overlay: arrows left and right, hold in the middle, shown every time the app opens
+  assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
+  assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
+  assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
+  assert.match(sw, /wtw-v53/);
+  assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
+  assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
+});

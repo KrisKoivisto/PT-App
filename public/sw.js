@@ -1,6 +1,6 @@
 // Keeps the app shell available offline. Network first, so a new version
 // shows up on the next open; the cache is only a fallback.
-const CACHE = 'wtw-v52';
+const CACHE = 'wtw-v53';
 const SHELL = [
   './', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon.svg', 'icon-192.png',
   'lib/api.js', 'lib/cloud.js', 'lib/browse.js', 'lib/config.js', 'lib/demo.js', 'lib/filters.js', 'lib/foryou.js', 'lib/leaving.js', 'lib/seasons.js', 'lib/mine.js', 'lib/move.js', 'lib/reasons.js', 'lib/similar.js', 'lib/sync.js', 'lib/taste.js', 'lib/tastepicks.js', 'lib/titles.js', 'lib/tmdb.js',
@@ -21,7 +21,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   // Only the app's own files; TMDB calls and posters go straight to the network.
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

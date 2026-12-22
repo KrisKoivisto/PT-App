@@ -16,6 +16,9 @@
   --dislike: #b4532a;
   --want: #e3242b;         /* the red bookmark, same as the icon */
   --maybe: #c98a0b;        /* amber, like the icon's screen */
+  /* The three marks, each its own colour (r g b, so a tint can be made from it): no thanks, seen it, watch later */
+  --no-rgb: 227 36 43; --seen-rgb: 31 138 76; --later-rgb: 6 142 176;
+  --c-no: rgb(var(--no-rgb)); --c-seen: rgb(var(--seen-rgb)); --c-later: rgb(var(--later-rgb));
   --scrim: rgba(17, 17, 17, .38);
   --scrim-rgb: 17 17 17; --scrim-a: .38;
   --on-fg: #ffffff;           /* type on a --fg fill */
@@ -47,6 +50,7 @@
     --dislike: #e8814f;
     --want: #ff4d55;
     --maybe: #e6a920;
+    --no-rgb: 255 77 85; --seen-rgb: 52 194 111; --later-rgb: 47 208 238;
     --scrim: rgba(0, 0, 0, .6);
     --scrim-rgb: 0 0 0; --scrim-a: .62;
     --on-fg: #111111;
@@ -76,7 +80,9 @@ header {
   box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax);
   transition: transform .24s ease;
 }
-header.tuck { transform: translateY(calc(env(safe-area-inset-top, 0px) - 100%)); }
+header.tuck { transform: translateY(-100%); }
+/* A solid strip behind the clock and battery, so a tucked top bar or a scrolling poster never shows through them. Under every sheet. */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 21; pointer-events: none; }
 header { border-bottom: 1px solid transparent; }
 header.lifted { border-bottom-color: var(--line); }
 /* A poster dragged past the screen edge must not widen the page (iOS would let it pan sideways). */
@@ -193,6 +199,8 @@ input[type=checkbox] { accent-color: var(--fg); }
 .shelf + .wall { margin-top: 0; }
 /* One big card at a time on a phone, so nothing slides sideways when you mark one; as many 190px+ ones as fit on wider screens */
 @media (min-width: 560px) { .wall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 16px; } }
+/* Not edge to edge: a card about two thirds of the screen wide, centred, so more than one fits on screen */
+@media (max-width: 559px) { .wall > .tile:not(.lrow) { width: 66%; justify-self: center; } .wall { gap: 22px 12px; } }
 .tile { display: flex; flex-direction: column; min-width: 0; }
 .tile .poster {
   width: 100%; padding: 0; border: 0; font: inherit; color: inherit; text-align: left;
@@ -246,9 +254,9 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
   padding: 5px 10px 4px; border: 3px solid currentColor; border-radius: 6px; background: var(--chrome);
   font: 800 1rem/1 var(--display); letter-spacing: .05em; white-space: nowrap;
 }
-.tile[data-swipe="want"]::before { content: "WATCH LATER"; color: var(--want); opacity: var(--sw, 0); }
-.tile[data-swipe="pass"]::before { content: "NO THANKS"; color: var(--fg); opacity: var(--sw, 0); }
-.tile.pressing:not([data-swipe])::before { content: "SEEN IT"; color: var(--yours); animation: stamp-in .2s ease .22s both; }
+.tile[data-swipe="want"]::before { content: "WATCH LATER"; color: var(--c-later); opacity: var(--sw, 0); }
+.tile[data-swipe="pass"]::before { content: "NO THANKS"; color: var(--c-no); opacity: var(--sw, 0); }
+.tile.pressing:not([data-swipe])::before { content: "SEEN IT"; color: var(--c-seen); animation: stamp-in .2s ease .22s both; }
 @keyframes stamp-in { from { opacity: 0; scale: 1.3; } }
 .lrow[data-swipe]::before, .lrow.pressing::before { top: 50%; translate: -50% -50%; rotate: -4deg; }
 /* In the iPhone app: a swipe in from the left edge goes back one page */
@@ -320,16 +328,20 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .lrow .qw-ask, .lrow .qw-skip { flex: 1 0 100%; height: auto; text-align: center; }
 .lrow .qw-btn { width: auto; min-height: 52px; }
 
-/* One-tap marks under every poster: plain icons, no boxes */
-.quick { display: flex; justify-content: space-between; margin: 4px -4px 0; }
-.q { width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--fg); }
-.q .i { width: 19px; height: 19px; stroke-width: 1.9; }
+/* One-tap marks under every poster: three round buttons, each its own colour (red no, green seen, blue watch later) */
+.quick { display: flex; justify-content: space-between; margin: 8px -2px 0; }
+.q { --c: var(--fg); --c-rgb: 128 128 128; width: 50px; height: 50px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+  border: 1.5px solid rgb(var(--c-rgb) / .5); background: rgb(var(--c-rgb) / .15); color: var(--c); }
+.q.pass { --c: var(--c-no); --c-rgb: var(--no-rgb); }
+.q.seen { --c: var(--c-seen); --c-rgb: var(--seen-rgb); }
+.q.want { --c: var(--c-later); --c-rgb: var(--later-rgb); }
+.q .i { width: 25px; height: 25px; stroke-width: 2.1; }
 .q span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.q:active { background: var(--raised); }
-.q.seen.on { background: var(--yours); color: #fff; }
-.q.seen.on .i { stroke-width: 2.4; }
-.q.want.on { background: var(--want); color: #fff; }
-.q.pass.on { background: var(--fg); color: var(--on-fg); }
+.q:active { background: rgb(var(--c-rgb) / .34); }
+.q.seen.on { background: var(--c-seen); border-color: var(--c-seen); color: #fff; }
+.q.seen.on .i { stroke-width: 2.6; }
+.q.want.on { background: var(--c-later); border-color: var(--c-later); color: #fff; }
+.q.pass.on { background: var(--c-no); border-color: var(--c-no); color: #fff; }
 .quick.big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .quick.big .q {
   width: auto; height: auto; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 11px 2px 10px;
@@ -337,9 +349,9 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 }
 .quick.big .q .i { width: 22px; height: 22px; }
 .quick.big .q span { position: static; width: auto; height: auto; clip: auto; overflow: visible; }
-.quick.big .q.seen.on { background: var(--yours); border-color: var(--yours); }
-.quick.big .q.want.on { background: var(--want); border-color: var(--want); color: #fff; }
-.quick.big .q.pass.on { background: var(--fg); border-color: var(--fg); }
+.quick.big .q.seen.on { background: var(--c-seen); border-color: var(--c-seen); color: #fff; }
+.quick.big .q.want.on { background: var(--c-later); border-color: var(--c-later); color: #fff; }
+.quick.big .q.pass.on { background: var(--c-no); border-color: var(--c-no); color: #fff; }
 .shelf-note { font: 400 .82rem/1 var(--body, inherit); color: var(--muted); margin-left: 6px; }
 #later { margin-top: 26px; }
 
@@ -382,6 +394,8 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .rows .group:first-child { margin-top: 12px; }
 .rows .group .count { font-weight: 600; letter-spacing: 0; }
 .lrow .quick { justify-content: flex-start; gap: 10px; margin: 4px 0 -6px 66px; }
+.lrow .q { width: 42px; height: 42px; }
+.lrow .q .i { width: 22px; height: 22px; }
 .lrow.passed .thumb { opacity: .4; }
 
 /* Sort & filter, the category list, and questions: sheets from the bottom */
@@ -695,7 +709,7 @@ body { overflow-x: clip; }
 .gd-mark { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px 8px; border-radius: 10px; background: #1e1e1e; }
 .gd-mark .i { width: 22px; height: 22px; }
 .gd-mark small { font-size: .72rem; color: #cfcfcf; }
-.gd-mark.pass .i { color: #fff; } .gd-mark.want .i { color: #ff4d55; } .gd-mark.seen .i { color: #2eca76; }
+.gd-mark.pass .i { color: #ff4d55; } .gd-mark.want .i { color: #2fd0ee; } .gd-mark.seen .i { color: #34c26f; }
 .gd-note { margin: 6px 0 0; font-size: .88rem; color: #bdbdbd; text-align: center; }
 .gd-note b { color: var(--maybe); }
 .gd-rate { margin: 6px 0 16px; }
@@ -751,3 +765,35 @@ body { overflow-x: clip; }
 .taste-sub { margin: 12px 0 0; font-size: .8rem; color: var(--soft); }
 .taste-sub b { color: var(--fg); }
 #taste-card #taste-q { width: 100%; margin: 10px 0 8px; box-sizing: border-box; }
+
+/* --- the swipe overlay: over Find every time the app opens. Always dark, like Bumble's. --- */
+.coach {
+  --no: #ff4d55; --seen: #34c26f; --later: #2fd0ee;
+  position: fixed; inset: 0; z-index: 61; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: rgba(6, 6, 7, .96); color: #fff; text-align: center; -webkit-user-select: none; user-select: none;
+}
+.coach[hidden] { display: none; }
+.co-title { margin: 0 0 26px; font: 800 2.2rem/1 var(--display); letter-spacing: -.03em; }
+.co-stage { position: relative; width: 100%; max-width: 380px; height: 290px; display: grid; place-items: center; }
+.co-card {
+  position: relative; width: 36%; aspect-ratio: 2 / 3; border-radius: 14px; border: 2px dashed rgba(255, 255, 255, .6);
+  background: linear-gradient(160deg, #2b2f40, #15161d 60%, #3d1e22); animation: co-card 4.8s ease-in-out infinite;
+}
+.co-ring { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 3px solid var(--seen); animation: co-pulse 1.6s ease-out infinite; }
+.co-side { position: absolute; top: 50%; width: 30%; display: flex; flex-direction: column; align-items: center; gap: 6px; transform: translateY(-50%); }
+.co-side.l { left: 0; color: var(--no); } .co-side.r { right: 0; color: var(--later); }
+.co-side svg { width: 58px; height: 58px; fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.co-side.l svg { animation: co-nudge-l 1.6s ease-in-out infinite; } .co-side.r svg { animation: co-nudge-r 1.6s ease-in-out infinite; }
+.co-side b { font: 800 .86rem/1.1 var(--display); letter-spacing: .05em; }
+.co-side small, .co-seen small { font-size: .85rem; color: #c9c9cc; }
+.co-seen { margin-top: 18px; display: flex; flex-direction: column; gap: 4px; color: var(--seen); }
+.co-seen b { font: 800 1.1rem/1.1 var(--display); letter-spacing: .06em; }
+.co-go { margin: 34px 0 0; padding: 12px 22px; border: 1.5px solid rgba(255, 255, 255, .5); border-radius: 999px; font-weight: 700; letter-spacing: .03em; animation: co-blink 2s ease-in-out infinite; }
+@keyframes co-nudge-l { 50% { transform: translateX(-9px); } }
+@keyframes co-nudge-r { 50% { transform: translateX(9px); } }
+@keyframes co-pulse { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes co-card { 0%, 12% { transform: none; } 28% { transform: translateX(-26px) rotate(-7deg); } 42%, 55% { transform: none; } 70% { transform: translateX(26px) rotate(7deg); } 84%, 100% { transform: none; } }
+@keyframes co-blink { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .co-card, .co-ring, .co-side svg, .co-go { animation: none; } }
+@media (max-height: 640px) { .co-title { margin-bottom: 12px; font-size: 1.7rem; } .co-stage { height: 220px; } .co-go { margin-top: 18px; } }

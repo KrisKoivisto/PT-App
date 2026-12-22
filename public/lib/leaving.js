@@ -158,7 +158,8 @@ const monthOf = (ms) => dateOf(ms).slice(0, 7);
 //   leaving.links  exact links per title, 7 days (capped map)
 //   leaving.top    each service's top 10, 24 hours: { "us:apple": { at, list } }
 // `prefs()` says where the user is: { region, brands } (brands = picked services).
-export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now, prefs }) {
+// `siteBase`, when given, is the site that answers /api/links for a phone with no key of its own.
+export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(...a), now = Date.now, prefs, siteBase = null }) {
   const read = (name) => { try { return store.loadLocal(name) ?? null; } catch { return null; } };
   const write = (name, v) => { try { store.saveLocal(name, v); } catch {} };
   const drop = (name) => { try { store.removeLocal(name); } catch {} };
@@ -188,6 +189,25 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
     return brands.length ? [...new Set(picked)] : BIG_EIGHT;
   };
   const supported = () => COUNTRIES.has(region()) && wantedIds().length > 0;
+
+  // The site's lookup for a phone with no key: { serviceId: url }, each one checked to be that service's own address.
+  async function fromSite(r, item) {
+    let timer;
+    try {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      timer = setTimeout(() => ctl?.abort(), 6000);
+      const q = new URLSearchParams({ type: item.type, id: String(item.tmdbId), region: r });
+      const res = await fetchImpl(`${String(siteBase).replace(/\/+$/, '')}/api/links?${q}`, ctl ? { signal: ctl.signal } : undefined);
+      if (!res.ok) return {};
+      const body = await res.json();
+      const out = {};
+      for (const [id, link] of Object.entries(body?.links && typeof body.links === 'object' ? body.links : {}).slice(0, 12)) {
+        const url = safeLink(id, link);
+        if (url) out[id] = url;
+      }
+      return out;
+    } catch { return {}; } finally { clearTimeout(timer); }
+  }
 
   function month() {
     const m = monthOf(now());
@@ -352,13 +372,14 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
       return { saved: true, state: 'ok', count: countIn(data.map, dateOf(now())) };
     },
 
-    // Exact links for one title: { serviceId: url } for this country. One
-    // lookup (the same monthly budget), then kept for 7 days. With no key, an
-    // uncovered country, no lookups left or no network: {}. Never throws.
+    // Exact links for one title: { serviceId: url } for this country. With the
+    // user's key: one lookup (the same monthly budget), kept for 7 days. With no
+    // key: the site's own lookup (/api/links), also kept for 7 days. An uncovered
+    // country, no lookups left or no network: {}. Never throws.
     async linksFor(item) {
       try {
         const r = region();
-        if (!key || !COUNTRIES.has(r) || !item || !['movie', 'tv'].includes(item.type) || !Number.isInteger(item.tmdbId)) return {};
+        if (!(key || siteBase) || !COUNTRIES.has(r) || !item || !['movie', 'tv'].includes(item.type) || !Number.isInteger(item.tmdbId)) return {};
         const ck = `${r}:${item.type}:${item.tmdbId}`;
         const cache = linkCache();
         const hit = cache[ck];
@@ -366,9 +387,15 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
         if (linkJobs.has(ck)) return linkJobs.get(ck);
         const job = (async () => {
           try {
-            const res = await request(key, `/shows/${encodeURIComponent(`${item.type}/${item.tmdbId}`)}`, new URLSearchParams({ country: r }));
-            if (res.state !== 'ok' || !res.body || typeof res.body !== 'object') return {};
-            const links = pickLinks(res.body.streamingOptions?.[r]);
+            let links;
+            if (key) {
+              const res = await request(key, `/shows/${encodeURIComponent(`${item.type}/${item.tmdbId}`)}`, new URLSearchParams({ country: r }));
+              if (res.state !== 'ok' || !res.body || typeof res.body !== 'object') return {};
+              links = pickLinks(res.body.streamingOptions?.[r]);
+            } else {
+              links = await fromSite(r, item);
+              if (!Object.keys(links).length) return {}; // not remembered: ask again next time
+            }
             const c = linkCache();
             delete c[ck]; // re-add at the end: newest last
             c[ck] = { at: now(), links };
@@ -384,6 +411,9 @@ export function createLeaving({ store, fetchImpl = (...a) => globalThis.fetch(..
         return await job;
       } catch { return {}; }
     },
+
+    // True when a title's service tiles can ask for exact links: the user's key, or the site's lookup.
+    canLink: () => !!key || !!siteBase,
 
     // Each service's own top 10 for this country: one lookup per service (the
     // same monthly budget), then kept for 24 hours. `ids` are service ids from
