@@ -1968,11 +1968,11 @@ test('NO THANKS: the reason rides in the same comment as the number on TMDB list
   assert.deepEqual(decodeInterest('{"i":5}'), { interest: 5 }, 'comments from older builds still read');
 });
 
-test('MARKS: thumbs down, check, thumbs up, left to right; swipe left no thanks, right watch later, hold seen it', async () => {
+test('MARKS: thumbs down, check (seen it), thumbs up (want to see it), left to right; swipe left no thanks, right want to see it, hold seen it', async () => {
   const { readFileSync } = await import('node:fs');
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   const order = [...js.matchAll(/\['(pass|seen|want)', '[^']*', '[^']*', '(down|up|check)',/g)].map((x) => `${x[1]}:${x[2]}`);
-  assert.deepEqual(order, ['pass:down', 'want:check', 'seen:up'], 'the poster buttons, in order');
+  assert.deepEqual(order, ['pass:down', 'seen:check', 'want:up'], 'the poster buttons, in order');
   assert.match(js, /t\.dataset\.swipe = dx > 0 \? 'want' : 'pass'/);
   assert.match(js, /gestureMark\(t, dx > 0 \? 'want' : 'pass'\)/);
   assert.match(js, /gestureMark\(g\.tile, 'seen', g\.finger\)/);
@@ -1981,6 +1981,11 @@ test('MARKS: thumbs down, check, thumbs up, left to right; swipe left no thanks,
   assert.match(js, /whenFirst\(host, finger, again \? null : 'unsure'\)/);
   const { WHYS, WHY_LABEL } = await import('../public/lib/mine.js');
   assert.deepEqual(WHYS.map((k) => WHY_LABEL[k]), ['Too old', 'Not my genre', "Heard it's bad"]);
+  // No thanks offers three: not my genre, too old, something else (no reason saved; the question fizzling out is the same).
+  const { WHY_OFFER, WHY_OFFER_LABEL } = await import('../public/lib/mine.js');
+  assert.deepEqual(WHY_OFFER.map((k) => WHY_OFFER_LABEL[k]), ['Not my genre', 'Too old', 'Something else']);
+  assert.match(js, /resolve\(b\.dataset\.qy === 'other' \? null/);
+  assert.match(js, /toast\(`Rated \$\{fmtScore\(v\)\}\.`, undo\)/, 'changing a mark offers Undo');
 });
 
 test('LIGHT AND DARK: both palettes exist, the page follows the phone, dark is true dark, no page is locked to one mode', async () => {
@@ -2098,12 +2103,12 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /listadd: '<path d="M6 3h12v18l-6-4-6 4z"\/>/, 'the save icon is a bookmark with a plus');
   assert.ok(!/M4 7h11M4 12h7/.test(js), 'the old list-plus glyph is gone');
   // the overlay: arrows left and right, hold in the middle, shown every time the app opens
-  assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
+  assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WANT TO SEE IT[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
   assert.match(js, /const COACH_OPENS = 3;/, 'the overlay opens three times, then stays out of the way');
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
-  assert.match(js, /\['pass', 'down', 'No thanks'\], \['want', 'check', 'Watch later'\], \['seen', 'up', 'Seen it'\]/, 'the overlay draws the real buttons');
+  assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v60/);
+  assert.match(sw, /wtw-v61/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
