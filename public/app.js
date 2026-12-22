@@ -38,6 +38,8 @@ const interestWord = (s) => (s >= 10 ? 'Must watch' : s >= 7 ? "Can't wait" : s 
 const PATHS = {
   heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
   up: '<path d="M7 10v10H4V10zM7 10l4-7c1.7 0 2.5 1 2.3 2.6L13 9h5.5c1.2 0 2 1.1 1.8 2.2l-1.4 7A2 2 0 0 1 17 20H7"/>',
+  // a thumbs up: Seen it
+  up: '<path d="M7 10v10H4V10zM7 10l4-7c1.7 0 2.5 1 2.3 2.6L13 9h5.5c1.2 0 2 1.1 1.8 2.2l-1.4 7A2 2 0 0 1 17 20H7"/>',
   down: '<g transform="rotate(180 12 12)"><path d="M7 10v10H4V10zM7 10l4-7c1.7 0 2.5 1 2.3 2.6L13 9h5.5c1.2 0 2 1.1 1.8 2.2l-1.4 7A2 2 0 0 1 17 20H7"/></g>',
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -347,15 +349,15 @@ $('#taste-q').addEventListener('input', () => {
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
-// left to right: thumbs down no thanks, ✓ seen it, list-add watch later. All three are gestures too on a poster:
+// left to right: thumbs down no thanks, thumbs up seen it, ✓ watch later. All three are gestures too on a poster:
 // swipe left for no thanks (it asks why), swipe right for watch later, double tap or press and hold for seen it (slide to rate).
 // Watch later asks how soon: ASAP or Rainy day. No pick means Not sure, and that sinks to the bottom of Find.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
     ['pass', 'No thanks', 'No thanks', 'down', !!m.passed],
-    ['seen', 'Seen it', 'Seen', 'check', seen],
-    ['want', 'Watch later', 'Watch later', 'listadd', !!(m.want || m.maybe)],
+    ['seen', 'Seen it', 'Seen', 'up', seen],
+    ['want', 'Watch later', 'Watch later', 'check', !!(m.want || m.maybe)],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic)}<span>${on ? onLabel : label}</span></button>`).join('');
 }
@@ -365,8 +367,8 @@ function quickButtons(m, attr) {
 function newsButtons(m) {
   return [
     ['skip', 'Skip this season', 'x', 'pass', false],
-    ['caught', 'Seen the new season', 'check', 'seen', false],
-    ['want', 'Watch later', 'listadd', 'want', !!(m.want || m.maybe)],
+    ['caught', 'Seen the new season', 'up', 'seen', false],
+    ['want', 'Watch later', 'check', 'want', !!(m.want || m.maybe)],
   ].map(([k, label, ic, cls, on]) =>
     `<button data-quick="${k}" class="q ${cls}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`).join('');
 }
@@ -2490,7 +2492,7 @@ if (DEMO) {
 
 // --- the guide: from Settings > Show the guide ------------
 // Three cards: the shortcuts, why rating matters, your services.
-const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Seen it', 'seen'], ['listadd', 'Watch later', 'want']];
+const MARKS = [['down', 'No thanks', 'pass'], ['up', 'Seen it', 'seen'], ['check', 'Watch later', 'want']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
   () => `<h2 id="guide-title">Swipe it. Tap it twice.</h2>

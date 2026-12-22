@@ -108,9 +108,9 @@ main { overflow-x: clip; }
 .switch .count { position: absolute; top: 1px; right: -3px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--fg); color: var(--on-fg); font-size: .68rem; font-weight: 700; line-height: 19px; text-align: center; }
 .switch .count:empty { display: none; }
 @media (max-width: 359px) { .topbar { gap: 8px; } .wordmark { font-size: 1.1rem; } .switch button { width: 42px; } }
-.icon-btn { flex: none; width: 36px; height: 36px; margin-right: -6px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--fg); }
-.icon-btn .i { width: 22px; height: 22px; }
-.icon-btn.on { background: var(--raised); }
+.icon-btn { flex: none; width: 46px; height: 42px; margin-right: -8px; display: grid; place-items: center; padding: 0; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); }
+.icon-btn .i { width: 26px; height: 26px; stroke-width: 2; }
+.icon-btn.on { color: var(--fg); border-bottom-color: var(--fg); }
 .shelf-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .shelf-row .check { font-size: .82rem; }
 .link-btn { border: 0; background: none; color: var(--fg); font-weight: 500; font-size: .95rem; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
@@ -206,28 +206,15 @@ input[type=checkbox] { accent-color: var(--fg); }
 /* One big card at a time on a phone, so nothing slides sideways when you mark one; as many 190px+ ones as fit on wider screens */
 @media (min-width: 560px) { .wall { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 16px; } }
 /* Not edge to edge: a card about two thirds of the screen wide, centred, so more than one fits on screen */
-@media (max-width: 559px) { .wall > .tile:not(.lrow) { width: 66%; justify-self: center; } .wall { gap: 22px 12px; } }
-/* On a phone the three marks sit in the empty strips beside the card instead of under it: No thanks on the left (swipe left),
-   Seen it above Watch later on the right (swipe right), both level with the bottom of the poster. The poster and the marks share
-   one grid cell; the marks reach out into the strips with negative margins (17% of the screen each side). */
-@media (max-width: 559px) {
-  .wall > .tile:not(.lrow) { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
-  .wall > .tile:not(.lrow) > .poster { grid-area: 1 / 1; }
-  .wall > .tile:not(.lrow) > .quick {
-    grid-area: 1 / 1; align-self: end; margin: 0 -25.76%; padding: 0 0 8px; pointer-events: none;
-    display: grid; grid-template-columns: 17% 66% 17%; grid-template-rows: auto auto; row-gap: 12px;
-  }
-  .wall > .tile:not(.lrow) > .quick .q { width: 46px; height: 46px; justify-self: center; pointer-events: auto; }
-  .wall > .tile:not(.lrow) > .quick .q.pass { grid-column: 1; grid-row: 2; }
-  .wall > .tile:not(.lrow) > .quick .q.seen { grid-column: 3; grid-row: 1; }
-  .wall > .tile:not(.lrow) > .quick .q.want { grid-column: 3; grid-row: 2; }
-  .wall > .tile:not(.lrow) > .t { margin-top: 8px; }
-}
+@media (max-width: 559px) { .wall > .tile:not(.lrow) { width: 66%; justify-self: center; } .wall { gap: 26px 12px; } }
 .tile { display: flex; flex-direction: column; min-width: 0; }
 .tile .poster {
   width: 100%; padding: 0; border: 0; font: inherit; color: inherit; text-align: left;
   position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 3px; overflow: hidden; background: var(--raised);
 }
+/* a soft shadow lifts each poster off the page (light) */
+.tile .poster { box-shadow: 0 0 0 1px rgb(0 0 0 / .05), 0 8px 22px -4px rgb(0 0 0 / .28); }
+@media (prefers-color-scheme: dark) { .tile .poster { box-shadow: 0 0 0 1px rgb(255 255 255 / .06), 0 10px 28px -4px rgb(0 0 0 / .85); } }
 .tile .poster > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tile .poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, .45), transparent 32%); pointer-events: none; }
 .noposter { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 10px 10px 36px; font: 700 .95rem/1.15 var(--display); color: var(--soft); }
@@ -292,6 +279,9 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filte
 
 /* After ✓ or ✕: a second to slide a rating, right over the poster (or row) */
 .tile { position: relative; }
+/* a thin line between one movie and the next, edge to edge of the screen */
+.wall > .tile:not(.lrow):not(:first-child)::after { content: ""; position: absolute; top: -13px; left: -26%; right: -26%; height: 1px; background: var(--line); pointer-events: none; }
+@media (min-width: 560px) { .wall > .tile:not(.lrow):not(:first-child)::after { left: -8px; right: -8px; } }
 .qrate {
   position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 3; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; padding: 0 14px 6px;
@@ -356,7 +346,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filte
 .lrow .qw-btn { width: auto; min-height: 52px; }
 
 /* One-tap marks under every poster: three round buttons, each its own colour (red no, green seen, blue watch later) */
-.quick { display: flex; justify-content: space-between; margin: 8px -2px 0; }
+.quick { display: flex; justify-content: space-between; margin: 10px -2px 10px; }
 .q { --c: var(--fg); --c-rgb: 128 128 128; width: 50px; height: 50px; display: grid; place-items: center; padding: 0; border-radius: 50%;
   border: 1.5px solid rgb(var(--c-rgb) / .5); background: rgb(var(--c-rgb) / .15); color: var(--c); }
 .q.pass { --c: var(--c-no); --c-rgb: var(--no-rgb); }
