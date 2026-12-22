@@ -18,6 +18,7 @@
   --maybe: #c98a0b;        /* amber, like the icon's screen */
   /* The three marks, each its own colour (r g b, so a tint can be made from it): no thanks, seen it, watch later */
   --no-rgb: 227 36 43; --seen-rgb: 31 138 76; --later-rgb: 6 142 176; --on-later: #ffffff;
+  --wl-rgb: 104 106 114; --c-wl: rgb(var(--wl-rgb)); --on-wl: #ffffff; /* the Watch later button is grey */
   --c-no: rgb(var(--no-rgb)); --c-seen: rgb(var(--seen-rgb)); --c-later: rgb(var(--later-rgb));
   --scrim: rgba(17, 17, 17, .38);
   --scrim-rgb: 17 17 17; --scrim-a: .38;
@@ -51,6 +52,7 @@
     --want: #ff4d55;
     --maybe: #e6a920;
     --no-rgb: 255 77 85; --seen-rgb: 52 194 111; --later-rgb: 47 208 238; --on-later: #041b20;
+    --wl-rgb: 170 172 180; --on-wl: #0d0d0d;
     --scrim: rgba(0, 0, 0, .6);
     --scrim-rgb: 0 0 0; --scrim-a: .62;
     --on-fg: #111111;
@@ -135,10 +137,10 @@ select, input:not([type=checkbox]):not([type=file]):not([type=range]), .card but
 input[type=checkbox] { accent-color: var(--fg); }
 
 .searchbar {
-  display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 0 12px;
+  display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 0 10px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; color: var(--muted);
 }
-.searchbar input { flex: 1; min-width: 0; border: 0 !important; background: none !important; padding: 11px 0 !important; font-size: 1rem; }
+.searchbar input { flex: 1; min-width: 0; border: 0 !important; background: none !important; padding: 7px 0 !important; font-size: .92rem; }
 .searchbar input::placeholder { color: var(--muted); }
 .searchbar input:focus-visible { outline: none; }
 .searchbar:focus-within { border-color: var(--fg); }
@@ -148,35 +150,35 @@ input[type=checkbox] { accent-color: var(--fg); }
 .sb-clear .fill { fill: var(--raised); stroke: none; }
 .sb-clear .x { stroke: var(--soft); stroke-width: 2.2; }
 .searchbar input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-.filter-btn { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--fg); font-size: .95rem; font-weight: 600; }
-.filter-btn .i { width: 20px; height: 20px; stroke-width: 2.1; }
+.filter-btn { position: relative; margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); font-size: .82rem; font-weight: 600; }
+.filter-btn .i { width: 16px; height: 16px; stroke-width: 2.1; }
 .filter-btn.on { border-color: var(--fg); }
 .cat-head.has-sub .fb-label { display: none; }
-.cat-head.has-sub .filter-btn { padding: 8px 12px; }
+.cat-head.has-sub .filter-btn { padding: 5px 9px; }
 .filter-btn .count-pill { margin-left: 0; }
 
 /* Service logos: eight in one row, no boxes. Gray means off. */
-.logos { display: flex; gap: 7px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; }
+.logos { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
 .logos::-webkit-scrollbar { display: none; }
 .logo-btn {
-  flex: 0 0 calc((100% - 7 * 7px) / 8); aspect-ratio: 1; max-width: 52px; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+  flex: 0 0 34px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
   background: var(--raised); transition: opacity .15s, filter .15s;
 }
-.logos.many .logo-btn { flex-basis: 40px; }
+.logos.many .logo-btn { flex-basis: 34px; }
 .logo-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .logo-btn span { display: grid; place-items: center; height: 100%; padding: 2px; font-size: .55rem; font-weight: 700; line-height: 1.05; color: var(--soft); text-align: center; }
 .logo-btn.off { filter: grayscale(1); opacity: .32; }
 
 /* The category is the heading; tap it for the full list */
-.cat-head { margin-top: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.cat-eyebrow { margin: 0 0 6px; font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.cat-head { margin-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.cat-eyebrow { margin: 0 0 4px; font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .cat-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 /* Both are buttons that open a list, so they look like buttons: an outline and a chevron. */
-.cat-btn, .sub-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 8px 16px; border: 1.5px solid var(--fg); border-radius: 12px; background: var(--surface); text-align: left; max-width: 100%; }
-.cat-btn { font: 700 1.25rem/1.15 var(--display); letter-spacing: -.02em; }
-.cat-btn .i { width: 20px; height: 20px; stroke-width: 2.4; flex: none; }
-.sub-btn { font-size: .95rem; font-weight: 600; border-color: var(--line); color: var(--soft); }
-.sub-btn .i { width: 16px; height: 16px; flex: none; }
+.cat-btn, .sub-btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 9px 5px 12px; border: 1.5px solid var(--fg); border-radius: 10px; background: var(--surface); text-align: left; max-width: 100%; }
+.cat-btn { font: 700 1rem/1.15 var(--display); letter-spacing: -.02em; }
+.cat-btn .i { width: 16px; height: 16px; stroke-width: 2.4; flex: none; }
+.sub-btn { font-size: .82rem; font-weight: 600; border-color: var(--line); color: var(--soft); }
+.sub-btn .i { width: 14px; height: 14px; flex: none; }
 
 .scroll { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * var(--gl)); margin-right: calc(-1 * var(--gr)); padding-left: var(--gl); padding-right: var(--gr); }
 .scroll::-webkit-scrollbar { display: none; }
@@ -264,7 +266,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filte
   padding: 5px 10px 4px; border: 3px solid currentColor; border-radius: 6px; background: var(--chrome);
   font: 800 1rem/1 var(--display); letter-spacing: .05em; white-space: nowrap;
 }
-.tile[data-swipe="want"]::before { content: "WATCH LATER"; color: var(--c-later); opacity: var(--sw, 0); }
+.tile[data-swipe="want"]::before { content: "WATCH LATER"; color: var(--c-wl); opacity: var(--sw, 0); }
 .tile[data-swipe="pass"]::before { content: "NO THANKS"; color: var(--c-no); opacity: var(--sw, 0); }
 .tile.pressing:not([data-swipe])::before { content: "SEEN IT"; color: var(--c-seen); animation: stamp-in .2s ease .22s both; }
 @keyframes stamp-in { from { opacity: 0; scale: 1.3; } }
@@ -351,13 +353,13 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filte
   border: 1.5px solid rgb(var(--c-rgb) / .5); background: rgb(var(--c-rgb) / .15); color: var(--c); }
 .q.pass { --c: var(--c-no); --c-rgb: var(--no-rgb); }
 .q.seen { --c: var(--c-seen); --c-rgb: var(--seen-rgb); }
-.q.want { --c: var(--c-later); --c-rgb: var(--later-rgb); }
+.q.want { --c: var(--c-wl); --c-rgb: var(--wl-rgb); }
 .q .i { width: 25px; height: 25px; stroke-width: 2.1; }
 .q span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .q:active { background: rgb(var(--c-rgb) / .34); }
 .q.seen.on { background: var(--c-seen); border-color: var(--c-seen); color: #fff; }
 .q.seen.on .i { stroke-width: 2.6; }
-.q.want.on { background: var(--c-later); border-color: var(--c-later); color: #fff; }
+.q.want.on { background: var(--c-wl); border-color: var(--c-wl); color: var(--on-wl); }
 .q.pass.on { background: var(--c-no); border-color: var(--c-no); color: #fff; }
 .quick.big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .quick.big .q {
@@ -367,7 +369,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filte
 .quick.big .q .i { width: 22px; height: 22px; }
 .quick.big .q span { position: static; width: auto; height: auto; clip: auto; overflow: visible; }
 .quick.big .q.seen.on { background: var(--c-seen); border-color: var(--c-seen); color: #fff; }
-.quick.big .q.want.on { background: var(--c-later); border-color: var(--c-later); color: #fff; }
+.quick.big .q.want.on { background: var(--c-wl); border-color: var(--c-wl); color: var(--on-wl); }
 .quick.big .q.pass.on { background: var(--c-no); border-color: var(--c-no); color: #fff; }
 .shelf-note { font: 400 .82rem/1 var(--body, inherit); color: var(--muted); margin-left: 6px; }
 #later { margin-top: 26px; }
