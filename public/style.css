@@ -812,3 +812,14 @@ body { overflow-x: clip; }
 @keyframes co-blink { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .co-card, .co-ring, .co-side svg, .co-go { animation: none; } }
 @media (max-height: 640px) { .co-title { margin-bottom: 12px; font-size: 1.7rem; } .co-stage { height: 220px; } .co-go { margin-top: 18px; } }
+
+/* --- Home: a round button over everything (even a title's details), from anywhere but the top of Find --- */
+.home-btn {
+  position: fixed; z-index: 32; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: 54px; height: 54px; display: grid; place-items: center; padding: 0; border-radius: 50%;
+  border: 2px solid var(--fg); background: var(--fg); color: var(--on-fg); box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+  -webkit-tap-highlight-color: transparent;
+}
+.home-btn[hidden] { display: none; }
+.home-btn .i { width: 26px; height: 26px; stroke-width: 2.2; }
+.home-btn:active { transform: scale(.92); }
