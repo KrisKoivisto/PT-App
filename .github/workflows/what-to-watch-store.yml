@@ -8,6 +8,10 @@ on:
         description: Type yes to also send the version to Apple's App Review (leave blank to only fill the listing)
         required: false
         default: ''
+      version:
+        description: Version number to make or fill in (1.0 for the first release, 1.0.1 for the update). Blank means 1.0.
+        required: false
+        default: ''
       action:
         description: store (fill the listing), status (read only, review state) avail (read only, territories and price) or setavail (puts the app on sale if no availability is set)
         required: false
@@ -42,4 +46,5 @@ jobs:
         env:
           SUBMIT: ${{ inputs.submit }}
           ACTION: ${{ inputs.action }}
+          STORE_VERSION: ${{ inputs.version || '1.0' }}
         run: python3 tools/asc.py "${ACTION:-store}" "$BUNDLE_ID"

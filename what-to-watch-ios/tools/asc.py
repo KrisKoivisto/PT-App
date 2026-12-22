@@ -267,6 +267,10 @@ LISTING = {
         "Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.\n\n"
         "PICKED FOR YOU\n"
         "Rate what you've seen, from -10 to 10. Your picks get sharper every time.\n\n"
+        "SWIPE IT\n"
+        "One big card at a time. Swipe left for no thanks, right for watch later, double tap if you have seen it. Your picks teach it what to show next.\n\n"
+        "WATCH NOW\n"
+        "On a title, tap a service to open it in that streaming app.\n\n"
         "KNOW THE COST\n"
         "Every poster says FREE, + (needs an add-on channel) or NOT YOURS.\n\n"
         "YOUR LIST\n"
@@ -282,25 +286,19 @@ LISTING = {
     'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
     'supportUrl': 'https://what-to-watch-kk.netlify.app/support.html',
     'privacyPolicyUrl': 'https://what-to-watch-kk.netlify.app/privacy.html',
-    'whatsNew': 'First release.',
+    'whatsNew': "One big card at a time: swipe left for no thanks, right for watch later, double tap if you've seen it.\nTap a streaming service on any title to open it there.\nNew Home button, light and dark mode, a cleaner top bar, and a short tutorial the first few times you open the app.",
     'copyright': '2026 Kris Koivisto',
 }
 REVIEW_NOTES = (
-    "Reply to Guideline 2.1 (Information Needed). The same answers are in the Resolution Center reply, with the screen recording attached.\n\n"
-    "1. Screen recording: attached to the reply. Physical iPhone, latest iOS, starting at app launch: pick streaming services, browse a category, open a title, rate it, "
-    "add to Watch later, Settings and Your taste, Share. There is no registration, login, account deletion, user-generated content or paid content.\n\n"
-    "2. Purpose: helps people who pay for several streaming services find something to watch tonight. The user ticks their services. The app shows only titles on those services, "
-    "flags titles that cost extra (rent or buy), and learns their taste from their ratings. Audience: adults and teens who watch movies and TV. Value: less scrolling, no surprise rentals.\n\n"
-    "3. Access: no sign-in, no account, no demo credentials. Open the app and it works. Optional: a free Movie of the Night key in Settings turns on Leaving soon and Top lists. The app works fully without it.\n\n"
-    "4. External services: TMDB (titles, posters, plots, cast, ratings, and streaming availability from JustWatch via TMDB). Movie of the Night (optional, user's own key: Leaving soon, Top lists, links into streaming apps). "
-    "iCloud key-value storage (the user's own list, ratings and settings under their own Apple ID). Netlify (our web host: Support page, Privacy page, the page a friend opens when a title is shared). "
-    "Not used: advertising, analytics or tracking SDKs, sign-in services, payments, AI.\n\n"
-    "5. Regions: works in every region. Settings has a Country picker (default United States). Which services carry a title differs by country, so results differ. Features and screens are the same everywhere. "
-    "Where Movie of the Night has no data for a country, Leaving soon and Top lists show nothing and the rest is unchanged.\n\n"
-    "6. Third-party material: not a regulated industry. Posters, backdrops, cast photos, plots and service logos come from TMDB under its API terms, credited in Settings and in the description "
-    "(\"This product uses the TMDB API but is not endorsed or certified by TMDB.\" and \"Streaming availability data from JustWatch via TMDB.\"). Content rights are declared as third-party. "
-    "The app plays no video and hosts no copyrighted media. It lists titles and links out to the streaming apps.\n\n"
-    "7. In-app purchases: none. Free, no subscription, no ads.")
+    "What Should I Watch? helps people who pay for several streaming services find something to watch tonight. No sign-in, no account, no demo credentials: open the app and it works.\n\n"
+    "Version 1.0.1: swipe cards (left no thanks, right watch later, double tap or hold for seen it), a Home button, light and dark mode, and a Watch now button on each title that opens the streaming app. "
+    "A short tutorial shows over the first card the first three times the app opens; tap anywhere to close it.\n\n"
+    "Where to test: Settings, tick a few streaming services, then Find shows only titles on them. Open any title to see where it streams and tap Watch now. Your list is under My list.\n\n"
+    "External services: TMDB (titles, posters, plots, cast, ratings; streaming availability from JustWatch via TMDB). Movie of the Night (links into streaming apps, and optional Leaving soon / Top lists with the user's own key): "
+    "the app asks our own web function for a title's streaming links; it sends only the title number and country and keeps no record of who asked. iCloud key-value storage holds the user's own list, ratings and settings under their own Apple ID. "
+    "Netlify hosts the Support page, Privacy page and the page a friend opens when a title is shared. Not used: advertising, analytics or tracking SDKs, sign-in services, payments, AI.\n\n"
+    "Regions: works everywhere; Settings has a Country picker (default United States). Posters, backdrops, cast photos and service logos come from TMDB under its API terms and are credited in Settings and in the description. "
+    "The app plays no video and hosts no copyrighted media; it lists titles and links out to the streaming apps. No in-app purchases: free, no subscription, no ads.")
 # Honest answers for a catalog of movie and TV posters, plots and where-to-watch (adult titles are filtered out at TMDB).
 MILD = 'INFREQUENT_OR_MILD'
 AGE = {'advertising': False, 'gambling': False, 'healthOrWellnessTopics': False, 'lootBox': False, 'messagingAndChat': False,
@@ -338,8 +336,9 @@ def _screens(loc_id, here):
             if r is None: _summary('- ⚠️ Could not make the %s screenshot set' % dtype); continue
             st = r['data']
         have = call('GET', 'appScreenshotSets/%s/appScreenshots?limit=20' % st['id'])['data']
-        names = {h['attributes'].get('fileName') for h in have}
-        if all(os.path.basename(f) in names for f in files): print(dtype, 'already has its', len(files), 'pictures'); continue
+        have_sums = {h['attributes'].get('fileName'): h['attributes'].get('sourceFileChecksum') for h in have}
+        if all(have_sums.get(os.path.basename(f)) == hashlib.md5(open(f, 'rb').read()).hexdigest() for f in files) and len(have) == len(files):
+            print(dtype, 'already has its', len(files), 'pictures'); continue
         for h in have:  # replace the lot so the order is right
             call('DELETE', 'appScreenshots/' + h['id'], soft=True)
         for f in files:
@@ -371,7 +370,8 @@ def store(bundle):
     vid = v['id']
     call('PATCH', 'appStoreVersions/' + vid, {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': LISTING['copyright'], 'releaseType': 'AFTER_APPROVAL'}}}, soft=True)
 
-    loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl')}  # no whatsNew: a first release can't have one
+    loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl')}
+    if os.environ.get('STORE_VERSION', '1.0') != '1.0': loc['whatsNew'] = LISTING['whatsNew']  # a first release can't have one; an update needs one
     locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
     en = next((l for l in locs if l['attributes'].get('locale') == 'en-US'), None)
     if en:
