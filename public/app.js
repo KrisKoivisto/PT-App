@@ -1622,6 +1622,7 @@ function renderChips() {
   $('#cat-name').textContent = headingOf(cats);
   const subs = (cats.length === 1 && subsByCat[cats[0]]) || [];
   $('#sub-btn').hidden = !subs.length;
+  $('#cat-head').classList.toggle('has-sub', subs.length > 0); // the Filters button drops its word so all three fit on one row
   if (subs.length) $('#sub-name').textContent = subs.find((s) => s.key === browseState.sub)?.name ?? 'All kinds';
 }
 
@@ -2486,8 +2487,6 @@ if (DEMO) {
   for (const id of ['#key-card', '#backup-card']) $(id).hidden = true;
 }
 
-// The search hint fits in one line on every phone (nothing cut off).
-if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, actor or topic';
 
 // --- the guide: from Settings > Show the guide ------------
 // Three cards: the shortcuts, why rating matters, your services.

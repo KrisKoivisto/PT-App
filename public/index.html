@@ -26,8 +26,8 @@
   <div class="topbar">
     <h1 class="wordmark"><span>What Should I Watch?</span></h1>
     <div class="switch" role="tablist">
-      <button data-view="find" class="on" role="tab">Find</button>
-      <button data-view="list" role="tab">My list<span id="list-count" class="count"></span></button>
+      <button data-view="find" class="on" role="tab" aria-label="Find"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg></button>
+      <button data-view="list" role="tab" aria-label="My list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></svg><span id="list-count" class="count"></span></button>
     </div>
     <button id="open-settings" class="icon-btn" aria-label="Settings">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
@@ -60,13 +60,9 @@
     <form id="search-form" class="searchbar" role="search">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off"
-        placeholder="Title, actor, or what it's about" aria-label="Search">
+        placeholder="Keyword" aria-label="Search by keyword">
       <button type="button" id="q-clear" class="sb-clear" aria-label="Clear search" hidden>
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="fill"/><path d="m9 9 6 6M15 9l-6 6" class="x"/></svg>
-      </button>
-      <button type="button" id="open-filters" class="sb-filter" aria-haspopup="dialog" aria-label="Sort and filter">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-        <span id="filter-count" class="count-pill" hidden></span>
       </button>
     </form>
 
@@ -80,6 +76,11 @@
       <div class="cat-row">
         <button id="cat-btn" class="cat-btn" aria-haspopup="dialog"><span id="cat-name">Categories</span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <button id="sub-btn" class="sub-btn" aria-haspopup="dialog" hidden><span id="sub-name"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button type="button" id="open-filters" class="filter-btn" aria-haspopup="dialog" aria-label="Sort and filter">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          <span class="fb-label">Filters</span>
+          <span id="filter-count" class="count-pill" hidden></span>
+        </button>
       </div>
     </div>
 
