@@ -2101,7 +2101,15 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v53/);
+  assert.match(sw, /wtw-v54/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
+});
+
+test('GREY: a service you did not tick is grey and dim on posters, rows and the details screen', async () => {
+  const fs = await import('node:fs');
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /body\.has-services \.stamp:not\(\.yours\):not\(\.more\):not\(\.none\) \{ opacity: \.55; filter: grayscale\(1\); \}/);
+  assert.match(css, /body\.has-services \.rs:not\(\.yours\):not\(\.none\) \{ opacity: \.5; filter: grayscale\(1\); \}/);
+  assert.match(css, /body\.has-services \.service:not\(\.yours\) \.service-logo \{ filter: grayscale\(1\); opacity: \.5; \}/);
 });

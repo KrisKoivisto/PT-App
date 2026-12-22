@@ -214,7 +214,8 @@ input[type=checkbox] { accent-color: var(--fg); }
 .kindrow { flex-basis: 100%; display: flex; margin-left: -6px; }
 .stamp { width: 22px; height: 22px; border-radius: 5px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .85); background: var(--raised); }
 .stamp img { width: 100%; height: 100%; object-fit: cover; display: block; }
-body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
+/* Services you haven't ticked: grey and dim, wherever they show */
+body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; filter: grayscale(1); }
 .stamp.more, .stamp.none { width: auto; padding: 0 6px; background: rgba(17, 17, 17, .78); font-size: .68rem; line-height: 22px; color: #fff; box-shadow: none; }
 .logo-text { display: grid; place-items: center; width: 100%; height: 100%; font-size: .6rem; font-weight: 700; line-height: 1; text-align: center; }
 .tile .t { margin-top: 3px; font-size: .94rem; font-weight: 600; line-height: 1.22; overflow-wrap: anywhere; }
@@ -379,7 +380,7 @@ body.has-services .stamp:not(.yours):not(.more):not(.none) { opacity: .55; }
 .row-svc { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: .84rem; font-weight: 600; }
 .rs { display: inline-flex; align-items: center; gap: 6px; }
 .rs img, .rs .logo-text { width: 20px; height: 20px; border-radius: 4px; display: block; }
-body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
+body.has-services .rs:not(.yours):not(.none) { opacity: .5; filter: grayscale(1); }
 .rs.none { font-weight: 400; color: var(--muted); }
 .row-score { font: 700 1.6rem/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; padding-left: 6px; }
 .row-score.neg { color: var(--faint); }
@@ -504,6 +505,8 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; }
 .service-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .service.yours .service-logo { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--yours); }
 .service-name { font-size: .78rem; line-height: 1.2; }
+body.has-services .service:not(.yours) .service-logo { filter: grayscale(1); opacity: .5; }
+body.has-services .service:not(.yours) .service-name { color: var(--muted); }
 .service.has-link { min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .service.has-link:active .service-logo { transform: scale(.94); }
 .service-open { font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; margin-top: 2px; border-radius: 999px; background: var(--raised); }
