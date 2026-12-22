@@ -2101,7 +2101,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v55/);
+  assert.match(sw, /wtw-v56/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2127,4 +2127,20 @@ test('WATCH NOW: a service tile with a link says so, with a play badge, a solid 
   assert.match(js, /service-open quiet">Open ›/, 'a link on a service you do not have is quiet');
   assert.match(css, /\.service-open \{[^}]*background: var\(--c-later\)/);
   assert.match(css, /\.svc-play \{[^}]*position: absolute;/);
+});
+
+test('HOME: a round button over everything, shown anywhere but the top of Find, that lands on Find at the top', async () => {
+  const fs = await import('node:fs');
+  const read = (f) => fs.readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8');
+  const js = read('app.js'), css = read('style.css'), html = read('index.html');
+  assert.match(html, /<button id="home-btn" class="home-btn" type="button" aria-label="Home" hidden><\/button>/);
+  assert.match(css, /\.home-btn \{[^}]*position: fixed; z-index: 32;/, 'above a title\'s details (30), below the pickers (35)');
+  assert.match(js, /function atHome\(\) \{\s*return view === 'find' && !stack\.length && scrollY < 240 && !lastQuery && !browseState\.sub/);
+  for (const where of ['renderSheet', 'showView', 'openCategories', 'runSearch']) {
+    const body = js.slice(js.indexOf(`function ${where}(`), js.indexOf(`function ${where}(`) + 2500);
+    assert.match(body, /syncHome\(\)/, `${where} keeps the button in step`);
+  }
+  assert.match(js, /history\.go\(-back\)/, 'Home walks the history back to its start, so a back swipe afterwards lands nowhere stale');
+  assert.match(js, /if \(homePending\) finishHome\(\);/);
+  assert.match(js, /home: '<path d="M4 11\.5 12 4l8 7\.5"\/>/);
 });

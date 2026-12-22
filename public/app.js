@@ -42,6 +42,8 @@ const PATHS = {
   bookmark: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
+  // a house: Home
+  home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v10h4v-6h4v6h4V10"/>',
   // a play triangle: tap to watch now
   play: '<path d="M8 5.5v13l11-6.5z"/>',
   star: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7z"/>',
@@ -468,9 +470,11 @@ window.addEventListener('popstate', () => {
   renderSheet();
   const v = st.view ?? 'find';
   if (v !== view) showView(v);
+  if (homePending) finishHome();
 });
 
 function renderSheet(keepScroll = false) {
+  syncHome();
   const sheet = $('#sheet');
   const panel = sheet.querySelector('.sheet-panel');
   panel.style.transform = ''; // after a swipe back from the edge
@@ -1378,6 +1382,7 @@ addEventListener('scroll', () => {
   else if (d < -6) topBar.classList.remove('tuck');
   if (Math.abs(d) > 6 || y <= topBar.offsetHeight) lastY = y;
   topBar.classList.toggle('lifted', y > 2);
+  syncHome();
 }, { passive: true });
 
 // --- find: Movies / Shows / Limited series (the "Type" row in Sort & filter) ---------
@@ -1724,6 +1729,7 @@ function openCategories(cats, sub = null) {
   $('#browse-results').hidden = false;
   renderChips();
   loadBrowse();
+  syncHome();
 }
 // Each load gets a number; when a newer one has started (you tapped another
 // category before this one finished), its results are thrown away.
@@ -1911,6 +1917,7 @@ async function runSearch(q) {
   lastQuery = q;
   if (browseState.cats.length) searchWas = { cats: browseState.cats, sub: browseState.sub };
   browseState.cats = [];
+  syncHome();
   renderChips();
   $('#browse-results').hidden = true;
   $('#search-results').hidden = false;
@@ -2464,6 +2471,7 @@ function showView(name) {
   $('#open-settings').classList.toggle('on', name === 'settings');
   if (name === 'list') loadList();
   window.scrollTo(0, 0);
+  syncHome();
 }
 document.querySelectorAll('.switch button').forEach((b) => b.addEventListener('click', () => openView(b.dataset.view)));
 $('#open-settings').addEventListener('click', () => openView(view === 'settings' ? 'find' : 'settings'));
@@ -2562,12 +2570,51 @@ function maybeGuide() {
   showCoach();
 }
 
+// --- Home: a round button over everything, from anywhere ----------------------------
+// Shows whenever you're not already at the top of Find on its first screen: inside a title or person, on My list or
+// Settings, down the page, or in a search or another category. One tap closes every sheet and lands on Find, at the top.
+function atHome() {
+  return view === 'find' && !stack.length && scrollY < 240 && !lastQuery && !browseState.sub
+    && (!browseState.cats.length || sameCats(browseState.cats, defaultCats()));
+}
+function syncHome() {
+  const b = $('#home-btn');
+  if (b) b.hidden = atHome();
+}
+// Go back to where the history starts (every sheet, and the My list / Settings page, were pushed on top of it), so the
+// back swipe after Home doesn't land somewhere stale. Then reset Find: the first screen, at the top.
+let homePending = null;
+function finishHome() {
+  homePending = null;
+  stack.length = 0;
+  try { history.replaceState({ view: 'find' }, ''); } catch {}
+  renderSheet();
+  showView('find');
+  topBar.classList.remove('tuck');
+  if (!(sameCats(browseState.cats, defaultCats()) && !lastQuery && !browseState.sub)) openCategories(defaultCats());
+  syncHome();
+}
+function goHome() {
+  closeGuide();
+  closeCoach();
+  let st = {};
+  try { st = history.state ?? {}; } catch {}
+  const back = stack.length + (st.pushed ? 1 : 0);
+  if (!back) return finishHome();
+  homePending = finishHome;
+  try { history.go(-back); } catch { return finishHome(); }
+  setTimeout(() => { if (homePending) finishHome(); }, 600); // if the browser never says it went back
+}
+$('#home-btn').innerHTML = icon('home');
+$('#home-btn').addEventListener('click', goHome);
+
 // A reload keeps the page's place in history; start clean on Find.
 try { if (history.state) history.replaceState(null, ''); } catch {}
 refresh();
 loadCategories();
 loadLogos();
 maybeGuide();
+syncHome();
 // Coming back from approving on TMDB, or just opening the app: sync.
 if (new URLSearchParams(location.search).has('tmdb-approved')) {
   history.replaceState(null, '', location.pathname);
