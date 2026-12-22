@@ -17,7 +17,7 @@
   --want: #e3242b;         /* the red bookmark, same as the icon */
   --maybe: #c98a0b;        /* amber, like the icon's screen */
   /* The three marks, each its own colour (r g b, so a tint can be made from it): no thanks, seen it, watch later */
-  --no-rgb: 227 36 43; --seen-rgb: 31 138 76; --later-rgb: 6 142 176;
+  --no-rgb: 227 36 43; --seen-rgb: 31 138 76; --later-rgb: 6 142 176; --on-later: #ffffff;
   --c-no: rgb(var(--no-rgb)); --c-seen: rgb(var(--seen-rgb)); --c-later: rgb(var(--later-rgb));
   --scrim: rgba(17, 17, 17, .38);
   --scrim-rgb: 17 17 17; --scrim-a: .38;
@@ -50,7 +50,7 @@
     --dislike: #e8814f;
     --want: #ff4d55;
     --maybe: #e6a920;
-    --no-rgb: 255 77 85; --seen-rgb: 52 194 111; --later-rgb: 47 208 238;
+    --no-rgb: 255 77 85; --seen-rgb: 52 194 111; --later-rgb: 47 208 238; --on-later: #041b20;
     --scrim: rgba(0, 0, 0, .6);
     --scrim-rgb: 0 0 0; --scrim-a: .62;
     --on-fg: #111111;
@@ -507,9 +507,21 @@ body.has-services .rs:not(.yours):not(.none) { opacity: .5; filter: grayscale(1)
 .service-name { font-size: .78rem; line-height: 1.2; }
 body.has-services .service:not(.yours) .service-logo { filter: grayscale(1); opacity: .5; }
 body.has-services .service:not(.yours) .service-name { color: var(--muted); }
+.service.has-link.loud { width: 96px; }
 .service.has-link { min-height: 44px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .service.has-link:active .service-logo { transform: scale(.94); }
-.service-open { font-size: .7rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; margin-top: 2px; border-radius: 999px; background: var(--raised); }
+.svc-hint { flex: 1 0 100%; margin: -2px 0 0; font-size: .86rem; font-weight: 800; letter-spacing: .02em; color: var(--c-later); }
+/* The one-tap tiles: a play badge on the logo and a solid WATCH NOW button under it */
+.service-logo { position: relative; }
+.service.has-link.loud .service-logo { width: 64px; height: 64px; }
+.svc-play { position: absolute; right: 4px; bottom: 4px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--c-later); color: var(--on-later); box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); animation: svc-ping 1.8s ease-out 2; }
+.svc-play .i { width: 14px; height: 14px; margin-left: 1px; }
+@keyframes svc-ping { 0% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 0 rgb(var(--later-rgb) / .7); } 100% { box-shadow: 0 0 0 2px rgba(0, 0, 0, .35), 0 0 0 14px rgb(var(--later-rgb) / 0); } }
+@media (prefers-reduced-motion: reduce) { .svc-play { animation: none; } }
+.service-open { display: block; width: 100%; margin-top: 3px; padding: 7px 0; border-radius: 999px; background: var(--c-later); color: var(--on-later);
+  font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; text-align: center; }
+.service-open.quiet { display: inline-block; width: auto; margin-top: 2px; padding: 4px 8px; background: var(--raised); color: var(--fg); font-size: .7rem; letter-spacing: .04em; }
 .service-tag { font-size: .7rem; font-weight: 600; color: var(--yours); }
 .rent { margin: 12px 0 0; font-size: .86rem; color: var(--soft); }
 .all-ways { display: inline-block; margin-top: 10px; font-size: .9rem; font-weight: 600; }

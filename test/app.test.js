@@ -2101,7 +2101,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v54/);
+  assert.match(sw, /wtw-v55/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2112,4 +2112,19 @@ test('GREY: a service you did not tick is grey and dim on posters, rows and the 
   assert.match(css, /body\.has-services \.stamp:not\(\.yours\):not\(\.more\):not\(\.none\) \{ opacity: \.55; filter: grayscale\(1\); \}/);
   assert.match(css, /body\.has-services \.rs:not\(\.yours\):not\(\.none\) \{ opacity: \.5; filter: grayscale\(1\); \}/);
   assert.match(css, /body\.has-services \.service:not\(\.yours\) \.service-logo \{ filter: grayscale\(1\); opacity: \.5; \}/);
+});
+
+test('WATCH NOW: a service tile with a link says so, with a play badge, a solid button and a hint, and goes first', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(js, /Tap a logo to watch now/);
+  assert.match(js, /<span class="service-open">Watch now<\/span>/);
+  assert.match(js, /\$\{on \? 'Watch now on' : 'Open on'\} \$\{esc\(shortName\(p\)\)\}/);
+  assert.match(js, /svc-play">\$\{icon\('play', true\)\}/);
+  assert.match(js, /const loud = \(p\) => !!hrefOf\(p\) && \(p\.yours \|\| !status\.services\.length\);/, 'only a service you have (or any, with none picked) is loud');
+  assert.match(js, /const rank = \(p\) => \(loud\(p\) \? 0 : hrefOf\(p\) \? 1 : p\.yours \? 2 : 3\);/, 'loud ones first');
+  assert.match(js, /service-open quiet">Open ›/, 'a link on a service you do not have is quiet');
+  assert.match(css, /\.service-open \{[^}]*background: var\(--c-later\)/);
+  assert.match(css, /\.svc-play \{[^}]*position: absolute;/);
 });
