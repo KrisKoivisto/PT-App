@@ -68,14 +68,15 @@ async function run(kind) {
   const c = await b.newContext({ viewport: vp, deviceScaleFactor: scale, hasTouch: true, isMobile: phone, colorScheme: 'light' });
   // a notch's worth of room at the top, where the frame draws the clock
   await c.route('**/style.css*', async (r) => { const res = await r.fetch(); let t = await res.text(); t = t.split('env(safe-area-inset-top, 0px)').join(phone ? '59px' : '60px'); r.fulfill({ response: res, body: t }); });
+  // The marketing frame is drawn at 1x so the file comes out at exactly the size Apple wants (O.w x O.h).
+  const fc = await b.newContext({ viewport: { width: O.w, height: O.h }, deviceScaleFactor: 1 });
   const p = await c.newPage();
   // nothing that only belongs to a test device: no move banners, no Home button
   await c.addInitScript(() => { addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '#paste-banner,#move-banner,#demo-banner,#home-btn,#toast,#sync-nudge{display:none!important}'; document.head.append(st); }); });
   const shot = async (name, head, sub) => {
     const img = path.join(TMP, name + '.png');
     await p.screenshot({ path: img });
-    const f = await c.newPage();
-    await f.setViewportSize({ width: O.w, height: O.h });
+    const f = await fc.newPage();
     const html = path.join(TMP, name + '.html');
     fs.writeFileSync(html, FRAME({ ...O, head, sub, img }));
     await f.goto('file://' + html); await f.waitForTimeout(1500);
@@ -94,7 +95,7 @@ async function run(kind) {
     const q = await c.newPage(); await q.setViewportSize(vp);
     await q.goto(BASE); await q.waitForTimeout(4000);
     const img = path.join(TMP, '2-swipe.png'); await q.screenshot({ path: img });
-    const f = await c.newPage(); await f.setViewportSize({ width: O.w, height: O.h });
+    const f = await fc.newPage();
     const html = path.join(TMP, '2-swipe.html');
     fs.writeFileSync(html, FRAME({ ...O, head: '<em>SWIPE</em> IT.<br>DONE.', sub: 'Left for no thanks. Right for want to see it. Double tap if you have seen it.', img }));
     await f.goto('file://' + html); await f.waitForTimeout(1500);

@@ -351,6 +351,17 @@ def _screens(loc_id, here):
             md5 = hashlib.md5(open(f, 'rb').read()).hexdigest()
             call('PATCH', 'appScreenshots/' + sid, {'data': {'type': 'appScreenshots', 'id': sid, 'attributes': {'uploaded': True, 'sourceFileChecksum': md5}}})
             print('Uploaded', os.path.basename(f), 'as', dtype)
+        # Apple checks each picture after upload (size, format). Wait for the verdict so a bad one shows up here, not at submit.
+        import time
+        for _ in range(30):
+            now = call('GET', 'appScreenshotSets/%s/appScreenshots?limit=20' % st['id'])['data']
+            states = [(h['attributes'].get('fileName'), (h['attributes'].get('assetDeliveryState') or {}).get('state')) for h in now]
+            if all(x[1] in ('COMPLETE', 'FAILED') for x in states): break
+            time.sleep(4)
+        print(dtype, 'picture states:', states)
+        for h in now:
+            ds = h['attributes'].get('assetDeliveryState') or {}
+            if ds.get('state') == 'FAILED': _summary('- ⚠️ Apple rejected %s: %s' % (h['attributes'].get('fileName'), ds.get('errors')))
 
 def store(bundle):
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
