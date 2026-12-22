@@ -2099,9 +2099,11 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.ok(!/M4 7h11M4 12h7/.test(js), 'the old list-plus glyph is gone');
   // the overlay: arrows left and right, hold in the middle, shown every time the app opens
   assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
-  assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
+  assert.match(js, /const COACH_OPENS = 3;/, 'the overlay opens three times, then stays out of the way');
+  assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
+  assert.match(js, /\['pass', 'down', 'No thanks'\], \['want', 'check', 'Watch later'\], \['seen', 'up', 'Seen it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v59/);
+  assert.match(sw, /wtw-v60/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2125,7 +2127,7 @@ test('WATCH NOW: a service tile with a link says so, with a play badge, a solid 
   assert.match(js, /const loud = \(p\) => !!hrefOf\(p\) && \(p\.yours \|\| !status\.services\.length\);/, 'only a service you have (or any, with none picked) is loud');
   assert.match(js, /const rank = \(p\) => \(loud\(p\) \? 0 : hrefOf\(p\) \? 1 : p\.yours \? 2 : 3\);/, 'loud ones first');
   assert.match(js, /service-open quiet">Open ›/, 'a link on a service you do not have is quiet');
-  assert.match(css, /\.service-open \{[^}]*background: var\(--c-later\)/);
+  assert.match(css, /\.service-open \{[^}]*background: var\(--fg\)/, 'a plain solid button');
   assert.match(css, /\.svc-play \{[^}]*position: absolute;/);
 });
 

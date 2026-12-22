@@ -2553,21 +2553,43 @@ $('#guide').addEventListener('click', (e) => {
     else if (dx > 50 && guideStep > 0) showGuide(guideStep - 1);
   });
 }
-// The swipe overlay (like Bumble's): over Find every time the app opens. Tap anywhere to start.
-// The longer guide (rating, services) stays under Settings > Show the guide.
+// The swipe overlay (like Bumble's): opaque, drawn with the real button colours and icons, the first three times the app
+// opens. Tap anywhere to start. The longer guide (rating, services) stays under Settings > Show the guide.
+const COACH_OPENS = 3;
 const coach = $('#coach');
+// An opaque overlay, laid out like a real card with the real three buttons under it, centred on screen.
+function placeCoach() {
+  if (coach.hidden) return;
+  const vw = innerWidth;
+  const vh = innerHeight;
+  const width = Math.min(vw * 0.66, 300);
+  const height = Math.min(width * 1.5, vh - 300);
+  const top = Math.max(24, (vh - height - 130) / 2);
+  const left = (vw - width) / 2;
+  Object.assign(coach.querySelector('.co-zone').style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  Object.assign(coach.querySelector('.co-btns').style, { left: `${left - 2}px`, width: `${width + 4}px`, top: `${top + height + 14}px` });
+}
 function showCoach() {
+  coach.querySelector('.co-btns').innerHTML = [['pass', 'down', 'No thanks'], ['want', 'check', 'Watch later'], ['seen', 'up', 'Seen it']]
+    .map(([k, ic, label]) => `<span class="co-b"><span class="q ${k}">${icon(ic)}</span><small>${label}</small></span>`).join('');
   coach.hidden = false;
   document.body.classList.add('locked');
+  placeCoach();
 }
 function closeCoach() {
   coach.hidden = true;
   if (!stack.length) document.body.classList.remove('locked');
 }
+addEventListener('resize', placeCoach);
 coach.addEventListener('click', closeCoach);
 addEventListener('keydown', (e) => { if (!coach.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeCoach(); } });
+// Shown the first three times the app opens, then it stays out of the way.
 function maybeGuide() {
   if (new URLSearchParams(location.search).has('noguide')) return;
+  let n = 0;
+  try { n = Number(moveFlags.getItem('wtw-coach-opens')) || 0; } catch {}
+  if (n >= COACH_OPENS) return;
+  try { moveFlags.setItem('wtw-coach-opens', String(n + 1)); } catch {}
   showCoach();
 }
 
