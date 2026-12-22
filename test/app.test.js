@@ -1968,11 +1968,11 @@ test('NO THANKS: the reason rides in the same comment as the number on TMDB list
   assert.deepEqual(decodeInterest('{"i":5}'), { interest: 5 }, 'comments from older builds still read');
 });
 
-test('MARKS: thumbs down, check, list-add, left to right; swipe left no thanks, right watch later, hold seen it', async () => {
+test('MARKS: thumbs down, thumbs up, check, left to right; swipe left no thanks, right watch later, hold seen it', async () => {
   const { readFileSync } = await import('node:fs');
   const js = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
-  const order = [...js.matchAll(/\['(pass|seen|want)', '[^']*', '[^']*', '(down|check|listadd)',/g)].map((x) => `${x[1]}:${x[2]}`);
-  assert.deepEqual(order, ['pass:down', 'seen:check', 'want:listadd'], 'the poster buttons, in order');
+  const order = [...js.matchAll(/\['(pass|seen|want)', '[^']*', '[^']*', '(down|up|check)',/g)].map((x) => `${x[1]}:${x[2]}`);
+  assert.deepEqual(order, ['pass:down', 'seen:up', 'want:check'], 'the poster buttons, in order');
   assert.match(js, /t\.dataset\.swipe = dx > 0 \? 'want' : 'pass'/);
   assert.match(js, /gestureMark\(t, dx > 0 \? 'want' : 'pass'\)/);
   assert.match(js, /gestureMark\(g\.tile, 'seen', g\.finger\)/);
@@ -2101,7 +2101,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(html, /id="coach"[\s\S]*NO THANKS[\s\S]*WATCH LATER[\s\S]*SEEN IT[\s\S]*Tap anywhere to start/);
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;\s*showCoach\(\);/, 'every launch, not just the first five');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v57/);
+  assert.match(sw, /wtw-v58/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
