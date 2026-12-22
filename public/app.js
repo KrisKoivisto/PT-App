@@ -2553,27 +2553,21 @@ $('#guide').addEventListener('click', (e) => {
     else if (dx > 50 && guideStep > 0) showGuide(guideStep - 1);
   });
 }
-// The swipe overlay (like Bumble's): laid right over the first real card and its real buttons, the first three times the app
+// The swipe overlay (like Bumble's): opaque, drawn with the real button colours and icons, the first three times the app
 // opens. Tap anywhere to start. The longer guide (rating, services) stays under Settings > Show the guide.
 const COACH_OPENS = 3;
 const coach = $('#coach');
-let coachTimer = null;
-// Line the arrows up with the card that is actually on screen, and draw the three buttons right over the real ones.
+// An opaque overlay, laid out like a real card with the real three buttons under it, centred on screen.
 function placeCoach() {
   if (coach.hidden) return;
-  const poster = document.querySelector('#browse-grid .tile:not(.lrow) .poster');
-  const quick = document.querySelector('#browse-grid .tile:not(.lrow) .quick');
   const vw = innerWidth;
   const vh = innerHeight;
-  let z = poster?.getBoundingClientRect();
-  if (!z || z.width < 40 || z.top > vh - 260) z = { left: vw * 0.17, top: vh * 0.2, width: vw * 0.66, height: Math.min(vh * 0.5, vw * 0.99) };
-  const zone = coach.querySelector('.co-zone');
-  const height = Math.min(z.height, vh - z.top - 200);
-  Object.assign(zone.style, { left: `${z.left}px`, top: `${z.top}px`, width: `${z.width}px`, height: `${Math.max(height, 220)}px` });
-  const q = quick?.getBoundingClientRect();
-  const row = coach.querySelector('.co-btns');
-  const top = Math.min((q ? q.top : z.top + z.height + 10), vh - 180);
-  Object.assign(row.style, { left: `${q ? q.left : z.left}px`, width: `${q ? q.width : z.width}px`, top: `${top}px` });
+  const width = Math.min(vw * 0.66, 300);
+  const height = Math.min(width * 1.5, vh - 300);
+  const top = Math.max(24, (vh - height - 130) / 2);
+  const left = (vw - width) / 2;
+  Object.assign(coach.querySelector('.co-zone').style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+  Object.assign(coach.querySelector('.co-btns').style, { left: `${left - 2}px`, width: `${width + 4}px`, top: `${top + height + 14}px` });
 }
 function showCoach() {
   coach.querySelector('.co-btns').innerHTML = [['pass', 'down', 'No thanks'], ['want', 'check', 'Watch later'], ['seen', 'up', 'Seen it']]
@@ -2581,12 +2575,9 @@ function showCoach() {
   coach.hidden = false;
   document.body.classList.add('locked');
   placeCoach();
-  clearInterval(coachTimer);
-  coachTimer = setInterval(placeCoach, 350); // the first card may still be loading
 }
 function closeCoach() {
   coach.hidden = true;
-  clearInterval(coachTimer);
   if (!stack.length) document.body.classList.remove('locked');
 }
 addEventListener('resize', placeCoach);
