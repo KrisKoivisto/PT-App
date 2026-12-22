@@ -48,8 +48,8 @@ const PATHS = {
   share: '<path d="M12 15V4M8.5 7.5 12 4l3.5 3.5"/><path d="M7 10.5H6a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5a1 1 0 0 0-1-1h-1"/>',
   // a clock: how soon, on the detail screen
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  // a list with a plus: add it to Watch later
-  listadd: '<path d="M4 7h11M4 12h7M4 17h7"/><path d="M17 12v8M13 16h8"/>',
+  // a bookmark with a plus: save it to Watch later
+  listadd: '<path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7.5v5M9.5 10h5"/>',
 };
 const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name]}</svg>`;
 
@@ -90,6 +90,8 @@ const img = (size, path) => (path.startsWith('data:') ? path : `${IMG}/${size}${
 const leaving = createLeaving({
   store,
   prefs: () => ({ region: status?.region, brands: status?.serviceBrands ?? [], services: status?.services ?? [] }),
+  // No key on this phone: the site looks the links up (Tap a service to open it there). Not in sample mode.
+  siteBase: DEMO ? null : NEW_HOME,
 });
 
 let status;
@@ -531,7 +533,7 @@ function servicesHtml(where, links) {
 // Ask once per open title for its exact links; paint just the tiles when they
 // arrive, if that title is still on top. No key: no request at all.
 function loadLinks(top) {
-  if (top.kind !== 'title' || top.linksAsked || !leaving.hasKey()) return;
+  if (top.kind !== 'title' || top.linksAsked || !leaving.canLink()) return;
   const it = items.get(top.key);
   if (!it) return;
   top.linksAsked = true;
@@ -2469,9 +2471,8 @@ if (DEMO) {
 // The search hint fits in one line on every phone (nothing cut off).
 if (matchMedia('(max-width: 359px)').matches) $('#q').placeholder = 'Title, actor or topic';
 
-// --- the guide: shown the first 5 times the app opens (or from Settings) ------------
+// --- the guide: from Settings > Show the guide ------------
 // Three cards: the shortcuts, why rating matters, your services.
-const GUIDE_OPENS = 5;
 const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Seen it', 'seen'], ['listadd', 'Watch later', 'want']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
@@ -2500,9 +2501,6 @@ const GUIDE = [
     <button class="gd-svc-btn" data-guide-services>${status.services.length ? 'Change my services' : 'Pick my services'}</button>`,
 ];
 let guideStep = 0;
-function guideFlags() {
-  try { return JSON.parse(moveFlags.getItem('wtw.guide') || '{}'); } catch { return {}; }
-}
 function showGuide(step = 0) {
   guideStep = step;
   $('#guide-body').innerHTML = GUIDE[step]();
@@ -2516,10 +2514,6 @@ function closeGuide() {
   if (!stack.length) document.body.classList.remove('locked');
 }
 $('#guide-next').addEventListener('click', () => (guideStep < GUIDE.length - 1 ? showGuide(guideStep + 1) : closeGuide()));
-$('#guide-off').addEventListener('click', () => {
-  moveFlags.setItem('wtw.guide', JSON.stringify({ ...guideFlags(), off: true }));
-  closeGuide();
-});
 $('#guide-open').addEventListener('click', () => showGuide(0));
 $('#guide').addEventListener('click', (e) => {
   if (e.target.closest('[data-guide-services]')) {
@@ -2540,13 +2534,22 @@ $('#guide').addEventListener('click', (e) => {
     else if (dx > 50 && guideStep > 0) showGuide(guideStep - 1);
   });
 }
-// Counts app opens; the first five show it, unless you said don't.
+// The swipe overlay (like Bumble's): over Find every time the app opens. Tap anywhere to start.
+// The longer guide (rating, services) stays under Settings > Show the guide.
+const coach = $('#coach');
+function showCoach() {
+  coach.hidden = false;
+  document.body.classList.add('locked');
+}
+function closeCoach() {
+  coach.hidden = true;
+  if (!stack.length) document.body.classList.remove('locked');
+}
+coach.addEventListener('click', closeCoach);
+addEventListener('keydown', (e) => { if (!coach.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeCoach(); } });
 function maybeGuide() {
   if (new URLSearchParams(location.search).has('noguide')) return;
-  const f = guideFlags();
-  if (f.off || (f.n ?? 0) >= GUIDE_OPENS) return;
-  moveFlags.setItem('wtw.guide', JSON.stringify({ ...f, n: (f.n ?? 0) + 1 }));
-  showGuide(0);
+  showCoach();
 }
 
 // A reload keeps the page's place in history; start clean on Find.

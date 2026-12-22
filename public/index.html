@@ -201,7 +201,7 @@
 
     <div class="card" id="leave-card">
       <h3>Leaving soon</h3>
-      <p>Paste a free Movie of the Night key and posters get a LEAVING tag when a title is about to drop off one of your services. The same key lets you tap a service in a title's details to open the show there.</p>
+      <p>Paste a free Movie of the Night key and posters get a LEAVING tag when a title is about to drop off one of your services. Tapping a service in a title's details to open the show there works without a key.</p>
       <p><a href="https://developers.movieofthenight.com/" target="_blank" rel="noopener">Get a free key</a></p>
       <form id="leave-form" class="row">
         <input id="leave-key" type="password" autocomplete="off" placeholder="Paste key here" aria-label="Movie of the Night key">
@@ -299,12 +299,21 @@
   </div>
 </div>
 
+<div id="coach" class="coach" role="dialog" aria-modal="true" aria-label="How to use the cards" hidden>
+  <h2 class="co-title">Swipe it.</h2>
+  <div class="co-stage" aria-hidden="true">
+    <div class="co-side l"><svg viewBox="0 0 48 48"><path d="M22 8 6 24l16 16M6 24h38"/></svg><b>NO THANKS</b><small>Swipe left</small></div>
+    <div class="co-card"><span class="co-ring"></span></div>
+    <div class="co-side r"><svg viewBox="0 0 48 48"><path d="M26 8l16 16-16 16M42 24H4"/></svg><b>WATCH LATER</b><small>Swipe right</small></div>
+  </div>
+  <div class="co-seen" aria-hidden="true"><b>SEEN IT</b><small>Double tap or hold, then slide to rate</small></div>
+  <p class="co-go">Tap anywhere to start</p>
+</div>
 <div id="guide" class="guide" hidden>
   <div class="guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
     <div id="guide-body"></div>
     <div id="guide-dots" class="guide-dots" aria-hidden="true"></div>
     <div class="guide-foot">
-      <button id="guide-off" class="link-btn">Don't show again</button>
       <button id="guide-next" class="guide-next">Next</button>
     </div>
   </div>
