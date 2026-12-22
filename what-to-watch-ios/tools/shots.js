@@ -96,7 +96,7 @@ async function run(kind) {
     const img = path.join(TMP, '2-swipe.png'); await q.screenshot({ path: img });
     const f = await c.newPage(); await f.setViewportSize({ width: O.w, height: O.h });
     const html = path.join(TMP, '2-swipe.html');
-    fs.writeFileSync(html, FRAME({ ...O, head: '<em>SWIPE</em> IT.<br>DONE.', sub: 'Left for no thanks. Right for watch later. Double tap if you have seen it.', img }));
+    fs.writeFileSync(html, FRAME({ ...O, head: '<em>SWIPE</em> IT.<br>DONE.', sub: 'Left for no thanks. Right for want to see it. Double tap if you have seen it.', img }));
     await f.goto('file://' + html); await f.waitForTimeout(1500);
     await f.screenshot({ path: path.join(OUT, 'iphone-6.9-2-swipe.png') }); await f.close(); await q.close();
     console.log('made 2-swipe');

@@ -268,7 +268,7 @@ LISTING = {
         "PICKED FOR YOU\n"
         "Rate what you've seen, from -10 to 10. Your picks get sharper every time.\n\n"
         "SWIPE IT\n"
-        "One big card at a time. Swipe left for no thanks, right for watch later, double tap if you have seen it. Your picks teach it what to show next.\n\n"
+        "One big card at a time. Swipe left for no thanks, right for want to see it, double tap if you have seen it. Your picks teach it what to show next.\n\n"
         "WATCH NOW\n"
         "On a title, tap a service to open it in that streaming app.\n\n"
         "KNOW THE COST\n"
@@ -286,12 +286,12 @@ LISTING = {
     'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
     'supportUrl': 'https://what-to-watch-kk.netlify.app/support.html',
     'privacyPolicyUrl': 'https://what-to-watch-kk.netlify.app/privacy.html',
-    'whatsNew': "One big card at a time: swipe left for no thanks, right for watch later, double tap if you've seen it.\nTap a streaming service on any title to open it there.\nNew Home button, light and dark mode, a cleaner top bar, and a short tutorial the first few times you open the app.",
+    'whatsNew': "One big card at a time: swipe left for no thanks, right for want to see it, double tap if you've seen it. Every change has an Undo.\nTap a streaming service on any title to open it there.\nNew Home button, light and dark mode, a cleaner top bar, and a short tutorial the first few times you open the app.",
     'copyright': '2026 Kris Koivisto',
 }
 REVIEW_NOTES = (
     "What Should I Watch? helps people who pay for several streaming services find something to watch tonight. No sign-in, no account, no demo credentials: open the app and it works.\n\n"
-    "Version 1.0.1: swipe cards (left no thanks, right watch later, double tap or hold for seen it), a Home button, light and dark mode, and a Watch now button on each title that opens the streaming app. "
+    "Version 1.0.1: swipe cards (left no thanks, right want to see it, double tap or hold for seen it), a Home button, light and dark mode, and a Watch now button on each title that opens the streaming app. "
     "A short tutorial shows over the first card the first three times the app opens; tap anywhere to close it.\n\n"
     "Where to test: Settings, tick a few streaming services, then Find shows only titles on them. Open any title to see where it streams and tap Watch now. Your list is under My list.\n\n"
     "External services: TMDB (titles, posters, plots, cast, ratings; streaming availability from JustWatch via TMDB). Movie of the Night (links into streaming apps, and optional Leaving soon / Top lists with the user's own key): "
