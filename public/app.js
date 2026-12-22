@@ -349,15 +349,15 @@ $('#taste-q').addEventListener('input', () => {
 
 // --- poster tiles --------------------------------------------------------------
 // The three one-tap marks on every poster, also at the top of the detail screen,
-// left to right: thumbs down no thanks, thumbs up seen it, ✓ watch later. All three are gestures too on a poster:
+// left to right: thumbs down no thanks, ✓ watch later (grey), thumbs up seen it. All three are gestures too on a poster:
 // swipe left for no thanks (it asks why), swipe right for watch later, double tap or press and hold for seen it (slide to rate).
 // Watch later asks how soon: ASAP or Rainy day. No pick means Not sure, and that sinks to the bottom of Find.
 function quickButtons(m, attr) {
   const seen = !!m.reaction;
   return [
     ['pass', 'No thanks', 'No thanks', 'down', !!m.passed],
-    ['seen', 'Seen it', 'Seen', 'up', seen],
     ['want', 'Watch later', 'Watch later', 'check', !!(m.want || m.maybe)],
+    ['seen', 'Seen it', 'Seen', 'up', seen],
   ].map(([k, label, onLabel, ic, on]) =>
     `<button ${attr}="${k}" class="q ${k}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${on ? onLabel : label}">${icon(ic)}<span>${on ? onLabel : label}</span></button>`).join('');
 }
@@ -367,8 +367,8 @@ function quickButtons(m, attr) {
 function newsButtons(m) {
   return [
     ['skip', 'Skip this season', 'x', 'pass', false],
-    ['caught', 'Seen the new season', 'up', 'seen', false],
     ['want', 'Watch later', 'check', 'want', !!(m.want || m.maybe)],
+    ['caught', 'Seen the new season', 'up', 'seen', false],
   ].map(([k, label, ic, cls, on]) =>
     `<button data-quick="${k}" class="q ${cls}${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`).join('');
 }
@@ -2492,7 +2492,7 @@ if (DEMO) {
 
 // --- the guide: from Settings > Show the guide ------------
 // Three cards: the shortcuts, why rating matters, your services.
-const MARKS = [['down', 'No thanks', 'pass'], ['up', 'Seen it', 'seen'], ['check', 'Watch later', 'want']];
+const MARKS = [['down', 'No thanks', 'pass'], ['check', 'Watch later', 'want'], ['up', 'Seen it', 'seen']];
 const demoPoster = (cls, stamp) => `<span class="gd-poster ${cls}"><b>${stamp}</b></span>`;
 const GUIDE = [
   () => `<h2 id="guide-title">Swipe it. Tap it twice.</h2>
