@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Support · What Should I Watch?</title>
+<meta name="description" content="Help with the app, and a way to reach the developer.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f6f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 28px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 48px) calc(env(safe-area-inset-left,0px) + 20px)}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 26px;font:800 .72rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#999}
+.brand img{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 1.5px rgba(255,255,255,.5)}
+h1{margin:0 0 14px;font:800 2rem/1.1 system-ui;letter-spacing:-.02em}
+h2{margin:30px 0 6px;font:800 .74rem/1 system-ui;letter-spacing:.14em;text-transform:uppercase;color:#17d2d9}
+p,li{color:#ddd}ul{padding-left:20px}li{margin:6px 0}a{color:#17d2d9}
+label{display:block;margin:14px 0 6px;font-weight:700;font-size:.9rem}
+input,textarea{width:100%;padding:12px;border:1.5px solid rgba(255,255,255,.35);border-radius:12px;background:#1b1b1b;color:#fff;font:inherit}
+textarea{min-height:130px}
+button{margin-top:16px;padding:13px 22px;border:1.5px solid rgba(255,255,255,.55);border-radius:14px;background:#17d2d9;color:#111;font:800 1rem system-ui}
+.hp{position:absolute;left:-9999px}
+.fine{margin-top:34px;color:#888;font-size:.8rem}
+@media (prefers-color-scheme:light){body{background:#f7f6f2;color:#111}.brand{color:#6f6d68}.brand img{box-shadow:0 0 0 1.5px rgba(0,0,0,.2)}h2,a{color:#0b6f75}p,li{color:#3b3a37}input,textarea{background:#fff;color:#111;border-color:rgba(0,0,0,.3)}button{border-color:rgba(0,0,0,.4)}.fine{color:#6f6d68}}
+</style>
+</head><body><main>
+<div class="brand"><img src="/icon-192.png" alt="">What Should I Watch?</div>
+<h1>Support</h1>
+<p>Something broken, confusing or missing? Tell me and I will look at it.</p>
+
+<form name="support" method="POST" action="/support-thanks.html" data-netlify="true" netlify-honeypot="company">
+<input type="hidden" name="form-name" value="support">
+<p class="hp"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
+<label for="m">What happened?</label>
+<textarea id="m" name="message" required maxlength="3000"></textarea>
+<label for="e">Your email (only if you want an answer)</label>
+<input id="e" name="email" type="email" autocomplete="email" maxlength="200">
+<button type="submit">Send</button>
+</form>
+
+<h2>Quick answers</h2>
+<ul>
+<li><strong>Where is my list?</strong> On your device, and in your own iCloud so a new phone or an iPad gets it back. No account needed.</li>
+<li><strong>It asks for a TMDB key.</strong> TMDB is the free movie database the app looks everything up in. The app's Settings walks you through getting one.</li>
+<li><strong>What is the streaming key for?</strong> It is optional. Tapping a service on a title opens it in that service with or without one. A key turns on Leaving soon and the Top lists. Get one free at <a href="https://developers.movieofthenight.com/">Movie of the Night</a>.</li>
+<li><strong>A title shows the wrong services.</strong> Where to watch comes from JustWatch through TMDB, and sometimes lags. Check the region in Settings first.</li>
+<li><strong>Delete my data.</strong> Delete the app and everything stored on the device goes with it. Message me if you want help with the rest.</li>
+</ul>
+
+<p class="fine"><a href="/privacy.html">Privacy</a></p>
+</main></body></html>
