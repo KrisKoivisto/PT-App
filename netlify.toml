@@ -1,0 +1,25 @@
+# What to Watch on Netlify (what-to-watch-kk). A push to the live branch runs
+# the tests, then publishes public/. A failing test stops the publish.
+[build]
+  command = "npm test"
+  publish = "public"
+
+[functions]
+  directory = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
+# One link for "get the app", used by the Share the app button and the share page.
+# It points at the App Store (live Dec 19, 2026). Change this one line and every shared copy follows, no new build needed.
+# TestFlight link, if it is ever needed again: https://testflight.apple.com/join/xJhHzkgp
+[[redirects]]
+  from = "/get"
+  to = "https://apps.apple.com/us/app/what-should-i-watch/id6843531380"
+  status = 302
+  force = true

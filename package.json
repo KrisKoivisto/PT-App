@@ -1,0 +1,14 @@
+{
+  "name": "pt-app",
+  "version": "0.1.0",
+  "description": "Phone app (PWA) that tells you where a movie or show is streaming and keeps your own watched list.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  }
+}
