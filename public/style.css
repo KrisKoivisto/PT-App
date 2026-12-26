@@ -127,6 +127,10 @@ main { overflow-x: clip; }
 
 /* --- controls --- */
 button, select, input { font: inherit; color: var(--fg); }
+/* iOS zooms the whole page when a field under 16px gets focus, and it can stay zoomed. Every field is 16px or more,
+   and there is no pinch or double-tap zoom anywhere (the viewport is pinned to 1 as well). */
+html { touch-action: manipulation; }
+input, select, textarea { font-size: 16px !important; }
 button { cursor: pointer; }
 button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 select, input:not([type=checkbox]):not([type=file]):not([type=range]), .card button, .more {

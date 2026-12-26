@@ -11,4 +11,4 @@ export const BUILT_IN_READ_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI0MjY3YWZmMjA
 
 // Where a friend gets the app. A redirect on our own site (netlify.toml), so it can
 // move from TestFlight to the App Store without a new build.
-export const APP_LINK = 'https://what-to-watch-kk.netlify.app/get';
+export const APP_LINK = 'https://what-to-watch.kriskoivisto.com/get';

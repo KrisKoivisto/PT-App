@@ -227,7 +227,7 @@ function repaintTags() {
 // like...", lists where it streams, and has Get the app / Use it on the web. If this phone knows the exact link
 // into a service (see lib/leaving.js), it rides along so one tap opens the title there. With no share sheet (a
 // browser on a computer) the link is copied instead.
-const SHARE_BASE = 'https://what-to-watch-kk.netlify.app';
+const SHARE_BASE = 'https://what-to-watch.kriskoivisto.com';
 
 // The first time: ask what name friends should see. Resolves true to carry on (name saved, or skipped), false if closed.
 function askName() {

@@ -1,11 +1,11 @@
-// The page behind a shared title: https://what-to-watch-kk.netlify.app/t/movie/155
+// The page behind a shared title: https://what-to-watch.kriskoivisto.com/t/movie/155
 // Messages, Slack and the rest read its <meta> tags to build the preview: the title, a line about it, and a
 // wide picture from the film. A person who opens it sees the poster and two buttons: get the app, or use the web version.
 import { BUILT_IN_KEY } from '../../public/lib/config.js';
 import { API_BASE, COUNTRIES, SERVICES, TOP_NAMES, pickLinks, safeLink } from '../../public/lib/leaving.js';
 import { brand } from '../../public/lib/titles.js';
 
-export const SITE = 'https://what-to-watch-kk.netlify.app';
+export const SITE = 'https://what-to-watch.kriskoivisto.com';
 export const APP_LINK = 'https://testflight.apple.com/join/xJhHzkgp'; // the friends link, until the App Store listing is live
 const IMG = 'https://image.tmdb.org/t/p';
 

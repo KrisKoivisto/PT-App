@@ -1700,7 +1700,7 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   assert.match(out, /<meta property="og:description" content="Tom &amp; &quot;Jerry&quot; &lt;b&gt; \(2008\)\./);
   assert.match(out, /<meta property="og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w1280\/b\.jpg">/);
   assert.match(out, /name="twitter:card" content="summary_large_image"/);
-  assert.match(out, /og:url" content="https:\/\/what-to-watch-kk\.netlify\.app\/t\/movie\/155"/);
+  assert.match(out, /og:url" content="https:\/\/what-to-watch\.kriskoivisto\.com\/t\/movie\/155"/);
   assert.match(out, /★ 8\.5/);
   assert.ok(!out.includes('<b>'), 'nothing from TMDB lands unescaped');
   assert.match(out, /<a class="getapp" href="https:\/\/testflight\.apple\.com\/join\/xJhHzkgp"><img src="[^"]*icon-192\.png" alt="">Get the app<\/a>/, 'the app logo sits in the boxed Get the app button');
@@ -1717,7 +1717,7 @@ test('SHARE: the page behind a shared title carries the preview tags, escaped', 
   assert.match(p, /og:image" content="https:\/\/image\.tmdb\.org\/t\/p\/w780\/p\.jpg"/);
   assert.match(p, /twitter:card" content="summary"/);
   // TMDB has nothing: still a page, with the app's own icon.
-  assert.match(page(null, { type: 'movie', id: 9 }), /og:image" content="https:\/\/what-to-watch-kk\.netlify\.app\/icon-512\.png"/);
+  assert.match(page(null, { type: 'movie', id: 9 }), /og:image" content="https:\/\/what-to-watch\.kriskoivisto\.com\/icon-512\.png"/);
   // The function: bad ids are 404, good ones ask TMDB once.
   assert.equal((await handler(new Request('https://x.test/t/movie/abc'))).status, 404);
   assert.equal((await handler(new Request('https://x.test/t/person/5'))).status, 404);
@@ -1931,7 +1931,7 @@ test('SHARE APP: one /get link, a redirect we can repoint later, and a Share the
   const toml = readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
   assert.match(toml, /from = "\/get"\s+to = "https:\/\/apps\.apple\.com\/us\/app\/what-should-i-watch\/id6843531380"\s+status = 302/);
   const { APP_LINK } = await import('../public/lib/config.js');
-  assert.equal(APP_LINK, 'https://what-to-watch-kk.netlify.app/get');
+  assert.equal(APP_LINK, 'https://what-to-watch.kriskoivisto.com/get');
   const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /id="share-app"/);
 });
@@ -2108,7 +2108,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v61/);
+  assert.match(sw, /wtw-v62/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
