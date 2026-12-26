@@ -13,6 +13,16 @@ class ShellViewController: CAPBridgeViewController {
         // The list in iCloud, under the person's own Apple ID (see CloudStore and public/lib/cloud.js).
         webView?.configuration.userContentController.addScriptMessageHandler(CloudStore(), contentWorld: .page, name: "wtwCloud")
         NSUbiquitousKeyValueStore.default.synchronize()
+        // No pinch and no zoom, ever. The page pins its own scale to 1; this makes the web view refuse it too, and puts
+        // it back to 1 when the keyboard closes in case anything slipped through.
+        if let scroll = webView?.scrollView {
+            scroll.minimumZoomScale = 1
+            scroll.maximumZoomScale = 1
+            scroll.pinchGestureRecognizer?.isEnabled = false
+        }
+        NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.webView?.scrollView.setZoomScale(1, animated: false)
+        }
         setBackdrop(UIColor(named: "Screen") ?? .black)
         watchWindowControls()
     }
