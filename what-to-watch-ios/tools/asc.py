@@ -257,6 +257,10 @@ def beta(bundle):
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The App Store listing. Text and pictures live in what-to-watch-ios/store (listing.md is the human copy; this is the same words).
+WHATS_NEW = {
+    '1.0.2': "No more zooming in when you search or type anywhere in the app.\nShared titles now use our own web address, and Get the app on a shared page goes straight to the App Store.",
+}
+
 LISTING = {
     'name': 'What Should I Watch?',
     'subtitle': 'Find what to watch tonight',
@@ -382,7 +386,8 @@ def store(bundle):
     call('PATCH', 'appStoreVersions/' + vid, {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': LISTING['copyright'], 'releaseType': 'AFTER_APPROVAL'}}}, soft=True)
 
     loc = {k: LISTING[k] for k in ('description', 'promotionalText', 'keywords', 'supportUrl')}
-    if os.environ.get('STORE_VERSION', '1.0') != '1.0': loc['whatsNew'] = LISTING['whatsNew']  # a first release can't have one; an update needs one
+    _v = os.environ.get('STORE_VERSION', '1.0')
+    if _v != '1.0': loc['whatsNew'] = WHATS_NEW.get(_v, LISTING['whatsNew'])  # a first release can't have one; an update needs one
     locs = call('GET', 'appStoreVersions/%s/appStoreVersionLocalizations' % vid)['data']
     en = next((l for l in locs if l['attributes'].get('locale') == 'en-US'), None)
     if en:
