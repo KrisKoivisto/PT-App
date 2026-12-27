@@ -23,3 +23,11 @@
   to = "https://apps.apple.com/us/app/what-should-i-watch/id6843531380"
   status = 302
   force = true
+
+# A share link made before the move still has the netlify.app address. Send it to the site's own domain.
+# Only share pages: the old app and any saved web copy keep their list on the netlify.app address, so the rest stays put.
+[[redirects]]
+  from = "https://what-to-watch-kk.netlify.app/t/*"
+  to = "https://what-to-watch.kriskoivisto.com/t/:splat"
+  status = 301
+  force = true
