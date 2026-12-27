@@ -6,7 +6,7 @@ import { API_BASE, COUNTRIES, SERVICES, TOP_NAMES, pickLinks, safeLink } from '.
 import { brand } from '../../public/lib/titles.js';
 
 export const SITE = 'https://what-to-watch.kriskoivisto.com';
-export const APP_LINK = 'https://testflight.apple.com/join/xJhHzkgp'; // the friends link, until the App Store listing is live
+export const APP_LINK = `${SITE}/get`; // netlify.toml sends /get to the App Store, so changing it there changes every shared page
 const IMG = 'https://image.tmdb.org/t/p';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
