@@ -288,8 +288,8 @@ LISTING = {
         "Streaming availability by Movie of the Night."),
     'promotionalText': "Stop scrolling five apps. See only what's on the services you pay for, find something worth your night, and text a friend a one-tap link.",
     'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
-    'supportUrl': 'https://what-to-watch-kk.netlify.app/support.html',
-    'privacyPolicyUrl': 'https://what-to-watch-kk.netlify.app/privacy.html',
+    'supportUrl': 'https://what-to-watch.kriskoivisto.com/support.html',
+    'privacyPolicyUrl': 'https://what-to-watch.kriskoivisto.com/privacy.html',
     'whatsNew': "One big card at a time: swipe left for no thanks, right for want to see it, double tap if you've seen it. Every change has an Undo.\nTap a streaming service on any title to open it there.\nNew Home button, light and dark mode, a cleaner top bar, and a short tutorial the first few times you open the app.",
     'copyright': '2026 Kris Koivisto',
 }

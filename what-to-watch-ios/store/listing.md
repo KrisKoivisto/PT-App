@@ -6,8 +6,8 @@ Draft. Limits: name 30, subtitle 30, promo 170, keywords 100, description 4000.
 **Subtitle** (26): Find what to watch tonight
 **Category**: Entertainment
 **Price**: Free
-**Support URL**: https://what-to-watch-kk.netlify.app/support.html
-**Privacy policy URL**: https://what-to-watch-kk.netlify.app/privacy.html
+**Support URL**: https://what-to-watch.kriskoivisto.com/support.html
+**Privacy policy URL**: https://what-to-watch.kriskoivisto.com/privacy.html
 **Marketing URL**: none
 
 **Promotional text** (137):

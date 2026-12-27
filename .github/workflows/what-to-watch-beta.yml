@@ -54,6 +54,6 @@ jobs:
         env:
           BETA_CONTACT_EMAIL: ${{ inputs.contact_email }}
           BETA_CONTACT_PHONE: ${{ inputs.contact_phone }}
-          BETA_PRIVACY_URL: https://what-to-watch-kk.netlify.app/privacy.html
+          BETA_PRIVACY_URL: https://what-to-watch.kriskoivisto.com/privacy.html
           EXPECT_BUILD: ${{ inputs.build }}
         run: python3 tools/asc.py beta "$BUNDLE_ID"
