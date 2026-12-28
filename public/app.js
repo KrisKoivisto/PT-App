@@ -2586,6 +2586,13 @@ function closeCoach() {
 addEventListener('resize', placeCoach);
 coach.addEventListener('click', closeCoach);
 addEventListener('keydown', (e) => { if (!coach.hidden && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); closeCoach(); } });
+// The iPhone keyboard bar (up, down, check) is hidden in the app, so Return closes the keyboard on every one-line field.
+addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (e.key === 'Enter' && el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])')) setTimeout(() => el.blur(), 0);
+});
+// Native app only: turn the bar off. Nothing happens on the web, where there is no Keyboard plugin.
+try { window.Capacitor?.Plugins?.Keyboard?.setAccessoryBarVisible?.({ isVisible: false })?.catch?.(() => {}); } catch { /* not the app */ }
 // Shown the first three times the app opens, then it stays out of the way.
 function maybeGuide() {
   if (new URLSearchParams(location.search).has('noguide')) return;
