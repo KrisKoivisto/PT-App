@@ -2108,7 +2108,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v62/);
+  assert.match(sw, /wtw-v63/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2150,4 +2150,17 @@ test('HOME: a round button over everything, shown anywhere but the top of Find, 
   assert.match(js, /history\.go\(-back\)/, 'Home walks the history back to its start, so a back swipe afterwards lands nowhere stale');
   assert.match(js, /if \(homePending\) finishHome\(\);/);
   assert.match(js, /home: '<path d="M4 11\.5 12 4l8 7\.5"\/>/);
+});
+
+test('KEYBOARD: the iPhone bar above the keyboard is switched off in the app, and Return closes the keyboard', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /Keyboard\?\.setAccessoryBarVisible\?\.\(\{ isVisible: false \}\)/);
+  assert.match(app, /e\.key === 'Enter' && el && el\.matches/);
+  const pkg = JSON.parse(readFileSync(new URL('../what-to-watch-ios/package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.dependencies['@capacitor/keyboard'], '7.0.6', 'pinned, no range');
+  const cfg = JSON.parse(readFileSync(new URL('../what-to-watch-ios/capacitor.config.json', import.meta.url), 'utf8'));
+  assert.equal(cfg.plugins.Keyboard.resize, 'none');
+  const html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  for (const id of ['key', 'my-name', 'leave-key', 'name-input']) assert.match(html, new RegExp(`<input id="${id}"[^>]*enterkeyhint="done"`));
 });
