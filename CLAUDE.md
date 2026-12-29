@@ -150,4 +150,6 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Playcaller
 
 ## This project only
 
+- Never offer or mention removing the iPhone keyboard bar again (Dec 29, 2026: "Don't ever remind me of that offer again"). It was tried in build 35, search broke, and it was reverted in build 36.
+
 Nothing yet.
