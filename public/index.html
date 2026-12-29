@@ -158,7 +158,7 @@
         <li>Copy the <b>API Read Access Token</b> (the long one) or the <b>API Key</b>, and paste it here.</li>
       </ol>
       <form id="key-form" class="row">
-        <input id="key" type="password" enterkeyhint="done" autocomplete="off" placeholder="Paste key here" aria-label="TMDB key">
+        <input id="key" type="password" autocomplete="off" placeholder="Paste key here" aria-label="TMDB key">
         <button class="primary">Save</button>
       </form>
       <p id="key-msg" class="msg"></p>
@@ -175,7 +175,7 @@
     <div class="card" id="name-card">
       <h3>Your name</h3>
       <p>Friends see it on a title you share: “Kris thinks you’ll like…”.</p>
-      <input id="my-name" type="text" enterkeyhint="done" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
+      <input id="my-name" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
     </div>
 
     <div class="card" id="taste-card">
@@ -188,7 +188,7 @@
       <div id="taste-subs"></div>
       <h4 class="taste-h">Favorite actors</h4>
       <div class="chips wrap" id="taste-actors"></div>
-      <input id="taste-q" type="search" enterkeyhint="search" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Search an actor" aria-label="Search for a favorite actor">
+      <input id="taste-q" type="search" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Search an actor" aria-label="Search for a favorite actor">
       <div class="chips wrap" id="taste-found"></div>
     </div>
 
@@ -205,7 +205,7 @@
       <p>Paste a free Movie of the Night key and posters get a LEAVING tag when a title is about to drop off one of your services. Tapping a service in a title's details to open the show there works without a key.</p>
       <p><a href="https://developers.movieofthenight.com/" target="_blank" rel="noopener">Get a free key</a></p>
       <form id="leave-form" class="row">
-        <input id="leave-key" type="password" enterkeyhint="done" autocomplete="off" placeholder="Paste key here" aria-label="Movie of the Night key">
+        <input id="leave-key" type="password" autocomplete="off" placeholder="Paste key here" aria-label="Movie of the Night key">
         <button class="primary" id="leave-save">Save</button>
       </form>
       <div id="leave-saved" class="row" hidden>
@@ -269,7 +269,7 @@
   <div class="panel-card" role="dialog" aria-modal="true" aria-labelledby="name-title">
     <div class="panel-head"><h2 id="name-title">What should friends see?</h2></div>
     <p class="msg">Your first name goes on the link: “Kris thinks you’ll like…”. You can change it in Settings.</p>
-    <input id="name-input" type="text" enterkeyhint="done" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
+    <input id="name-input" type="text" maxlength="30" autocomplete="given-name" autocapitalize="words" placeholder="First name" aria-label="Your first name">
     <button id="name-go" class="primary panel-done" type="button">Share</button>
     <button id="name-skip" class="link-btn name-skip" type="button">Skip, don’t add my name</button>
   </div>
