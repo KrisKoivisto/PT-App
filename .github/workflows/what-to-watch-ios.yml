@@ -11,10 +11,10 @@ on:
         required: false
         default: '1.0'
       prune_certs:
-        description: Revoke the Apple Development certificates old cloud builds left behind (keeps Kris's Mac one)
+        description: Not used any more. Builds share one certificate now (tools/devcert.py)
         type: boolean
         required: false
-        default: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -83,9 +83,8 @@ jobs:
           if ! python3 tools/asc.py app "$BUNDLE_ID"; then
             echo "::error::No App Store Connect app uses $BUNDLE_ID yet. Create it under Apps, New App (name What to Watch, or What to Watch KK if Apple says the name is taken; this bundle id; SKU what-to-watch), then run this again."; exit 1
           fi
-      - name: Clear old cloud-build certificates (Apple caps them; each run makes one)
-        if: ${{ inputs.prune_certs }}
-        run: python3 tools/asc.py prune 349E0F07A3F2B42C5877E923F99299E1
+      - name: Signing certificate (one shared by every app, used again each build, so nothing gets revoked)
+        run: python3 tools/devcert.py
       - name: Turn on iCloud for the app (the list is saved under the person's Apple ID)
         continue-on-error: true   # Xcode's automatic signing can also turn it on during the archive
         run: python3 tools/asc.py cap "$BUNDLE_ID" ICLOUD

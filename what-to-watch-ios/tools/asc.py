@@ -4,7 +4,7 @@
   asc.py team <bundle-id> [name]   print the team id, registering the bundle id first if it is new
   asc.py app <bundle-id>           exit 0 if an App Store Connect app record exists for the bundle id, 3 if not
   asc.py cap <bundle-id> <TYPE>     turn a capability (e.g. HEALTHKIT) on for the bundle id, if it isn't already
-  asc.py prune <keep-serial>       revoke Apple Development certificates the cloud builds left behind (each run makes one and
+  asc.py prune <keep-serial>       NOT USED by builds any more, see devcert.py (it would revoke the shared certificate). Revokes Apple Development certificates the cloud builds left behind (each run makes one and
                                    Apple caps them); keeps the one whose serial is given (Kris's Mac) and every distribution cert
   asc.py mac <bundle-id>           let the app's internal TestFlight groups install it on Apple silicon Macs
   asc.py beta <bundle-id>          open the app to friends: an external group "Friends" with a public link, the newest build
