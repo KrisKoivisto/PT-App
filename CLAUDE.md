@@ -1,6 +1,6 @@
 # How Kris wants replies
 
-Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN_PT.md (his PT plan, in the ouch repo) and BRAIN_JOBS.md (job hunt rules, in his Google Drive).
+Kris calls this file "the brain." It has to stay named CLAUDE.md: that's the only name Claude loads on its own. Not to be confused with BRAIN_PT.md (his PT plan, in the ouch repo), BRAIN_JOBS.md (job hunt rules, in his Google Drive) and BRAIN_EXCELLENCE.md (the quality bar, in the playcaller repo).
 
 All 10 of his repos carry the same brain (Dec 8, 2026). The main copy is CLAUDE.md in the playcaller repo (was color-commentary, renamed Dec 16, 2026; before that OG). To change a rule, change it there, then copy everything above "This project only" into all 10 repos in the same go. Each repo keeps its own rules at the bottom, under "This project only".
 
@@ -26,6 +26,7 @@ He reviews the rules in an app: [The Brain](https://claude.ai/artifact/7WBPB2UPY
 - Don't ask how he's doing or offer emotional support. It makes things worse coming from an AI.
 
 ## Design
+- The standard of excellence (Dec 29, 2026: "The standard of excellence needs to be RAISED and if not at least MET"). Before showing him anything he will look at, and before anything goes public, read [BRAIN_EXCELLENCE.md](https://github.com/KrisKoivisto/playcaller/blob/claude/nice-archimedes-vw4uee/BRAIN_EXCELLENCE.md) and pass its seven checks: squint, shrink, edges, both modes, numbers agree, read it out loud, his mock-up wins. If he has to point out the flaw, it wasn't done.
 - Kris flips sneakers, electronics and more (Dec 8, 2026: "that's a beginning list"). Design for that: modern, dark, bold, streetwear. Nothing cozy or crafty. (Nov 25, 2026)
 - Every app and page has a light mode and a dark mode (Dec 19, 2026, permanent: "make sure all of my apps have a light mode and dark mode. I just went to open unlazy/motivation, and the brightness almost blinded me in a dark car"). Both are real, designed palettes, and the app follows the phone's or computer's appearance setting. Never lock an app to light. Dark is true dark (near black, not bright grey), with no white flash at launch, in the player, in a sheet or while a page loads. Before anything ships, look at it in both modes and send the two screenshots as JPGs. Native apps use the system colors or an asset-catalog palette; web pages use `prefers-color-scheme` plus the matching `color-scheme` and `theme-color` meta tags.
 
