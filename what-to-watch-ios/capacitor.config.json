@@ -10,10 +10,5 @@
 		"limitsNavigationsToAppBoundDomains": true,
 		"appendUserAgent": "WhatToWatchApp/1"
 	},
-	"appendUserAgent": "WhatToWatchApp/1",
-	"plugins": {
-		"Keyboard": {
-			"resize": "none"
-		}
-	}
+	"appendUserAgent": "WhatToWatchApp/1"
 }
