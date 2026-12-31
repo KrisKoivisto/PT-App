@@ -1836,30 +1836,23 @@ async function loadBrowse(append = false) {
   $('#browse-retry').hidden = true;
   show('#browse-msg', 'Loading…');
   try {
-    // "Picked for you" is new seasons of your shows, then picks from your
-    // ratings. Alone it is its own list; ticked with categories it joins them.
+    // "Picked for you" is picks from your ratings. There is no "new seasons, are you caught up?" shelf on top of it:
+    // it showed the same shows on every open until each was answered. Alone it is its own list; ticked with categories it joins them.
     // Several categories load the same page of each and merge (api.browseMany).
     const one = cats.length === 1 ? cats[0] : null;
-    const fy = cats.includes('foryou');
-    const [r, news] = await Promise.all([
+    const r = await (
       one === 'coming' ? api.comingSoon({ page: browseState.page })
         : one === 'leaving' ? leavingPage(browseState.page)
         : one === 'top' ? topPage()
         : one === 'foryou' ? api.forYou().then((x) => ({ ...x, totalPages: 1 }))
         : one ? api.browse({ category: one, sub: browseState.sub, page: browseState.page })
-        : api.browseMany({ categories: cats, page: browseState.page }),
-      fy && !append ? api.newSeasons().catch(() => ({ items: [] })) : null,
-    ]);
+        : api.browseMany({ categories: cats, page: browseState.page })
+    );
     if (req !== browseReq) return;
     if (r.message) {
       show('#browse-msg', r.message);
       $('#browse-settings').hidden = !r.settings;
       return;
-    }
-    if (news?.items.length) {
-      renderWall('#news-grid', news.items.map((i) => ({ ...i, role: seasonLine(i.mine.newSeason), news: true })));
-      $('#news').hidden = false;
-      $('#picks-label').hidden = r.reason === 'no-likes' || !r.items.length;
     }
     if (r.reason === 'no-likes' && one === 'foryou') {
       show('#browse-msg', "Rate a few things you've seen, above 0 for what you liked and below 0 for what you didn't, and suggestions built from your ratings show up here. Or tell it what you like up front in Settings, under Your taste.");
