@@ -2108,7 +2108,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v64/);
+  assert.match(sw, /wtw-v65/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2150,4 +2150,12 @@ test('HOME: a round button over everything, shown anywhere but the top of Find, 
   assert.match(js, /history\.go\(-back\)/, 'Home walks the history back to its start, so a back swipe afterwards lands nowhere stale');
   assert.match(js, /if \(homePending\) finishHome\(\);/);
   assert.match(js, /home: '<path d="M4 11\.5 12 4l8 7\.5"\/>/);
+});
+
+test('PICKED FOR YOU: no "new seasons, are you caught up?" shelf is loaded on top of the picks', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const load = app.slice(app.indexOf("const one = cats.length === 1"), app.indexOf("let list = r.items.map(pickRole)"));
+  assert.ok(load.length > 200 && load.length < 4000, 'found the browse loader');
+  assert.doesNotMatch(load, /newSeasons|news-grid|#news/);
 });
