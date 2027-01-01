@@ -14,7 +14,7 @@ export const DEFAULT_PICKS = [
   { id: 8, name: 'Netflix' }, { id: 9, name: 'Amazon Prime Video' }, { id: 1899, name: 'HBO Max' }, { id: 15, name: 'Hulu' },
   { id: 337, name: 'Disney Plus' }, { id: 350, name: 'Apple TV' }, { id: 386, name: 'Peacock Premium' }, { id: 2303, name: 'Paramount Plus Premium' },
 ];
-const cleanPicks = (picks) => picks.filter((p) => Number.isInteger(p?.id)).slice(0, 20)
+const cleanPicks = (picks) => picks.filter((p) => Number.isInteger(p?.id))
   .map((p) => ({ id: p.id, name: String(p.name ?? p.brand ?? '').slice(0, 40), brand: brand(String(p.name ?? p.brand ?? '')) }));
 export const defaultView = () => ({ sort: 'top', where: 'pick', picks: cleanPicks(DEFAULT_PICKS), rating: 0, released: 'year' });
 // No sorting or filtering at all: sort All (TMDB's own order), any service, any rating, any year.

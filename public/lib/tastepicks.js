@@ -54,7 +54,10 @@ export async function tastePicks(tmdb, profile, { now = Date.now() } = {}) {
 
   const cast = new Map();
   const entries = [];
-  const people = taste.actors.slice(0, 6);
+  // Six favorite actors a visit so it stays quick; with more than six, the six rotate daily so every one gets its turn.
+  const dayNo = Math.floor(now / DAY);
+  const people = taste.actors.length <= 6 ? taste.actors
+    : Array.from({ length: 6 }, (_, n) => taste.actors[(dayNo * 6 + n) % taste.actors.length]);
   const found = await pool(people, 6, (a) => tmdb.person(a.id).catch(() => null));
   found.forEach((p, i) => {
     for (const c of (p?.credits ?? []).slice(0, 12)) {

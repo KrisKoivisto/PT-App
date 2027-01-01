@@ -1,4 +1,5 @@
 import { pool } from './tmdb.js';
+import { stylizedSpellings, alnum } from './numbers.js';
 import { shape, matchServices, seenSet, isSeen } from './titles.js';
 import { cleanView, discoverParams, comingSoonParams, unionItems, rankOf } from './filters.js';
 
@@ -427,10 +428,11 @@ async function personTopic(tmdb, q, people) {
       const r = await tmdb.discover('movie', { with_cast: String(person.id), with_keywords: String(k.id) });
       for (const x of r?.results ?? []) tagged.add(`movie:${x.id}`);
     }));
+    const spelled = new Set(topicWords.flatMap(stylizedSpellings));
     const res = topicWords.map((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}(s|es)?\\b`, 'i'));
     const scored = cast.map((c) => {
       const text = `${c.title} ${c.overview}`;
-      return { c, score: (tagged.has(`${c.type}:${c.id}`) ? 3 : 0) + res.filter((re) => re.test(text)).length };
+      return { c, score: (tagged.has(`${c.type}:${c.id}`) ? 3 : 0) + (spelled.has(alnum(c.title)) ? 3 : 0) + res.filter((re) => re.test(text)).length };
     }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || b.c.votes - a.c.votes).slice(0, 12);
     if (scored.length) return { person, words: topicWords, list: scored.map((x) => ({ type: x.c.type, id: x.c.id })) };
   }

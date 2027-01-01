@@ -31,6 +31,7 @@ const DB = {
   '/movie/2': detail(2, 'Con Man', 'tt2', [HULU]),
   '/tv/3': detail(3, 'Cold Trail', 'tt3', [NETFLIX], { number_of_seasons: 2, runtime: undefined }),
   '/movie/4': detail(4, 'Nowhere Doc', 'tt4', []),
+  '/movie/807': detail(807, 'Se7en', 'tt0114369', [NETFLIX]),
   '/movie/1/credits': { cast: [{ id: 90, name: 'Ann Lee', character: 'Self', profile_path: '/a.jpg' }, ...Array.from({ length: 30 }, (_, i) => ({ id: 100 + i, name: `Extra ${i}`, character: '' }))] },
   '/tv/3/aggregate_credits': { cast: [{ id: 91, name: 'Bo Ray', roles: [{ character: 'Host' }], profile_path: null }] },
   '/person/90': { id: 90, name: 'Ann Lee', profile_path: '/a.jpg', known_for_department: 'Acting', combined_credits: { cast: [
@@ -42,6 +43,7 @@ const DB = {
   ] } },
   '/search/multi': (u) => ({ results: u.searchParams.get('query') === 'ann lee'
     ? [{ id: 90, media_type: 'person', name: 'Ann Lee', profile_path: '/a.jpg', known_for_department: 'Acting', known_for: [{ id: 1, media_type: 'movie' }] }]
+    : u.searchParams.get('query') === 'se7en' ? [{ id: 807, media_type: 'movie', title: 'Se7en', vote_count: 20000 }, { id: 2, media_type: 'movie', title: 'The Making of Se7en', vote_count: 5 }]
     : [{ id: 1, media_type: 'movie' }, { id: 3, media_type: 'tv' }] }),
   '/search/person': (u) => ({ results: u.searchParams.get('query') === 'ann lee'
     ? [{ id: 90, name: 'Ann Lee', profile_path: '/a.jpg', known_for_department: 'Acting' }] : [] }),
@@ -2116,7 +2118,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v66/);
+  assert.match(sw, /wtw-v67/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2179,4 +2181,46 @@ test('search: a name plus a topic ("ann lee vault") answers from that person\'s 
     const none = await api.search('ann lee zzzz');
     assert.ok(!none.topic?.label?.startsWith('Ann Lee'));
   } finally { close(); }
+});
+
+test('search: "seven" finds Se7en first (titles spell numbers with digits)', async () => {
+  const { api, close } = await setup();
+  try {
+    const r = await api.search('seven');
+    assert.equal(r.items[0].title, 'Se7en');
+    assert.ok(r.items.length > 1, 'the normal matches are still there after it');
+    assert.deepEqual((await api.search('se7en')).items.map((i) => i.title).slice(0, 1), ['Se7en'], 'typing the stylized spelling still works');
+  } finally { close(); }
+});
+
+test('number spellings: seven -> 7, se7en, and so on; queries swap one number word at a time', async () => {
+  const { stylizedSpellings, numberQueries, alnum } = await import('../public/lib/numbers.js');
+  assert.ok(['7', 'se7en', '7even', 'seve7'].every((s) => stylizedSpellings('seven').includes(s)));
+  assert.deepEqual(stylizedSpellings('banana'), []);
+  assert.ok(numberQueries("ocean's eleven").includes("ocean's 11"));
+  assert.deepEqual(numberQueries('heat'), []);
+  assert.equal(alnum("Ocean's 11"), alnum('oceans 11'));
+});
+
+test('PREFERENCES: no limit on favorite genres, kinds or actors, or on service picks', async () => {
+  const { cleanTaste } = await import('../public/lib/taste.js');
+  const { cleanView } = await import('../public/lib/filters.js');
+  const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const t = cleanTaste({ genres: many(30, (i) => `g${i}`), subs: many(30, (i) => `c${i}:k${i}`), actors: many(40, (i) => ({ id: i + 1, name: `Actor ${i}`, profile: null })) });
+  assert.equal(t.genres.length, 30);
+  assert.equal(t.subs.length, 30);
+  assert.equal(t.actors.length, 40);
+  assert.equal(cleanView({ where: 'pick', picks: many(35, (i) => ({ id: i + 1, name: `S${i}` })) }).picks.length, 35);
+});
+
+test('PREFERENCES: with more than six favorite actors, every one gets a turn as the days go by', async () => {
+  const { tastePicks } = await import('../public/lib/tastepicks.js');
+  const actors = Array.from({ length: 15 }, (_, i) => ({ id: i + 1, name: `A${i}`, profile: null }));
+  const asked = new Set();
+  const tmdb = { person: async (id) => { asked.add(id); return { credits: [] }; }, details: async () => null };
+  const { setup: _ } = { setup: null };
+  for (let day = 0; day < 5; day++) {
+    await tastePicks(tmdb, { ratings: [], watchlist: [], passed: [], taste: { actors }, view: {}, kind: 'all', region: 'US', services: [] }, { now: day * 864e5 }).catch(() => {});
+  }
+  assert.equal(asked.size, 15);
 });
