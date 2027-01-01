@@ -50,8 +50,15 @@ await step('first open', async () => {
   await p.until(`!document.querySelector('#tvon')`);
   check('guide card shows on first open', await p.visible('#coach'));
   shot('01-first-open-guide');
+  await p.js('window.stayed = 1');
   await back();
   check('Back closes the guide, app stays', inApp() && !(await p.visible('#coach')));
+  const state = () => p.js(`(() => { const c = document.querySelector('#coach'); const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return JSON.stringify({ stayed: window.stayed, hidden: c.hidden, display: getComputedStyle(c).display, atCentre: t && (t.closest('#coach') ? 'guide' : t.tagName + '.' + t.className), visibility: document.visibilityState }); })()`);
+  console.log('after Back', await state());
+  shot('01b-after-back');
+  await sleep(6000);
+  console.log('6s later', await state());
+  shot('01c-after-back-6s');
   check('browse shows posters', await loaded());
   check('no paste-your-old-list banner', !(await p.visible('#paste-banner')));
   await sleep(2000);
