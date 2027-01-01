@@ -43,6 +43,14 @@ const DB = {
   '/search/multi': (u) => ({ results: u.searchParams.get('query') === 'ann lee'
     ? [{ id: 90, media_type: 'person', name: 'Ann Lee', profile_path: '/a.jpg', known_for_department: 'Acting', known_for: [{ id: 1, media_type: 'movie' }] }]
     : [{ id: 1, media_type: 'movie' }, { id: 3, media_type: 'tv' }] }),
+  '/search/person': (u) => ({ results: u.searchParams.get('query') === 'ann lee'
+    ? [{ id: 90, name: 'Ann Lee', profile_path: '/a.jpg', known_for_department: 'Acting' }] : [] }),
+  '/person/90/combined_credits': { cast: [
+    { id: 1, media_type: 'movie', title: 'Vault Job', overview: 'A crew plans to crack a bank vault.', vote_count: 900 },
+    { id: 55, media_type: 'movie', title: 'Tiny Vault', overview: 'An obscure old vault short.', vote_count: 2, release_date: '1999-01-01' },
+    { id: 3, media_type: 'tv', name: 'Cold Trail', overview: 'Two detectives reopen a cold case.', vote_count: 400, episode_count: 12 },
+    { id: 77, media_type: 'tv', name: 'Late Night', overview: 'Ann tells a vault joke.', vote_count: 5000, genre_ids: [10767], episode_count: 9 },
+  ] },
   '/search/keyword': (u) => ({ results: {
     nurse: [{ id: 500, name: 'nurse' }, { id: 502, name: 'nursery' }],
     killed: [{ id: 9, name: 'killer' }],
@@ -2108,7 +2116,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v65/);
+  assert.match(sw, /wtw-v66/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2158,4 +2166,17 @@ test('PICKED FOR YOU: no "new seasons, are you caught up?" shelf is loaded on to
   const load = app.slice(app.indexOf("const one = cats.length === 1"), app.indexOf("let list = r.items.map(pickRole)"));
   assert.ok(load.length > 200 && load.length < 4000, 'found the browse loader');
   assert.doesNotMatch(load, /newSeasons|news-grid|#news/);
+});
+
+test('search: a name plus a topic ("ann lee vault") answers from that person\'s own work, not the topic alone', async () => {
+  const { api, close } = await setup();
+  try {
+    const r = await api.search('ann lee vault');
+    assert.equal(r.topic.label, 'Ann Lee + vault');
+    assert.deepEqual(r.topic.items.map((i) => i.title), ['Vault Job']);
+    assert.deepEqual(r.people.map((p) => p.name), ['Ann Lee']);
+    // The talk-show guest spot mentions "vault" too, but guest spots are dropped.
+    const none = await api.search('ann lee zzzz');
+    assert.ok(!none.topic?.label?.startsWith('Ann Lee'));
+  } finally { close(); }
 });

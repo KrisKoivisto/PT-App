@@ -104,6 +104,22 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
       });
     },
 
+    // Everything a person has acted in, with a short plot line for matching words against ("Brad Pitt dog").
+    // Guest spots are dropped like person() does; plots are cut short so the cache stays small.
+    personCast(id) {
+      return get(`/person/${id}/combined_credits`, {}, (r) => {
+        const seen = new Set();
+        return (r?.cast ?? [])
+          .filter((c) => (c.media_type === 'movie' || c.media_type === 'tv')
+            && !(c.genre_ids ?? []).some((g) => g === 10767 || g === 10763)
+            && !(c.media_type === 'tv' && (c.episode_count ?? 0) < 3))
+          // Obscure old credits are left out to keep the cache small; anything from the last two years stays (few votes yet).
+          .filter((c) => (c.vote_count ?? 0) >= 30 || (c.release_date ?? c.first_air_date ?? '') >= new Date(Date.now() - 730 * 864e5).toISOString().slice(0, 10))
+          .filter((c) => { const k = `${c.media_type}:${c.id}`; return !seen.has(k) && seen.add(k); })
+          .map((c) => ({ type: c.media_type, id: c.id, title: c.title ?? c.name ?? '', overview: (c.overview ?? '').slice(0, 700), votes: c.vote_count ?? 0 }));
+      });
+    },
+
     async keywords(query) {
       const r = await get('/search/keyword', { query });
       return r?.results ?? [];
