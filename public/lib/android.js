@@ -62,6 +62,11 @@ export function installAndroid({ closeGuide }, g = globalThis) {
     return action !== 'leave';
   };
 
+  // Pages draw under the status bar here, so a scrolled title needs something solid behind the clock.
+  const style = doc.createElement('style');
+  style.textContent = '.sheet:not([hidden])::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 5; pointer-events: none; }';
+  doc.head.append(style);
+
   for (const [sel, text] of WORDS) { const el = $(sel); if (el) el.textContent = text; }
   for (const sel of HIDE) { const el = $(sel); if (el) el.hidden = true; }
 

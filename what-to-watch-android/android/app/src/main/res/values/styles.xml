@@ -6,7 +6,8 @@
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
-        <item name="android:windowBackground">@color/paper</item>
+        <!-- Black until the page's TV-on opening is over; MainActivity then puts the page color behind the bars. -->
+        <item name="android:windowBackground">@color/screen</item>
         <!-- Dark bar icons on the light page, light ones on the dark page. -->
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_bars</item>

@@ -26,7 +26,12 @@ const dismissIntro = async () => {
 };
 const loaded = () => p.until(`document.querySelectorAll('#browse-grid .tile').length > 0`, 40000);
 const open = async (opts) => { await launch(opts); forgetOrigin(); p = await page(); };
-const listHas = (title) => p.js(`document.querySelector('#list-grid').textContent.includes(${JSON.stringify(title)})`);
+// My list opens on Watch later; a title marked seen is under Seen.
+const onSeenList = async (title) => {
+  await p.until(`!!document.querySelector('#list-tabs [data-show="seen"]')`);
+  await p.tap('#list-tabs [data-show="seen"]');
+  return p.until(`document.querySelector('#list').innerText.includes(${JSON.stringify(title)})`, 15000);
+};
 
 adb('install', '-r', APK);
 sh('settings put system accelerometer_rotation 0');
@@ -36,7 +41,6 @@ await night(false);
 
 await step('first open', async () => {
   await launch({ fresh: true });
-  await sleep(600);
   shot('00-start');
   p = await page();
   await p.until(`document.readyState === 'complete'`);
@@ -93,6 +97,9 @@ await step('title, list, rate, seen', async () => {
   check('a title opens', await p.until(`!!document.querySelector('#sheet-body [data-act="want"]')`));
   await sleep(2500);
   shot('06-title');
+  await p.js(`document.querySelector('.sheet-panel').scrollTop = 600`);
+  await sleep(1000);
+  shot('06b-title-scrolled');
   await p.tap('#sheet-body [data-act="want"]');
   await sleep(1500);
   check('added to the list', await p.js(`document.querySelector('#sheet-body [data-act="want"]').getAttribute('aria-pressed') === 'true'`));
@@ -139,10 +146,9 @@ await step('categories, filters, list and leaving', async () => {
   await back();
   check('Back closes filters', inApp() && !(await p.visible('#panel')));
   await p.tap('.switch [data-view="list"]');
-  await p.until(`document.querySelector('#list-grid').textContent.length > 0`);
+  check('Se7en is on My list under Seen', await onSeenList('Se7en'));
   await sleep(1500);
   shot('11-my-list-light');
-  check('Se7en is on My list', await p.until(`document.querySelector('#list').innerText.includes('Se7en')`));
   await back();
   check('Back goes from My list to Find', inApp() && (await p.visible('#find')));
   await back();
@@ -153,7 +159,7 @@ await step('relaunch', async () => {
   await open();
   await dismissIntro();
   await p.tap('.switch [data-view="list"]');
-  check('list is still there after a relaunch', await p.until(`document.querySelector('#list').innerText.includes('Se7en')`));
+  check('list is still there after a relaunch', await onSeenList('Se7en'));
   await back();
 });
 
@@ -228,7 +234,7 @@ await step('no network', async () => {
   shot('40-no-network');
   await p.tap('.switch [data-view="list"]');
   await sleep(3000);
-  check('no network: the list is readable', await p.until(`document.querySelector('#list').innerText.includes('Se7en')`, 10000));
+  check('no network: the list is readable', await onSeenList('Se7en'));
   shot('41-no-network-list');
 });
 tryShell('cmd connectivity airplane-mode disable');
@@ -237,7 +243,9 @@ await sleep(5000);
 await step('backup and restore', async () => {
   sh('bmgr enable true');
   console.log(sh('bmgr transport com.android.localtransport/.LocalTransport'));
-  sh(`am force-stop ${PKG}`);
+  // Not force-stop: Android refuses to back up a force-stopped app. Home is what a person does.
+  sh('input keyevent KEYCODE_HOME');
+  await sleep(4000);
   const out = sh(`bmgr backupnow ${PKG}`);
   console.log(out);
   check('Android backup of the app succeeds', new RegExp(`${PKG} with result: Success`).test(out));
@@ -259,7 +267,7 @@ await step('backup and restore', async () => {
   await open();
   await dismissIntro();
   await p.tap('.switch [data-view="list"]');
-  check('the restored list shows Se7en', await p.until(`document.querySelector('#list').innerText.includes('Se7en')`));
+  check('the restored list shows Se7en', await onSeenList('Se7en'));
   check('the restored list keeps the +8', await p.js(`JSON.parse(localStorage.getItem('wtw.profile')).ratings.some((r) => r.tmdbId === 807 && r.score === 8)`));
   check('the restored list keeps the services', await p.js(`JSON.parse(localStorage.getItem('wtw.profile')).serviceBrands.length >= 2`));
   shot('50-restored-list');

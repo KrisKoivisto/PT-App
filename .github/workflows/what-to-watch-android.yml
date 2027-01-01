@@ -61,7 +61,8 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 576M
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect
+          disable-animations: false
           working-directory: what-to-watch-android
           script: APK=android/app/build/outputs/apk/debug/app-debug.apk npm run ui
       - uses: actions/upload-artifact@v4

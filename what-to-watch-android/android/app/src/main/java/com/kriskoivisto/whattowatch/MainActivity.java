@@ -16,6 +16,7 @@ import com.getcapacitor.WebViewListener;
 /** The one screen of the app: a web view that shows the What Should I Watch? pages bundled inside the app. */
 public class MainActivity extends BridgeActivity {
     private boolean pageUp = false;
+    private final Runnable paperBehind = () -> getWindow().getDecorView().setBackgroundColor(getColor(R.color.paper));
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,6 +29,7 @@ public class MainActivity extends BridgeActivity {
             public void onPageCommitVisible(WebView view, String url) {
                 pageUp = true;
                 view.postDelayed(MainActivity.this::barIcons, 500); // again once the splash screen has let go of the bars
+                view.postDelayed(paperBehind, 1700); // the length of the page's TV-on opening
             }
         });
         super.onCreate(savedInstanceState);
@@ -52,7 +54,7 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         // The phone switched between light and dark while the app was open.
-        getWindow().getDecorView().setBackgroundColor(getColor(R.color.paper));
+        paperBehind.run();
         new Handler(Looper.getMainLooper()).post(this::barIcons);
     }
 

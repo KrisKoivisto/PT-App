@@ -76,7 +76,7 @@ test('Android wording never says iCloud, App Store, iPhone or Apple', () => {
 test('installing gives the page a Back handler and a share sheet', async () => {
   const store = fakeStore();
   const el = { hidden: true, value: '' };
-  const g = { wtwStore: store, navigator: {}, location: { search: '' }, document: { getElementById: () => el, querySelector: () => ({}) } };
+  const g = { wtwStore: store, navigator: {}, location: { search: '' }, document: { getElementById: () => el, querySelector: () => ({}), createElement: () => ({}), head: { append() {} } } };
   installAndroid({ closeGuide() {} }, g);
   assert.equal(g.wtwBack(), false);
   await g.navigator.share({ title: 'T', text: 'hi', url: 'https://example.com' });
