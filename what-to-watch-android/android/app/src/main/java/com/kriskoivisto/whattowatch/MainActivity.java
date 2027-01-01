@@ -1,6 +1,8 @@
 package com.kriskoivisto.whattowatch;
 
+import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -16,6 +18,9 @@ import com.getcapacitor.WebViewListener;
 /** The one screen of the app: a web view that shows the What Should I Watch? pages bundled inside the app. */
 public class MainActivity extends BridgeActivity {
     private boolean pageUp = false;
+    // A shared title link that opened the app, like /t/movie/807, until the page has taken it.
+    private String pendingLink;
+    private int linkTries;
     private final Runnable paperBehind = () -> getWindow().getDecorView().setBackgroundColor(getColor(R.color.paper));
 
     @Override
@@ -48,6 +53,37 @@ public class MainActivity extends BridgeActivity {
             }
         });
         barIcons();
+        // Not again when Android rebuilds the screen: that link has been shown.
+        if (savedInstanceState == null) receiveLink(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receiveLink(intent);
+    }
+
+    /** Only https://what-to-watch.kriskoivisto.com/t/movie/123 or /t/tv/123; anything else just opens the app. */
+    private void receiveLink(Intent intent) {
+        Uri url = intent == null ? null : intent.getData();
+        if (url == null || !"https".equals(url.getScheme()) || !"what-to-watch.kriskoivisto.com".equals(url.getHost())) return;
+        String path = url.getPath();
+        if (path == null || !path.matches("/t/(movie|tv)/[0-9]+")) return;
+        pendingLink = path;
+        linkTries = 0;
+        deliverLink();
+    }
+
+    /** Hand the link to the page (window.wtwOpenLink in public/app.js), trying again while the page is still starting. */
+    private void deliverLink() {
+        if (pendingLink == null || getBridge() == null || linkTries++ >= 40) return;
+        String path = pendingLink;
+        WebView web = getBridge().getWebView();
+        web.evaluateJavascript("!!(window.wtwOpenLink && window.wtwOpenLink('" + path + "'))", opened -> {
+            if (!path.equals(pendingLink)) return; // a newer link took over
+            if ("true".equals(opened)) pendingLink = null;
+            else web.postDelayed(this::deliverLink, 500);
+        });
     }
 
     @Override

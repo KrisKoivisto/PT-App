@@ -173,6 +173,24 @@ await step('relaunch', async () => {
   await back();
 });
 
+await step('shared link', async () => {
+  const link = (path) => sh(`am start -W -a android.intent.action.VIEW -d https://what-to-watch.kriskoivisto.com${path} -p ${PKG}`);
+  const titled = () => p.until(`!document.querySelector('#sheet').hidden && document.querySelector('#sheet-body h2')?.textContent === 'Se7en'`, 30000);
+  sh(`am force-stop ${PKG}`);
+  link('/t/movie/807');
+  forgetOrigin();
+  p = await page();
+  check('a shared link opens the title from a closed app', await titled());
+  await p.until(`!document.querySelector('#tvon')`);
+  if (await p.visible('#coach')) await p.tap('#coach');
+  await back();
+  check('Back closes the linked title', inApp() && !(await p.visible('#sheet')));
+  link('/t/movie/807');
+  await sleep(1500);
+  check('a shared link opens the title while the app is running', await titled());
+  await back();
+});
+
 await step('rotate', async () => {
   await loaded();
   await p.tap('#browse-grid .tile [data-open]');
