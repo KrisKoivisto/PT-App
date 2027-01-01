@@ -15,4 +15,4 @@ The release bundle is **unsigned**. No signing key is in the repo.
 - `npm run ui` drives a running emulator (`APK=path/to/app-debug.apk`) and writes `ui-shots/`.
 - `scripts/make-icons.py` remakes the icons from the iPhone app's icon.
 
-Build and test on GitHub: **Actions > What to Watch Android app > Run workflow**.
+Build and test on GitHub: **Actions > What to Watch Android app > Run workflow** (shows once the file is on `main`).
