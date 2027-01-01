@@ -171,10 +171,13 @@ await step('rotate', async () => {
   await p.tap('#browse-grid .tile [data-open]');
   await p.until(`!document.querySelector('#sheet').hidden`);
   const before = await p.js(`document.querySelector('#sheet-body h2')?.textContent`);
+  sh('settings put system accelerometer_rotation 0');
   sh('settings put system user_rotation 1');
-  await sleep(3000);
+  const turned = await p.until('innerWidth > innerHeight', 20000);
+  await sleep(2000);
   forgetOrigin();
-  check('rotation keeps the open title', (await p.js(`document.querySelector('#sheet-body h2')?.textContent`)) === before && (await p.js('innerWidth > innerHeight')));
+  const after = await p.js(`document.querySelector('#sheet-body h2')?.textContent`);
+  check('rotation keeps the open title', turned && after === before, `turned ${turned}, "${before}" then "${after}"`);
   shot('12-landscape-title');
   sh('settings put system user_rotation 0');
   await sleep(3000);
