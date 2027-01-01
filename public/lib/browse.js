@@ -401,6 +401,42 @@ async function topicTitles(tmdb, kws) {
   return null;
 }
 
+// A name and a topic together ("Brad Pitt dog"): find the person, then keep what they've acted in that
+// is about the topic, by TMDB's keyword tags or by the words in the plot. Null when the query isn't that.
+async function personTopic(tmdb, q, people) {
+  const said = norm(q);
+  const words = said.split(' ');
+  if (words.length < 3 || people.some((p) => said.includes(norm(p.name)))) return null;
+  const splits = [];
+  for (const k of [3, 2]) {
+    if (words.length > k) { splits.push([words.slice(0, k), words.slice(k)]); splits.push([words.slice(-k), words.slice(0, -k)]); }
+  }
+  for (const [nameWords, rest] of splits) {
+    if (nameWords.some((w) => STOP.has(w) || w.length < 2)) continue;
+    const topicWords = [...new Set(rest.filter((w) => w.length >= 3 && !STOP.has(w)))];
+    if (!topicWords.length) continue;
+    const name = nameWords.join(' ');
+    const person = ((await tmdb.searchPeople(name).catch(() => [])) ?? []).find((p) => norm(p.name) === name);
+    if (!person) continue;
+    const cast = (await tmdb.personCast(person.id).catch(() => null)) ?? [];
+    if (!cast.length) continue;
+    // Tagged with the topic in TMDB (movies): the strongest signal.
+    const tagged = new Set();
+    const kws = (await topicKeywords(tmdb, topicWords.join(' ')).catch(() => [])).slice(0, 3);
+    await Promise.all(kws.map(async (k) => {
+      const r = await tmdb.discover('movie', { with_cast: String(person.id), with_keywords: String(k.id) });
+      for (const x of r?.results ?? []) tagged.add(`movie:${x.id}`);
+    }));
+    const res = topicWords.map((w) => new RegExp(`\\b${w.replace(/[^a-z0-9]/g, '')}(s|es)?\\b`, 'i'));
+    const scored = cast.map((c) => {
+      const text = `${c.title} ${c.overview}`;
+      return { c, score: (tagged.has(`${c.type}:${c.id}`) ? 3 : 0) + res.filter((re) => re.test(text)).length };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score || b.c.votes - a.c.votes).slice(0, 12);
+    if (scored.length) return { person, words: topicWords, list: scored.map((x) => ({ type: x.c.type, id: x.c.id })) };
+  }
+  return null;
+}
+
 export async function search(tmdb, profile, q) {
   const suggestions = matchCategories(q);
   const { titles, people } = await tmdb.search(q);
@@ -415,7 +451,16 @@ export async function search(tmdb, profile, q) {
   // also try them as topics. Skip when the query is clearly a title.
   let topic = null;
   const meaningful = norm(q).split(' ').filter((w) => w.length >= 3 && !STOP.has(w));
-  if (items.length < 6 || meaningful.length >= 2) {
+  // "Brad Pitt dog" means his dog movie, not every dog show: a name plus a topic is answered from that person's own work.
+  const byPerson = await personTopic(tmdb, q, people).catch(() => null);
+  if (byPerson) {
+    const found = (await detail(tmdb, profile, byPerson.list)).filter((i) => matchesKind(i, profile.kind));
+    if (found.length) {
+      topic = { label: `${byPerson.person.name} + ${byPerson.words.join(' ')}`, items: found };
+      if (!people.some((p) => p.id === byPerson.person.id)) people.unshift({ id: byPerson.person.id, name: byPerson.person.name, profile: byPerson.person.profile ?? null, dept: 'Acting' });
+    }
+  }
+  if (!topic && (items.length < 6 || meaningful.length >= 2)) {
     const kws = await topicKeywords(tmdb, q);
     const hit = kws.length ? await topicTitles(tmdb, kws) : null;
     if (hit) {

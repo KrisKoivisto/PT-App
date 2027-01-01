@@ -260,6 +260,7 @@ def beta(bundle):
 WHATS_NEW = {
     '1.0.2': "No more zooming in when you search or type anywhere in the app.\nShared titles now use our own web address, and Get the app on a shared page goes straight to the App Store.",
     '1.0.3': "Picked for you no longer asks if you're caught up on new seasons. It only shows picks built from your ratings.",
+    '1.0.4': "Search now understands a name plus a topic. Try \"Brad Pitt dog\" and you get his dog movie, not every dog show.",
 }
 
 LISTING = {
