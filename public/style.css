@@ -848,3 +848,16 @@ body { overflow-x: clip; }
 .home-btn[hidden] { display: none; }
 .home-btn .i { width: 26px; height: 26px; stroke-width: 2.2; }
 .home-btn:active { transform: scale(.92); }
+
+/* Recent searches and titles, under the search box while it is empty and active. */
+.recents { margin: 10px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.recents h3 { margin: 0; font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rc-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; }
+.rc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.rc-chips .rc-chip { display: inline-flex; align-items: center; max-width: 100%; border: 1px solid var(--line); border-radius: 999px; background: var(--bg, transparent); overflow: hidden; }
+.rc-chips .rc-go { padding: 8px 6px 8px 14px; border: 0; background: none; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-chips .rc-x { padding: 8px 12px 8px 4px; border: 0; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+.rc-titles { display: flex; gap: 10px; margin: 8px 0 0; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; }
+.rc-titles .rc-title { flex: none; width: 78px; padding: 0; border: 0; background: none; text-align: left; }
+.rc-titles img { display: block; width: 78px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--raised); }
+.rc-titles span { display: block; margin-top: 4px; font-size: .74rem; font-weight: 600; line-height: 1.15; color: var(--soft); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
