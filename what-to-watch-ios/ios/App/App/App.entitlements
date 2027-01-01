@@ -5,5 +5,10 @@
 	<!-- iCloud key-value storage: the list follows the person's Apple ID (new phone, reinstall, iPad). No sign-up. -->
 	<key>com.apple.developer.ubiquity-kvstore-identifier</key>
 	<string>$(TeamIdentifierPrefix)$(CFBundleIdentifier)</string>
+	<!-- Shared links (what-to-watch.kriskoivisto.com/t/...) open this app when it is installed; the site's own page is the fallback. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:what-to-watch.kriskoivisto.com</string>
+	</array>
 </dict>
 </plist>

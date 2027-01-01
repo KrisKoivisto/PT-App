@@ -2,8 +2,39 @@ import UIKit
 import WebKit
 import Capacitor
 
+extension Notification.Name {
+    static let wtwIncomingLink = Notification.Name("wtwIncomingLink")
+}
+
+/// A shared title link that opened the app (what-to-watch.kriskoivisto.com/t/movie/807). Held until the page is ready to take it.
+enum IncomingLink {
+    static var pending: String?
+    static let host = "what-to-watch.kriskoivisto.com"
+
+    static func receive(_ activity: NSUserActivity) {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL, url.host == host else { return }
+        // Only "/t/movie/123" or "/t/tv/123"; anything else just opens the app.
+        guard url.path.range(of: #"^/t/(movie|tv)/[0-9]+$"#, options: .regularExpression) != nil else { return }
+        pending = url.path
+        NotificationCenter.default.post(name: .wtwIncomingLink, object: nil)
+    }
+}
+
 /// The one screen of the app: a web view that shows the What Should I Watch? pages bundled inside the app.
 class ShellViewController: CAPBridgeViewController {
+    private var linkTries = 0
+
+    /// Hand a waiting shared link to the page (window.wtwOpenLink, see public/app.js). The page may still be starting, so it
+    /// tries again every half second for a while; the page answers true once it has opened the title.
+    private func deliverLink() {
+        guard let path = IncomingLink.pending, let web = webView, !web.isLoading, linkTries < 40 else { return }
+        linkTries += 1
+        web.evaluateJavaScript("window.wtwOpenLink ? window.wtwOpenLink('\(path)') : false") { [weak self] result, _ in
+            if (result as? Bool) == true { IncomingLink.pending = nil; self?.linkTries = 0; return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.deliverLink() }
+        }
+    }
+
     override func capacitorDidLoad() {
         // Until the page loads: "Screen", the black of a TV that's off, same as the launch screen, so the page's
         // TV-on opening starts from black with no flash. Once it has loaded, "Paper" goes behind the page.
@@ -22,6 +53,10 @@ class ShellViewController: CAPBridgeViewController {
         }
         NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillHideNotification, object: nil, queue: .main) { [weak self] _ in
             self?.webView?.scrollView.setZoomScale(1, animated: false)
+        }
+        NotificationCenter.default.addObserver(forName: .wtwIncomingLink, object: nil, queue: .main) { [weak self] _ in
+            self?.linkTries = 0
+            self?.deliverLink()
         }
         setBackdrop(UIColor(named: "Screen") ?? .black)
         watchWindowControls()
@@ -45,6 +80,7 @@ class ShellViewController: CAPBridgeViewController {
                 DispatchQueue.main.async {
                     self?.setBackdrop(UIColor(named: "Paper") ?? .systemBackground)
                     self?.pushWindowControls(force: true)
+                    self?.deliverLink()
                 }
             }
         }
