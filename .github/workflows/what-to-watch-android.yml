@@ -4,8 +4,6 @@ name: What to Watch Android app
 # The screens ship inside the app: ./public is copied into what-to-watch-android/www (see scripts/build-www.mjs).
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/android] # TEMPORARY, removed again after this run
 permissions:
   contents: read
 concurrency:
