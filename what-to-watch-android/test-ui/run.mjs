@@ -35,6 +35,11 @@ const onSeenList = async (title) => {
 
 adb('install', '-r', APK);
 sh('settings put system accelerometer_rotation 0');
+// A slow emulator's own apps (the launcher) can stop responding and cover the screen. Crashes and freezes of ours
+// are read from the log at the end instead.
+sh('settings put global hide_error_dialogs 1');
+sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
+sh('logcat -c');
 sh('settings put secure show_ime_with_hard_keyboard 1');
 await size('normal');
 await night(false);
@@ -314,6 +319,8 @@ await step('save a backup file', async () => {
   await back();
 });
 
+const crashes = tryShell('logcat -d').split('\n').filter((l) => l.includes(`ANR in ${PKG}`) || l.includes(`Process: ${PKG}`));
+check('the app never crashed or froze', crashes.length === 0, crashes.slice(0, 2).join(' | '));
 check('no script errors in the page', p.errors.length === 0, p.errors.slice(0, 3).join(' | '));
 p.close();
 writeFileSync(`${SHOTS}results.json`, JSON.stringify(results, null, 1));

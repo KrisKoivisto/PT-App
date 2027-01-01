@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
     // A shared title link that opened the app, like /t/movie/807, until the page has taken it.
     private String pendingLink;
     private int linkTries;
+    private boolean created;
     private final Runnable paperBehind = () -> getWindow().getDecorView().setBackgroundColor(getColor(R.color.paper));
 
     @Override
@@ -55,12 +56,14 @@ public class MainActivity extends BridgeActivity {
         barIcons();
         // Not again when Android rebuilds the screen: that link has been shown.
         if (savedInstanceState == null) receiveLink(getIntent());
+        created = true;
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        receiveLink(intent);
+        // Capacitor also calls this from inside onCreate with the opening intent; onCreate deals with that one.
+        if (created) receiveLink(intent);
     }
 
     /** Only https://what-to-watch.kriskoivisto.com/t/movie/123 or /t/tv/123; anything else just opens the app. */
