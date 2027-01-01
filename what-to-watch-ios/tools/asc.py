@@ -262,7 +262,7 @@ WHATS_NEW = {
     '1.0.3': "Picked for you no longer asks if you're caught up on new seasons. It only shows picks built from your ratings.",
     '1.0.4': "Search now understands a name plus a topic. Try \"Brad Pitt dog\" and you get his dog movie, not every dog show.",
     '1.0.5': "Search finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
-    '1.0.6': "Tap a shared title link and it opens right in the app.\nSearch finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
+    '1.0.6': "Tap a shared title link and it opens right in the app.\nTap the search box to see your recent searches and the titles you opened last, one tap to jump back in.\nSearch finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
 }
 
 LISTING = {

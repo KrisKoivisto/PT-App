@@ -2118,7 +2118,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v68/);
+  assert.match(sw, /wtw-v69/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2239,4 +2239,30 @@ test('SHARE LINKS: a shared title link opens the app (entitlement, site file hea
   const app = read('public/app.js');
   assert.match(app, /window\.wtwOpenLink = \(path\) =>/);
   assert.ok(app.includes("/^\\/t\\/(movie|tv)\\/(\\d+)$/"), 'the page takes only /t/movie/123 or /t/tv/123');
+});
+
+test('RECENTS: searches and opened titles are kept newest first, de-duplicated, capped, and can be removed', async () => {
+  const { createRecents } = await import('../public/lib/recents.js');
+  const mem = new Map();
+  const ls = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const r = createRecents(ls);
+  assert.deepEqual(r.searches(), []);
+  r.addSearch('brad pitt dog'); r.addSearch('  seven '); r.addSearch('Brad Pitt  DOG'); r.addSearch('   ');
+  assert.deepEqual(r.searches(), ['Brad Pitt DOG', 'seven']);
+  r.removeSearch('SEVEN');
+  assert.deepEqual(r.searches(), ['Brad Pitt DOG']);
+  for (let i = 0; i < 70; i++) r.addSearch(`q${i}`);
+  assert.equal(r.searches().length, 50);
+  assert.equal(r.searches()[0], 'q69');
+  r.addTitle({ type: 'movie', tmdbId: 807, title: 'Se7en', year: 1995, poster: '/a.jpg' });
+  r.addTitle({ type: 'tv', tmdbId: 1, title: 'Show', poster: null });
+  r.addTitle({ type: 'movie', tmdbId: 807, title: 'Se7en', year: 1995, poster: '/a.jpg' });
+  r.addTitle({ type: 'person', tmdbId: 5, title: 'Nope' });
+  assert.deepEqual(r.titles().map((t) => t.key), ['movie:807', 'tv:1']);
+  assert.equal(createRecents(ls, 'wtw.demo.').titles().length, 0, 'sample mode keeps its own');
+  r.clear();
+  assert.deepEqual([r.searches(), r.titles()], [[], []]);
+  const bad = createRecents({ getItem: () => '{not json', setItem() { throw new Error('full'); } });
+  assert.deepEqual(bad.searches(), []);
+  assert.doesNotThrow(() => bad.addSearch('x'));
 });

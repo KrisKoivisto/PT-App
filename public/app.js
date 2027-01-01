@@ -10,6 +10,7 @@ import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
 import { carryOver, readLegacy, inBundledApp, inAndroidApp } from './lib/carryover.js';
 import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
 import { SINCE } from './lib/taste.js';
+import { createRecents } from './lib/recents.js';
 import { SORTS, RATINGS, RELEASED, defaultView, openView as openViewDefaults, describeView, activeFilters } from './lib/filters.js';
 
 const $ = (s) => document.querySelector(s);
@@ -92,6 +93,8 @@ const api = createApi({
 // The old GitHub Pages address: it offers to copy the list over (see lib/move.js).
 const OLD_HOME = !DEMO && isOldHome(location.hostname);
 const moveFlags = safeStorage();
+// Recent searches and opened titles: this device only, never synced. Sample mode keeps its own.
+const recents = createRecents(safeStorage(), DEMO ? 'wtw.demo.' : 'wtw.');
 const img = (size, path) => (path.startsWith('data:') ? path : `${IMG}/${size}${path}`);
 
 // LEAVING tags: needs the user's own Movie of the Night key (see lib/leaving.js).
@@ -511,6 +514,7 @@ async function load(view) {
       const r = await api.title(type, Number(id));
       view.cast = r.cast;
       remember(r);
+      recents.addTitle(r);
     } else if (view.kind === 'similar') {
       const [type, id] = view.key.split(':');
       view.similar = await api.similar(type, Number(id));
@@ -1950,6 +1954,7 @@ async function runSearch(q) {
       renderWall('#topic-grid', r.topic.items);
     }
     const n = r.items.length + (r.topic?.items.length ?? 0) + r.people.length;
+    if (n) recents.addSearch(q);
     const why = 'with Type on All';
     const hidden = r.hiddenByKind ? ` ${r.hiddenByKind} more match${r.hiddenByKind === 1 ? 'es' : ''} ${why}.` : '';
     show('#search-msg', (n ? legend() : r.suggestions.length ? 'No titles matched, but try the category above.' : 'Nothing matched. Try fewer words, or someone in the cast.') + hidden);
@@ -1965,16 +1970,46 @@ $('#search-form').addEventListener('submit', (e) => {
   const q = $('#q').value.trim();
   if (!q) return;
   $('#q').blur(); // drop the phone keyboard so results are visible
+  hideRecents();
   runSearch(q);
 });
+// Tapping into an empty search shows what you searched and opened lately, so getting back to it is one tap.
+const RC_SEARCHES = 6, RC_TITLES = 12;
+function renderRecents() {
+  const box = $('#recents');
+  const searches = recents.searches().slice(0, RC_SEARCHES);
+  const titles = recents.titles().slice(0, RC_TITLES);
+  if ($('#q').value || (!searches.length && !titles.length)) { box.hidden = true; return; }
+  $('#rc-searches').innerHTML = searches.map((s) => `<span class="rc-chip"><button type="button" class="rc-go" data-rc-q="${esc(s)}">${esc(s)}</button><button type="button" class="rc-x" data-rc-del="${esc(s)}" aria-label="Remove ${esc(s)}">×</button></span>`).join('');
+  $('#rc-searches').previousElementSibling.hidden = !searches.length;
+  $('#rc-searches').hidden = !searches.length;
+  $('#rc-jump-label').hidden = !titles.length;
+  $('#rc-titles').hidden = !titles.length;
+  $('#rc-titles').innerHTML = titles.map((t) => `<button type="button" class="rc-title" data-rc-open="${esc(t.key)}" aria-label="${esc(t.title)}">
+    ${t.poster ? `<img loading="lazy" draggable="false" src="${img('w185', t.poster)}" alt="">` : `<img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">`}<span>${esc(t.title)}</span></button>`).join('');
+  box.hidden = false;
+}
+const hideRecents = () => { $('#recents').hidden = true; };
+$('#q').addEventListener('focus', renderRecents);
+// Any tap outside the search box and this panel puts it away (it does not depend on the keyboard closing).
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#search-form, #recents')) hideRecents(); });
+$('#recents').addEventListener('click', (e) => {
+  const go = e.target.closest('[data-rc-q]'), del = e.target.closest('[data-rc-del]'), open = e.target.closest('[data-rc-open]');
+  if (go) { const q = go.dataset.rcQ; $('#q').value = q; syncClear(); hideRecents(); $('#q').blur(); runSearch(q); }
+  else if (del) { recents.removeSearch(del.dataset.rcDel); renderRecents(); }
+  else if (open) { hideRecents(); $('#q').blur(); openSheet({ kind: 'title', key: open.dataset.rcOpen }); }
+  else if (e.target.closest('#rc-clear')) { recents.clear(); hideRecents(); }
+});
+
 const syncClear = () => { $('#q-clear').hidden = !$('#q').value; };
-$('#q').addEventListener('input', syncClear);
+$('#q').addEventListener('input', () => { syncClear(); if ($('#q').value) hideRecents(); else renderRecents(); });
 $('#q-clear').addEventListener('click', () => {
   $('#q').value = '';
   syncClear();
   if (lastQuery && searchWas) openCategories(searchWas.cats, searchWas.sub); // out of the results, back to where you were
   else if (lastQuery) { lastQuery = null; searchReq++; $('#search-results').hidden = true; $('#browse-results').hidden = false; }
   $('#q').focus();
+  renderRecents();
 });
 $('#more').addEventListener('click', () => { browseState.page++; loadBrowse(true); });
 
