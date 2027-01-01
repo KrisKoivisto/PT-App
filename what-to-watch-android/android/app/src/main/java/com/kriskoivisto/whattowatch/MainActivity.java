@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
                 pageUp = true;
+                view.postDelayed(MainActivity.this::barIcons, 500); // again once the splash screen has let go of the bars
             }
         });
         super.onCreate(savedInstanceState);

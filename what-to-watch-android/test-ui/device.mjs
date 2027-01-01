@@ -89,7 +89,7 @@ async function connect(url) {
 
 let origin = null;
 export const forgetOrigin = () => { origin = null; };
-function webViewOrigin() {
+export function webViewOrigin() {
   if (origin) return origin;
   tryShell('uiautomator dump /sdcard/ui.xml');
   const xml = tryShell('cat /sdcard/ui.xml');

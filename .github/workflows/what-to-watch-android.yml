@@ -15,6 +15,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['36', '37.0'] # the target, and a newer image whose web view draws under the system bars itself
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +42,7 @@ jobs:
           ./gradlew --no-daemon assembleDebug bundleRelease -PwtwVersionCode=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
-          name: what-to-watch-android-apps
+          name: what-to-watch-android-apps-api${{ matrix.api }}
           path: |
             what-to-watch-android/android/app/build/outputs/apk/debug/app-debug.apk
             what-to-watch-android/android/app/build/outputs/bundle/release/app-release.aab
@@ -50,16 +54,19 @@ jobs:
       - name: Drive the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          heap-size: 576M
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           working-directory: what-to-watch-android
           script: APK=android/app/build/outputs/apk/debug/app-debug.apk npm run ui
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: what-to-watch-android-screenshots
+          name: what-to-watch-android-screenshots-api${{ matrix.api }}
           path: what-to-watch-android/ui-shots/
           if-no-files-found: warn

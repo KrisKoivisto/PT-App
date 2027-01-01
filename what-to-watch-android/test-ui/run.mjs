@@ -1,7 +1,7 @@
 // The Android app on a real emulator. Needs adb, a booted device and the debug APK's path in APK.
 // Screenshots go to ui-shots/. Every check is reported; any failure fails the run.
 import { writeFileSync } from 'node:fs';
-import { PKG, SHOTS, sleep, adb, sh, tryShell, shot, topActivity, inApp, keyboardShown, back, launch, page, forgetOrigin } from './device.mjs';
+import { PKG, SHOTS, sleep, adb, sh, tryShell, shot, topActivity, inApp, keyboardShown, back, launch, page, forgetOrigin, webViewOrigin } from './device.mjs';
 
 const APK = process.env.APK;
 const results = [];
@@ -52,6 +52,9 @@ await step('first open', async () => {
   check('no paste-your-old-list banner', !(await p.visible('#paste-banner')));
   await sleep(2000);
   shot('02-find-light');
+  const inset = await p.js(`(() => { const d = document.body.appendChild(document.createElement('div')); d.style.height = 'env(safe-area-inset-top, 0px)'; const h = d.getBoundingClientRect().height; d.remove(); return h * devicePixelRatio; })()`);
+  const o = webViewOrigin();
+  check('the page clears the status bar', o.y + inset >= 60, `web view starts at ${o.y}px, page inset ${Math.round(inset)}px`);
 });
 
 await step('pick services', async () => {
