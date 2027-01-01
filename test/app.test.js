@@ -2118,7 +2118,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v67/);
+  assert.match(sw, /wtw-v68/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });
@@ -2223,4 +2223,20 @@ test('PREFERENCES: with more than six favorite actors, every one gets a turn as 
     await tastePicks(tmdb, { ratings: [], watchlist: [], passed: [], taste: { actors }, view: {}, kind: 'all', region: 'US', services: [] }, { now: day * 864e5 }).catch(() => {});
   }
   assert.equal(asked.size, 15);
+});
+
+test('SHARE LINKS: a shared title link opens the app (entitlement, site file header, native hand-off, page handler)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const host = /SHARE_BASE = 'https:\/\/([^']+)'/.exec(read('public/app.js'))[1];
+  assert.match(read('what-to-watch-ios/ios/App/App/App.entitlements'), new RegExp(`applinks:${host.replace(/\./g, '\\.')}`));
+  assert.match(read('netlify.toml'), /for = "\/\.well-known\/apple-app-site-association"[\s\S]*?application\/json/);
+  const swift = read('what-to-watch-ios/ios/App/App/ShellViewController.swift');
+  assert.ok(swift.includes(`static let host = "${host}"`), 'the app only takes links from the site\'s own address');
+  assert.match(swift, /\^\/t\/\(movie\|tv\)\/\[0-9\]\+\$/);
+  assert.match(read('what-to-watch-ios/ios/App/App/AppDelegate.swift'), /willConnectTo[\s\S]*connectionOptions\.userActivities/);
+  assert.match(read('.github/workflows/what-to-watch-ios.yml'), /asc\.py cap "\$BUNDLE_ID" ASSOCIATED_DOMAINS/);
+  const app = read('public/app.js');
+  assert.match(app, /window\.wtwOpenLink = \(path\) =>/);
+  assert.ok(app.includes("/^\\/t\\/(movie|tv)\\/(\\d+)$/"), 'the page takes only /t/movie/123 or /t/tv/123');
 });

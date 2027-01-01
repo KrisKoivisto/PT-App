@@ -88,6 +88,9 @@ jobs:
       - name: Turn on iCloud for the app (the list is saved under the person's Apple ID)
         continue-on-error: true   # Xcode's automatic signing can also turn it on during the archive
         run: python3 tools/asc.py cap "$BUNDLE_ID" ICLOUD
+      - name: Turn on shared links opening the app (Associated Domains)
+        continue-on-error: true   # Xcode's automatic signing can also turn it on during the archive
+        run: python3 tools/asc.py cap "$BUNDLE_ID" ASSOCIATED_DOMAINS
       - name: Archive
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \

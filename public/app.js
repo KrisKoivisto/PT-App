@@ -2709,6 +2709,19 @@ document.addEventListener('visibilitychange', () => {
   else if (s.signedIn) syncNow();
 });
 
+// A shared link opened the app on the iPhone (IncomingLink in ShellViewController.swift hands over the path, like /t/movie/807):
+// show that title. Answers true once it has, so the app knows it arrived; false while the page isn't ready.
+window.wtwOpenLink = (path) => {
+  const m = /^\/t\/(movie|tv)\/(\d+)$/.exec(String(path));
+  if (!m || !status.hasKey) return false;
+  const key = `${m[1]}:${m[2]}`;
+  // The sheet draws from the titles the page already holds; a shared title may not be one of them, so fetch it first.
+  const show = () => openSheet({ kind: 'title', key });
+  if (items.has(key)) show();
+  else api.title(m[1], Number(m[2])).then((r) => { remember(r); show(); }).catch(() => toast('Could not open that title.'));
+  return true;
+};
+
 // Ask the browser not to clear our storage (Safari otherwise can after a week
 // of not opening the site, unless it's been added to the home screen).
 navigator.storage?.persist?.().catch(() => {});
