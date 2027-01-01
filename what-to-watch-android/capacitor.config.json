@@ -1,0 +1,11 @@
+{
+	"appId": "com.kriskoivisto.whattowatch",
+	"appName": "What Should I Watch?",
+	"webDir": "www",
+	"backgroundColor": "#0d0d0d",
+	"android": {
+		"appendUserAgent": "WhatToWatchApp/1",
+		"backgroundColor": "#0d0d0d",
+		"zoomEnabled": false
+	}
+}
