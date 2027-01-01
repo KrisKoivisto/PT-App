@@ -1,0 +1,16 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "BWNLBB5G8J.com.kriskoivisto.whattowatch"
+        ],
+        "components": [
+          {
+            "/": "/t/*"
+          }
+        ]
+      }
+    ]
+  }
+}
