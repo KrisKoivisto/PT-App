@@ -7,7 +7,6 @@
 //   subs    favorite kinds, "category:kind" ("crime:heist")
 //   actors  favorite people, { id, name, profile }
 export const SINCE = [0, 1970, 1980, 1990, 2000, 2010, 2020];
-export const TASTE_MAX = { genres: 12, subs: 12, actors: 12 };
 const KEY = /^[a-z0-9-]{1,24}$/;
 
 export const emptyTaste = () => ({ since: 0, genres: [], subs: [], actors: [] });
@@ -16,9 +15,10 @@ export function cleanTaste(t) {
   const out = emptyTaste();
   if (!t || typeof t !== 'object') return out;
   if (SINCE.includes(t.since)) out.since = t.since;
-  const uniq = (list, ok, max) => [...new Set((Array.isArray(list) ? list : []).filter(ok))].slice(0, max);
-  out.genres = uniq(t.genres, (k) => typeof k === 'string' && KEY.test(k), TASTE_MAX.genres);
-  out.subs = uniq(t.subs, (k) => typeof k === 'string' && /^[a-z0-9-]{1,24}:[a-z0-9-]{1,24}$/.test(k), TASTE_MAX.subs);
+  // No limit on how many you pick: every favorite counts.
+  const uniq = (list, ok) => [...new Set((Array.isArray(list) ? list : []).filter(ok))];
+  out.genres = uniq(t.genres, (k) => typeof k === 'string' && KEY.test(k));
+  out.subs = uniq(t.subs, (k) => typeof k === 'string' && /^[a-z0-9-]{1,24}:[a-z0-9-]{1,24}$/.test(k));
   const seen = new Set();
   for (const a of Array.isArray(t.actors) ? t.actors : []) {
     if (!Number.isInteger(a?.id) || seen.has(a.id)) continue;
@@ -26,7 +26,6 @@ export function cleanTaste(t) {
     const name = String(a.name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
     if (!name) continue;
     out.actors.push({ id: a.id, name, profile: typeof a.profile === 'string' && a.profile.startsWith('/') ? a.profile.slice(0, 80) : null });
-    if (out.actors.length >= TASTE_MAX.actors) break;
   }
   return out;
 }

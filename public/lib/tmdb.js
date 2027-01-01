@@ -1,4 +1,5 @@
 import { brand } from './titles.js';
+import { numberQueries, alnum } from './numbers.js';
 
 const TTL = 3 * 24 * 60 * 60 * 1000;
 
@@ -48,6 +49,10 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
     // come back separately too, so they can be shown with their photos.
     async search(query) {
       const r = await get('/search/multi', { query, include_adult: 'false' });
+      // "seven" also means Se7en: search the digit spellings too, and put a title that is exactly one of them first.
+      const spelled = await Promise.all(numberQueries(query).map((q) => get('/search/multi', { query: q, include_adult: 'false' }).then((x) => ({ q, res: x?.results ?? [] })).catch(() => ({ q, res: [] }))));
+      const exact = spelled.flatMap(({ q, res }) => res.filter((x) => (x.media_type === 'movie' || x.media_type === 'tv') && alnum(x.title ?? x.name) === alnum(q)))
+        .sort((a, b) => (b.vote_count ?? 0) - (a.vote_count ?? 0));
       const people = (r?.results ?? []).filter((x) => x.media_type === 'person')
         .map((x) => ({ id: x.id, name: x.name, profile: x.profile_path ?? null, dept: x.known_for_department ?? null }));
       const out = [];
@@ -60,6 +65,7 @@ export function createTmdb({ key, base = 'https://api.themoviedb.org/3', cache, 
         }
       };
       const results = r?.results ?? [];
+      exact.forEach(add);
       results.forEach(add);
       for (const p of results.filter((x) => x.media_type === 'person')) (p.known_for ?? []).forEach(add);
       return { titles: out.slice(0, 16), people: people.slice(0, 8) };
