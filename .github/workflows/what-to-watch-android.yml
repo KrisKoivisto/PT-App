@@ -18,7 +18,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ['36', '37.0'] # the target, and a newer image whose web view draws under the system bars itself
+        # The target, and a newer image whose web view draws under the system bars itself. Each image needs
+        # its own emulated graphics: 36 crashes with swiftshader, swangle smears screenshots.
+        include:
+          - { api: '36', gpu: swangle_indirect }
+          - { api: '37.0', gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +65,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           heap-size: 576M
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swangle_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }}
           disable-animations: false
           working-directory: what-to-watch-android
           script: APK=android/app/build/outputs/apk/debug/app-debug.apk npm run ui

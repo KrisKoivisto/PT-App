@@ -122,7 +122,10 @@ await step('external link and share', async () => {
   if (!inApp()) { sh(`am start -n ${PKG}/.MainActivity`); await sleep(2000); }
   check('the title is still open on return', await p.visible('#sheet'));
   await p.tap('#sheet-body [data-share]');
-  if (await p.visible('#name-panel')) await p.tap('#name-skip');
+  if (await p.visible('#name-panel')) {
+    await sleep(3000); // its name field brings the keyboard up, which moves the buttons
+    await p.tap('#name-skip');
+  }
   await sleep(2500);
   check('Share opens Android’s share sheet', /Chooser|Resolver|intentresolver/i.test(topActivity()), topActivity());
   shot('09-share-sheet');
