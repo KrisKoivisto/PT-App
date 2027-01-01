@@ -17,8 +17,14 @@ export const MAX_EMPTY_TRIES = 3;
 const LISTS = ['ratings', 'watchlist', 'maybe', 'passed'];
 const SKIP = new Set([MARK, TRIES, 'wtw.cache']);
 
-// Running inside the bundled iPhone app (not the website, not the old remote shell).
-export const inBundledApp = (loc = globalThis.location) => loc?.protocol === 'capacitor:';
+// The Android app serves its bundled pages from https://localhost (no port) and adds its tag to the
+// user agent. Both are needed, so neither the website nor a dev server on localhost counts.
+export const inAndroidApp = (loc = globalThis.location, ua = globalThis.navigator?.userAgent ?? '') =>
+  loc?.protocol === 'https:' && loc.hostname === 'localhost' && !loc.port && /WhatToWatchApp\//.test(ua);
+
+// Running inside a bundled app, iPhone or Android (not the website, not the old remote shell).
+export const inBundledApp = (loc = globalThis.location, ua = globalThis.navigator?.userAgent ?? '') =>
+  loc?.protocol === 'capacitor:' || inAndroidApp(loc, ua);
 
 export function hasTitles(profileJson) {
   try {

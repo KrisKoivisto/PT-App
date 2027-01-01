@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The same colors as the iPhone app (Paper and Screen) and public/style.css. -->
+    <color name="paper">#F7F6F2</color>
+    <color name="screen">#0D0D0D</color>
+</resources>

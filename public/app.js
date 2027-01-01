@@ -7,7 +7,7 @@ import { newSeason, isRecent, ONGOING } from './lib/seasons.js';
 import { WHEN, WHEN_LABEL, WHYS, WHY_LABEL, WHY_OFFER, WHY_OFFER_LABEL, whenOf } from './lib/mine.js';
 import { BUILT_IN_KEY, BUILT_IN_READ_TOKEN, APP_LINK } from './lib/config.js';
 import { NEW_HOME, isOldHome, isEmpty } from './lib/move.js';
-import { carryOver, readLegacy, inBundledApp } from './lib/carryover.js';
+import { carryOver, readLegacy, inBundledApp, inAndroidApp } from './lib/carryover.js';
 import { cloudReady, pullCloud, withCloud } from './lib/cloud.js';
 import { SINCE } from './lib/taste.js';
 import { SORTS, RATINGS, RELEASED, defaultView, openView as openViewDefaults, describeView, activeFilters } from './lib/filters.js';
@@ -63,9 +63,11 @@ const icon = (name, filled = false) => `<svg class="i${filled ? ' fill' : ''}" v
 // the page that loads this sets window.WTW_DEMO (the shareable preview).
 // In the bundled iPhone app, first bring over the list the old (website) version kept; see lib/carryover.js.
 const BUNDLED = inBundledApp();
-if (BUNDLED && !window.WTW_DEMO) await carryOver({ ls: safeStorage(), read: readLegacy }).catch(() => {});
+const ANDROID = inAndroidApp(); // the Android app (what-to-watch-android); it never had an older list to carry over
+if (BUNDLED && !ANDROID && !window.WTW_DEMO) await carryOver({ ls: safeStorage(), read: readLegacy }).catch(() => {});
 const DEMO = !!window.WTW_DEMO || new URLSearchParams(location.search).has('demo');
-// In the iPhone and iPad app the list is also kept in iCloud, under the device's Apple ID (see lib/cloud.js):
+// In the iPhone and iPad app the list is also kept in iCloud, under the device's Apple ID (see lib/cloud.js),
+// and in the Android app in a file that Android's backup includes:
 // a newer copy there (another device, or this one before a reinstall) comes in before anything loads.
 const CLOUD = BUNDLED && !DEMO && cloudReady();
 const inTime = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms, false))]);
@@ -282,10 +284,11 @@ async function shareTitle(it) {
 // Share the app itself: the iOS share sheet with a link to the app (TestFlight now, the App Store later, see /get).
 $('#share-app').addEventListener('click', async () => {
   const text = `${status.name ? `${status.name} uses` : 'Try'} What Should I Watch? to find what to watch on the streaming services you have.`;
+  const link = ANDROID ? `${SHARE_BASE}/` : APP_LINK; // /get is the App Store; Android friends get the web version
   try {
-    if (navigator.share) { await navigator.share({ title: 'What Should I Watch?', text, url: APP_LINK }); return; }
+    if (navigator.share) { await navigator.share({ title: 'What Should I Watch?', text, url: link }); return; }
   } catch (err) { if (err?.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(`${text} ${APP_LINK}`); toast('Link copied.'); } catch { toast(APP_LINK); }
+  try { await navigator.clipboard.writeText(`${text} ${link}`); toast('Link copied.'); } catch { toast(link); }
 });
 
 $('#my-name').addEventListener('change', () => { api.settings({ name: $('#my-name').value }); refresh(); $('#my-name').value = status.name ?? ''; });
@@ -1203,7 +1206,8 @@ let gest = null;
 
 const swipeable = (tile) => tile && !tile.dataset.news && !tile.classList.contains('rating') && !tile.classList.contains('leaving')
   && !!tile.querySelector('.quick [data-quick]');
-const canGoBack = () => IN_APP && (stack.length > 0 || view !== 'find');
+// Android has its own back gesture.
+const canGoBack = () => IN_APP && !ANDROID && (stack.length > 0 || view !== 'find');
 
 // A swipe or hold on something already marked that way just changes its number
 // (or its ASAP / Rainy day, or the reason for a no thanks).
@@ -2159,7 +2163,7 @@ function refresh() {
 // empty, offers to paste it. "Not now" or a paste puts the offer away for good.
 function renderMove() {
   $('#move-banner').hidden = !OLD_HOME;
-  $('#paste-banner').hidden = DEMO || OLD_HOME || !isEmpty(status.counts) || moveFlags.getItem('wtw.moved') === '1';
+  $('#paste-banner').hidden = DEMO || ANDROID || OLD_HOME || !isEmpty(status.counts) || moveFlags.getItem('wtw.moved') === '1';
 }
 
 $('#move-copy').addEventListener('click', async () => {
@@ -2407,10 +2411,12 @@ $('#region').addEventListener('change', async () => {
 });
 
 $('#backup').addEventListener('click', () => {
+  const name = `what-to-watch-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  if (ANDROID) return window.wtwStore?.saveFile(name, api.exportData()); // a web view can't download; Android asks where to save
   const blob = new Blob([api.exportData()], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `what-to-watch-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
@@ -2659,6 +2665,9 @@ else {
   openCategories(defaultCats());
 }
 setTimeout(() => $('#tvon')?.remove(), 1700);
+
+// Android app only: the back button, the share sheet and Android wording (lib/android.js).
+if (ANDROID) import('./lib/android.js').then((m) => m.installAndroid({ closeGuide }));
 
 // --- a now-and-then reminder to tick your services ------------------------------------
 // Until you've ticked any, a quiet card in Find asks: from the second time you open the app, then again

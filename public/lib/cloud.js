@@ -8,8 +8,18 @@
 // newer than this device's. Key-value storage holds 1 MB per app, so a list
 // bigger than that stays on the device only.
 
-const MAX = 900_000;
-const handler = (g) => g.webkit?.messageHandlers?.wtwCloud;
+//
+// The Android app saves the same { at, profile } in a file of its own (ListStore in
+// what-to-watch-android), which Android's backup takes along to a new phone.
+
+const MAX = 900_000; // iCloud's limit; the Android file has none that matters
+function handler(g) {
+  const ios = g.webkit?.messageHandlers?.wtwCloud;
+  if (ios) return ios;
+  const a = g.wtwStore;
+  if (!a) return undefined;
+  return { max: 20_000_000, postMessage: async ({ op, value }) => (op === 'get' ? a.get() || null : a.set(value)) };
+}
 export const cloudReady = (g = globalThis) => !!handler(g);
 
 export async function cloudGet(g = globalThis) {
@@ -22,7 +32,7 @@ export async function cloudGet(g = globalThis) {
 
 export async function cloudSet(value, g = globalThis) {
   const s = JSON.stringify(value);
-  if (s.length > MAX) return false;
+  if (s.length > (handler(g)?.max ?? MAX)) return false;
   try { return !!(await handler(g)?.postMessage({ op: 'set', value: s })); } catch { return false; }
 }
 
