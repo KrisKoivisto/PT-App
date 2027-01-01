@@ -15,6 +15,12 @@
   [headers.values]
     Content-Type = "application/manifest+json"
 
+# The file that lets shared links open the iPhone app (made by the what-to-watch-links workflow). Apple wants JSON, no redirect.
+[[headers]]
+  for = "/.well-known/apple-app-site-association"
+  [headers.values]
+    Content-Type = "application/json"
+
 # One link for "get the app", used by the Share the app button and the share page.
 # It points at the App Store (live Dec 19, 2026). Change this one line and every shared copy follows, no new build needed.
 # TestFlight link, if it is ever needed again: https://testflight.apple.com/join/xJhHzkgp

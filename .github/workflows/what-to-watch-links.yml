@@ -1,0 +1,50 @@
+name: What to Watch share links file
+# Makes the file that tells iPhones the app opens shared links (what-to-watch.kriskoivisto.com/t/...), and puts it on the site at
+# public/.well-known/apple-app-site-association. It holds the Apple team id, which only the App Store Connect key can read, so the
+# file is built here and committed. It is public by design (every site with app links serves one). Run by hand, Linux, seconds.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: what-to-watch-links
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_ID: com.kriskoivisto.whattowatch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: App Store Connect key
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY" ]; then echo "::error::ASC secrets missing"; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+          echo "ASC_KEY_ID=$ASC_KEY_ID" >> "$GITHUB_ENV"
+          echo "ASC_ISSUER_ID=$ASC_ISSUER_ID" >> "$GITHUB_ENV"
+          python3 -m pip install --quiet pyjwt cryptography
+      - name: Write the file and put it on the site
+        run: |
+          TEAM_ID=$(python3 what-to-watch-ios/tools/asc.py team "$BUNDLE_ID" "What to Watch")
+          mkdir -p public/.well-known
+          python3 - "$TEAM_ID" "$BUNDLE_ID" <<'PY'
+          import json, sys
+          team, bundle = sys.argv[1], sys.argv[2]
+          doc = {"applinks": {"details": [{"appIDs": [f"{team}.{bundle}"], "components": [{"/": "/t/*"}]}]}}
+          open("public/.well-known/apple-app-site-association", "w").write(json.dumps(doc, indent=2) + "\n")
+          PY
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/.well-known/apple-app-site-association
+          if git diff --cached --quiet; then echo "The file is already up to date."; exit 0; fi
+          git commit -m "Share links file: shared titles open the iPhone app"
+          git push origin HEAD:main
+          echo "Committed. The site publishes it in about a minute."
