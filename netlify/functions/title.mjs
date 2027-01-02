@@ -106,7 +106,7 @@ export function page(t, { type, id, from = '', tiles = [], region = 'US', more =
   const ogTitle = t ? `${pitch} ${t.title}` : 'What Should I Watch?';
   const desc = t
     ? clip(`${name}. ${t.score ? `★ ${t.score} · ` : ''}${line}. ${t.overview}`, 200)
-    : 'Swipe to keep track of what you have seen, and find what to watch next on the services you have.';
+    : 'Better than IMDb: one tap play on the services you pay for. Interested? Swipe right. Not your type? Swipe left.';
   // A wide picture makes a big preview; a poster only gets a small card.
   const wide = t?.backdrop ? `${IMG}/w1280${t.backdrop}` : null;
   const image = wide ?? (t?.poster ? `${IMG}/w780${t.poster}` : `${SITE}/icon-512.png`);
@@ -168,7 +168,7 @@ ${t ? `<div class="row">${t.poster ? `<img class="poster" src="${esc(`${IMG}/w34
 <p class="meta">${esc([t.year, line].filter(Boolean).join(' · '))}</p>
 ${t.score ? `<p class="score">★ ${esc(t.score)} <span style="font-weight:400;color:#999">TMDB</span></p>` : ''}
 </div></div>
-<p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>What Should I Watch?</h1><p class="about">Swipe to keep track of what you have seen, and find what to watch next on the services you have.</p>'}
+<p class="about">${esc(clip(t.overview, 420))}</p>` : '<h1>One tap play.</h1><p class="about">Better than IMDb: it knows the services you pay for and plays the title in one tap. Interested? Swipe right. Not your type? Swipe left.</p>'}
 ${tiles.length ? `<h2${oneTap ? ' class="one"' : ''}>${oneTap ? '▶ One tap to watch' : `Streaming on · ${esc(region)}`}</h2><div class="svcs">${tiles.map(tile).join('')}</div>` : ''}
 ${more ? `<p class="more"><a href="${esc(more)}" rel="noopener">More ways to watch<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>` : ''}
 <p class="fine">Movie and TV info from TMDB. Where to watch from JustWatch.${credit ? ' Streaming links by <a href="https://www.movieofthenight.com/about/api" rel="noopener">Movie of the Night</a>.' : ''}</p>

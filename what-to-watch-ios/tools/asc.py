@@ -262,23 +262,23 @@ WHATS_NEW = {
     '1.0.3': "Picked for you no longer asks if you're caught up on new seasons. It only shows picks built from your ratings.",
     '1.0.4': "Search now understands a name plus a topic. Try \"Brad Pitt dog\" and you get his dog movie, not every dog show.",
     '1.0.5': "Search finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
-    '1.0.6': "Tap a shared title link and it opens right in the app.\nTap the search box to see your recent searches and the titles you opened last, one tap to jump back in.\nSearch finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
+    '1.0.6': "One tap play is now the headline: tick your services, tap a logo, it opens on that title.\nTap a shared title link and it opens right in the app.\nTap the search box to see your recent searches and the titles you opened last, one tap to jump back in.\nSearch finds titles that spell numbers with digits: type \"seven\" and Se7en comes up first.\nNo limit on how many favorite genres, kinds or actors you pick.",
 }
 
 LISTING = {
     'name': 'What Should I Watch?',
-    'subtitle': 'Find what to watch tonight',
+    'subtitle': 'One tap play on your services',
     'description': (
-        "You pay for five streaming apps and still can't find anything to watch. Fix that.\n\n"
-        "Tick the services you have. What Should I Watch? shows only what you can watch right now, and flags what costs extra, so you never click a title that turns out to be a rental.\n\n"
+        "ONE TAP PLAY on the services you pay for.\n\n"
+        "Tick your streaming services once. Find something, tap its logo, and it opens right on that title. No searching again inside five apps.\n\n"
+        "BETTER THAN A DATABASE\n"
+        "Movie sites tell you what a title is. What Should I Watch? tells you what you can watch tonight on what you already pay for, flags what costs extra, and plays it in one tap.\n\n"
+        "INTERESTED? SWIPE RIGHT. NOT YOUR TYPE? SWIPE LEFT.\n"
+        "One big card at a time. Swipe right for want to see it, left for no thanks, double tap if you have seen it. Every swipe teaches it what to show next.\n\n"
         "FIND IT FAST\n"
         "Browse true crime, sci-fi, comedy, heists, anime and dozens more, each with its own kinds. Or search a title, an actor, or what it's about.\n\n"
         "PICKED FOR YOU\n"
         "Rate what you've seen, from -10 to 10. Your picks get sharper every time.\n\n"
-        "SWIPE IT\n"
-        "One big card at a time. Swipe left for no thanks, right for want to see it, double tap if you have seen it. Your picks teach it what to show next.\n\n"
-        "WATCH NOW\n"
-        "On a title, tap a service to open it in that streaming app.\n\n"
         "KNOW THE COST\n"
         "Every poster says FREE, + (needs an add-on channel) or NOT YOURS.\n\n"
         "YOUR LIST\n"
@@ -290,7 +290,7 @@ LISTING = {
         "No accounts. No ads. No trackers.\n\n"
         "Movie and TV info from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch from JustWatch. "
         "Streaming availability by Movie of the Night."),
-    'promotionalText': "Stop scrolling five apps. See only what's on the services you pay for, find something worth your night, and text a friend a one-tap link.",
+    'promotionalText': "One tap play on the services you pay for. Interested? Swipe right. Not your type? Swipe left. Better than any database: it knows what you can watch.",
     'keywords': 'movies,shows,streaming,watchlist,tracker,where to watch,what to watch,recommendations,seen,list',
     'supportUrl': 'https://what-to-watch.kriskoivisto.com/support.html',
     'privacyPolicyUrl': 'https://what-to-watch.kriskoivisto.com/privacy.html',
