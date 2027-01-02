@@ -2118,7 +2118,7 @@ test('UX: the top bar tucks all the way with a solid strip behind the clock, car
   assert.match(js, /function maybeGuide\(\) \{\s*if \(new URLSearchParams\(location\.search\)\.has\('noguide'\)\) return;[\s\S]*?if \(n >= COACH_OPENS\) return;[\s\S]*?showCoach\(\);/);
   assert.match(js, /\['pass', 'down', 'No thanks'\], \['seen', 'check', 'Seen it'\], \['want', 'up', 'Want to see it'\]/, 'the overlay draws the real buttons');
   assert.match(js, /coach\.addEventListener\('click', closeCoach\)/);
-  assert.match(sw, /wtw-v69/);
+  assert.match(sw, /wtw-v70/);
   assert.match(sw, /startsWith\('\/api\/'\)/, 'the service worker leaves /api/ alone');
   assert.match(js, /siteBase: DEMO \? null : NEW_HOME/);
 });

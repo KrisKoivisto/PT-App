@@ -166,6 +166,7 @@ One chat per project (Dec 9, 2026). The playcaller is 👨🏻‍💻 Playcaller
 
 ## This project only
 
+- The major plus of this app is ONE TAP PLAY on the user's services (Kris, Jan 2, 2027: "put that as primary selling point"). It leads the App Store subtitle, promo text, description and the website's opening line. Never break it: check a tap on a service logo opens that title after every change, and never claim it where a title has no direct link. His lingo for swiping: "Interested? Swipe right. Not your type? Swipe left." Use it. Kris asked for "better than IMDB": the App Store text says "better than a database" and does not name IMDb (Apple rejects other brands' names in store text); the website may name it.
 - Never offer or mention removing the iPhone keyboard bar again (Dec 29, 2026: "Don't ever remind me of that offer again"). It was tried in build 35, search broke, and it was reverted in build 36.
 
 Nothing yet.
